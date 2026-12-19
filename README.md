@@ -23,6 +23,8 @@ irm https://raw.githubusercontent.com/chyk2468/desk-bot/main/install.ps1 | iex
 curl -fsSL https://raw.githubusercontent.com/chyk2468/desk-bot/main/install.sh | sh
 ```
 
+Some networks block `raw.githubusercontent.com`. If the command above fails, use `https://cdn.jsdelivr.net/gh/chyk2468/desk-bot@main/install.ps1` (or `install.sh`) as the address instead.
+
 **Docker**:
 
 ```sh
