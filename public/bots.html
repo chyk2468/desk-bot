@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Pick your bot</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<style>
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; background: #111; font: 800 18px system-ui, sans-serif; color: #fff7e8; -webkit-user-select: none; user-select: none; touch-action: none; }
+canvas, #grid { position: fixed; inset: 0; width: 100%; height: 100%; }
+#grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 1fr; }
+#grid button { font: inherit; color: inherit; background: none; border: 0; text-align: left; padding: 8px 12px; display: flex; align-items: flex-start; gap: 8px; cursor: pointer; line-height: 1.5; }
+#grid button:focus-visible { outline: 3px solid #fff; outline-offset: -5px; }
+#grid b { background: #fff7e8; color: #1c1726; min-width: 28px; height: 28px; border-radius: 99px; display: grid; place-items: center; padding-top: 2px; }
+.one #grid { grid-template-columns: 1fr; } .one #grid button { font-size: 30px; padding: 18px max(26px, env(safe-area-inset-left)); } .one #grid b { min-width: 46px; height: 46px; } .one #grid button:not(.on) { display: none; }
+#all { display: none; position: fixed; right: max(20px, env(safe-area-inset-right)); top: 16px; font: inherit; font-size: 20px; border: 0; border-radius: 99px; padding: 10px 22px; background: #fff7e8; color: #1c1726; } .one #all { display: block; }
+#hint { display: none; position: fixed; bottom: 14px; left: 0; right: 0; text-align: center; opacity: .75; pointer-events: none; } .one #hint { display: block; }
+@media (orientation: portrait) { #grid { grid-template-columns: repeat(2, 1fr); } }
+</style></head><body>
+<canvas id="c"></canvas><div id="grid"></div><button id="all">See all</button><div id="hint">Drag to turn it around</div>
+<script type="module">
+import { BOTS, gallery } from './bots.js';
+const $ = s => document.querySelector(s), grid = $('#grid'); let one = -1, turn = .12, drag = null, moved = false;
+grid.innerHTML = BOTS.map((b, i) => `<button data-i="${i}"><b>${i + 1}</b>${b.name}</button>`).join('');
+const open = i => { one = i; turn = BOTS[i]?.turn ?? .12; document.body.classList.toggle('one', i >= 0); [...grid.children].forEach((b, k) => b.classList.toggle('on', k === i)); };
+grid.onclick = e => { const b = e.target.closest('button'); if (b && one < 0) open(+b.dataset.i); };
+$('#all').onclick = () => open(-1);
+addEventListener('pointerdown', e => { drag = e.clientX; }); addEventListener('pointermove', e => { if (drag !== null && one >= 0) { turn += (e.clientX - drag) * .012; drag = e.clientX; } }); addEventListener('pointerup', () => { drag = null; });
+gallery($('#c'), () => [...grid.children].filter(b => one < 0 || b.classList.contains('on')).map(b => { const r = b.getBoundingClientRect(); return { i: +b.dataset.i, left: r.left, top: r.top, w: r.width, h: r.height, turn: one < 0 ? undefined : turn }; }));
+</script></body></html>

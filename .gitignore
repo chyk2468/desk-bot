@@ -1,0 +1,15 @@
+# Your PIN, Google sign-in, to-dos and logs. Never share this folder.
+data/
+client_secret*.json
+.env
+
+# Work copies
+next/
+old-look/
+.claude/
+design/BRIEF.md
+guide/*
+!guide/layout-1-water.jpg
+!guide/layout-3-play.jpg
+!guide/mess-1-lunch.jpg
+!guide/new-allow.jpg

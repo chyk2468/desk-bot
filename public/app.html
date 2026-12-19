@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desk Bot</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0c1730">
+<link rel="icon" type="image/png" href="icon.png">
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<style>
+/* The laptop app: a list of places on the left, the place in the middle, the robot on the right. Same glass and sky as the phone. */
+:root { --ink: #fff; --dim: rgb(255 255 255 / .74); --line: rgb(255 255 255 / .13); --fill: rgb(255 255 255 / .13); --well: rgb(0 0 0 / .24); --glass: rgb(18 26 44 / .42); --on-sky: #fff; --tone: #dfe9ff;
+  --go: #0071e3; --red: #ff6a60; --green: #32d35f; --blue: #4aa8ff; --spring: cubic-bezier(.32, .72, 0, 1); }
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; color-scheme: dark; background: #05070d; color: var(--ink); font: 400 15px/1.35 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; -webkit-user-select: none; user-select: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; transition: background-color .18s, opacity .15s, transform .3s var(--spring); } button:active { transform: scale(.97); }
+:is(button, input):focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; } [hidden] { display: none !important; }
+.i { width: 20px; height: 20px; display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#sky { position: fixed; inset: 0; background: linear-gradient(#070b1c, #16224a 62%, #33406e); } #scene { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+main { position: fixed; inset: 0; display: grid; grid-template-columns: 216px minmax(0, 1fr) 300px; gap: 16px; padding: 16px; }
+.glass { border-radius: 24px; -webkit-backdrop-filter: blur(26px) saturate(1.6); backdrop-filter: blur(26px) saturate(1.6); background: linear-gradient(155deg, rgb(255 255 255 / .12), rgb(255 255 255 / .02) 42%, rgb(255 255 255 / .05)), var(--glass); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .26), inset 1px 1.5px 1px -.5px rgb(255 255 255 / .45), 0 20px 44px -18px rgb(0 0 0 / .5); }
+
+nav { padding: 14px 10px; display: flex; flex-direction: column; gap: 2px; } nav button { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border-radius: 13px; font-weight: 500; text-align: left; } nav button:hover { background: rgb(255 255 255 / .07); } nav [aria-current=page] { background: var(--fill); font-weight: 600; }
+nav b { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--dim); font-variant-numeric: tabular-nums; }
+#phone { margin-top: auto; padding: 12px; display: flex; gap: 10px; align-items: center; font-size: 13px; color: var(--dim); } #phone i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; } #phone.on i { background: var(--green); }
+
+#place { padding: 26px 28px 0; display: flex; flex-direction: column; min-height: 0; } h1 { font: 700 28px/1.15 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.02em; } #sub { color: var(--dim); margin: 4px 0 20px; min-height: 20px; }
+#body { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -28px; padding: 2px 17px 28px; scrollbar-gutter: stable both-edges; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .28) transparent; }
+h2 { font-size: 13px; font-weight: 600; color: var(--dim); margin: 22px 4px 8px; } #body > h2:first-child { margin-top: 0; }
+.list { background: var(--well); border-radius: 18px; padding: 0 16px; } .row { display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 8px 0; } .row + .row { border-top: 1px solid var(--line); } .row > .name { flex: 1; min-width: 0; overflow-wrap: anywhere; text-align: left; } .row small { display: block; color: var(--dim); font-size: 13px; }
+input { font: inherit; color: var(--ink); background: var(--fill); border: 0; border-radius: 12px; min-height: 38px; padding: 0 12px; -webkit-user-select: text; user-select: text; } input::placeholder { color: rgb(255 255 255 / .6); } input[type=time] { font-variant-numeric: tabular-nums; width: 132px; }
+.line { display: flex; gap: 10px; margin-bottom: 14px; } .line input { flex: 1; min-height: 46px; border-radius: 15px; padding: 0 16px; background: var(--well); box-shadow: inset 0 0 0 1px var(--line); }
+.btn { min-height: 38px; padding: 0 18px; border-radius: 99px; background: var(--fill); font-weight: 600; white-space: nowrap; } .btn:hover { background: rgb(255 255 255 / .2); } .btn.go { background: var(--go); } .btn.go:hover { background: #1a82ee; } .line .btn { min-height: 46px; border-radius: 15px; padding: 0 22px; }
+.tick { width: 24px; height: 24px; border-radius: 50%; box-shadow: inset 0 0 0 2px rgb(255 255 255 / .6); display: grid; place-items: center; flex: none; position: relative; } .tick::after { content: ""; position: absolute; inset: -10px; } .tick:hover { box-shadow: inset 0 0 0 2px var(--green); } .tick .i { width: 15px; stroke-width: 3; } .done .tick { background: var(--green); box-shadow: none; color: #06210d; } .done .name { color: var(--dim); text-decoration: line-through; }
+.text { cursor: text; border-radius: 8px; padding: 8px; margin: -8px; } .text:hover { background: rgb(255 255 255 / .07); } .row input.edit { flex: 1; margin: -4px 0 -4px -12px; }
+.bin { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; color: var(--dim); margin-right: -8px; } .bin:hover { background: var(--fill); color: var(--ink); }
+[role=switch] { width: 50px; height: 30px; border-radius: 99px; background: rgb(255 255 255 / .22); position: relative; flex: none; } [role=switch]::after { content: ""; position: absolute; inset: 3px auto 3px 3px; width: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 5px rgb(0 0 0 / .3); transition: transform .35s var(--spring); } [role=switch][aria-checked=true] { background: var(--green); } [role=switch][aria-checked=true]::after { transform: translateX(20px); }
+.seg { display: flex; background: var(--fill); border-radius: 99px; padding: 3px; } .seg button { min-height: 32px; padding: 0 14px; border-radius: 99px; font-size: 14px; font-weight: 500; } .seg [aria-pressed=true] { background: #fff; color: #10141f; }
+.sws { display: flex; gap: 4px; } .sws button { width: 38px; height: 38px; border-radius: 50%; background: var(--s) content-box; padding: 6px; } .sws [aria-pressed=true] { box-shadow: inset 0 0 0 2.5px #fff; }
+.empty { padding: 44px 20px; text-align: center; color: var(--dim); } .wrong { color: #ffb1ab; font-size: 14px; margin: 8px 4px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; } .cards button { background: var(--well); border-radius: 18px; min-height: 112px; padding: 16px 10px; display: grid; justify-items: center; align-content: center; gap: 8px; font-weight: 600; } .cards button:hover { background: rgb(0 0 0 / .34); } .cards .i { width: 28px; height: 28px; } .cards small { color: var(--dim); font-weight: 500; font-size: 13px; } .cards [aria-pressed=true] { box-shadow: inset 0 0 0 2px #fff; }
+#left { font: 600 76px/1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.04em; font-variant-numeric: tabular-nums; text-align: center; padding: 40px 0 8px; } .mid { text-align: center; color: var(--dim); margin-bottom: 26px; } .mid + .btn { display: block; margin: 0 auto; }
+.steps { counter-reset: n; list-style: none; } .steps .row { counter-increment: n; } .steps .row::before { content: counter(n); width: 26px; height: 26px; border-radius: 50%; background: var(--fill); display: grid; place-items: center; font-size: 13px; font-weight: 600; flex: none; } .steps b { display: block; font-size: 20px; margin-top: 4px; -webkit-user-select: text; user-select: text; }
+.glasses { display: flex; gap: 7px; } .glasses i { width: 12px; height: 22px; border-radius: 3px 3px 5px 5px; background: var(--fill); } .glasses .full { background: #4fc3f7; }
+
+aside { position: relative; } #bot { position: absolute; inset: 0 0 76px; width: 100%; border-radius: 24px; } #bot:active { transform: none; } #say { position: absolute; left: 0; right: 0; bottom: 8px; min-height: 52px; padding: 10px 18px; border-radius: 20px; display: grid; place-items: center; text-align: center; font-weight: 600; text-wrap: balance; }
+@media (max-width: 860px) { main { grid-template-columns: 180px minmax(0, 1fr); } aside, #scene { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="sky"></div><canvas id="scene" aria-hidden="true"></canvas>
+<main>
+  <nav class="glass" aria-label="Places"></nav>
+  <section id="place" class="glass"><h1></h1><p id="sub"></p><div id="body"></div></section>
+  <aside><button id="bot" aria-label="Say hi to the robot"></button><div id="say" class="glass" role="status"></div></aside>
+</main>
+<script src="icons.js"></script><script src="meals.js"></script><script src="options.js"></script>
+<script>
+// The first time, the window takes a good size. After that Windows remembers yours.
+try { if (!localStorage.sized) { localStorage.sized = 1; resizeTo(1180, 780); } } catch {}
+const $ = s => document.querySelector(s), el = (tag, o = {}, ...kids) => { const n = Object.assign(document.createElement(tag), o); n.append(...kids.filter(Boolean)); return n; };
+const PLACES = { 'To-dos': 'To-dos', 'Focus': 'Focus timer', 'Reminders': 'Calendar', 'Robot': 'settings', 'Outfits': 'Outfits', 'On screen': 'Laptop', 'Popups and sound': 'Louder', 'About me': 'About me', 'Phone': 'Phone' };
+let d = null, here = 'To-dos', misses = 0, gotAt = 0, shownKey = '', bot = null, sky = null, spoken = 0, editing = null;
+const cfg = () => d.settings.cfg;
+
+// ---- Talking to the bot ----
+async function call(body) {
+  const first = !d, r = await fetch('/api/app', body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Desk-App': '1' }, body: JSON.stringify(body) } : { headers: { 'X-Desk-App': '1', 'X-Desk-Window': '1' } });
+  if (!r.ok && r.status !== 400) throw new Error('refused'); const v = await r.json(); d = v; gotAt = Date.now(); misses = 0; if (first && !v.pin) here = 'Phone'; return r.ok;
+}
+// Sends a change. Gives true when it was saved.
+async function save(body, words, mood, act) {
+  let ok = false; try { ok = await call(body); } catch {}
+  if (ok) { if (words) say(words, mood, act); } else say('That was not saved. Try again', 'worried'); draw(true); return ok;
+}
+const set = (k, v) => save({ to: 'settings', set: { [k]: v } }, OPTIONS[k] ? d.phone ? 'Changed on your phone too' : 'Saved. Your phone gets it when it is back' : 'Saved', 'idle', 'nod');
+const life = (did, o, ...talk) => save({ to: 'life', did, ...o }, ...talk);
+(async function poll() { try { await call(); } catch { misses++; } if (!document.hidden) draw(); setTimeout(poll, document.hidden ? 5000 : 1500); })();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) call().then(() => draw(), () => {}); });
+
+// ---- The robot beside it ----
+const calm = () => misses > 2 ? ["I can't reach Desk Bot. It starts again by itself", 'offline'] : !d ? ['Hello!', 'idle'] : d.life.focus?.kind === 'work' ? ['Focus time. I keep quiet', 'focus'] : d.care.thirsty && cfg().water === 'on' ? ['Time for a glass of water', 'thirsty'] : [openTodos().length ? `${openTodos().length} to-do${openTodos().length > 1 ? 's' : ''} left` : 'All done. Nice!', 'idle'];
+function say(text, mood = 'idle', act) { spoken = Date.now() + 3500; $('#say').textContent = text; bot?.show(mood); if (act) bot?.act(act); }
+function rest() { if (Date.now() < spoken) return; const [text, mood] = calm(); if ($('#say').textContent !== text) $('#say').textContent = text; bot?.show(mood); }
+function place() { const w = innerWidth, h = innerHeight; bot?.frame((w - 166) / w, (h - 76) / 2 / h, 300 / w, (h - 92) / h); }
+import('./bot.js').then(m => { bot = m.createBot($('#scene')); place(); addEventListener('resize', place); dress(); }).catch(() => {});
+import('./sky.js').then(m => { sky = m.createSky($('#sky')); paint(); }).catch(() => {});
+function dress() { if (!bot || !d) return; bot.colors({ body: BODIES[cfg().body] }); bot.wear(d.life.worn, d.life.festival); }
+function paint() {
+  const now = Date.now(), w = d?.weather, at = (h, m) => new Date(now).setHours(h, m, 0, 0), sunrise = w?.sunrise || at(6, 15), sunset = w?.sunset || at(18, 15), isDay = w ? w.isDay : now >= sunrise && now < sunset, code = w?.code || 'clear', W = innerWidth;
+  sky?.set({ now, code, isDay, sunrise, sunset, tone: '#dfe9ff', spot: [(W - 166) / W, .5, 300 / W, 1] }); bot?.light({ isDay, code, warmth: sky?.warmth || 0 });
+}
+setInterval(() => { rest(); tickFocus(); }, 500); setInterval(() => { if (!document.hidden) paint(); }, 30e3);
+addEventListener('pointermove', e => bot?.look(Math.max(-1, Math.min(1, (e.clientX - innerWidth + 166) / (innerWidth / 2))), Math.max(-1, Math.min(1, (e.clientY - innerHeight * .4) / (innerHeight / 2)))));
+$('#bot').onclick = e => { const head = !e.detail || bot?.hit(e.clientX, e.clientY) === 'head'; say(head ? 'Aww, thank you' : 'Haha, that tickles!', head ? 'shy' : 'laugh'); };
+
+// ---- Pieces ----
+const row = (name, control, small) => el('div', { className: 'row' }, el('div', { className: 'name' }, name, small && el('small', { textContent: small })), ...[].concat(control));
+const list = (...rows) => el('div', { className: 'list' }, ...rows), title = t => el('h2', { textContent: t }), btn = (text, run, cls = '') => el('button', { className: 'btn ' + cls, textContent: text, onclick: run });
+function option(k) {
+  const [label, opts] = OPTIONS[k], now = cfg()[k];
+  if (opts.length === 2 && opts[0][0].startsWith('o')) { const b = el('button', { onclick: () => set(k, now === 'on' ? 'off' : 'on') }); b.setAttribute('role', 'switch'); b.ariaChecked = String(now === 'on'); b.ariaLabel = label; return row(label, b); }
+  const box = el('div', { className: opts[0][1] ? 'seg' : 'sws' }, ...opts.map(([v, t, colour]) => { const b = el('button', { textContent: t, onclick: () => set(k, v) }); b.ariaPressed = String(v === now); if (colour) { b.style.setProperty('--s', colour); b.ariaLabel = b.title = v[0].toUpperCase() + v.slice(1); } return b; }));
+  box.setAttribute('role', 'group'); box.ariaLabel = label; return row(label, box);
+}
+const openTodos = () => (d?.life.todos || []).filter(t => !t.done);
+
+// ---- Places ----
+const add = el('input', { placeholder: 'Add a to-do, then press Enter', maxLength: 120, ariaLabel: 'New to-do' });
+async function addTodo() { const text = add.value.trim(); if (!text) return add.focus(); if (d.life.todos.length >= 50) return say('The list is full. Remove one first', 'guilty'); if (await life('todo', { text }, 'Added', 'idle', 'nod')) { add.value = ''; } add.focus(); }
+add.onkeydown = e => { if (e.key === 'Enter') addTodo(); };
+function todo(t) {
+  const tick = el('button', { className: 'tick', ariaLabel: t.done ? 'Done' : 'Done: ' + t.text, disabled: t.done, innerHTML: t.done ? icon('check') : '', onclick: () => life('finish', { id: t.id }, 'Done! Plus 3 coins', 'tick') });
+  const bin = el('button', { className: 'bin', title: 'Remove', ariaLabel: 'Remove: ' + t.text, innerHTML: icon('trash'), onclick: () => life('remove', { id: t.id }, 'Removed', 'idle') });
+  let name;
+  if (editing === t.id) {
+    name = el('input', { className: 'edit', value: t.text, maxLength: 120, ariaLabel: 'Change the to-do' }); let over = false;
+    const end = async keep => { if (over) return; over = true; editing = null; const text = name.value.trim(); if (keep && text && text !== t.text) await life('rename', { id: t.id, text }, 'Changed', 'idle', 'nod'); else draw(true); };
+    name.onkeydown = e => { if (e.key === 'Enter') end(true); if (e.key === 'Escape') end(false); }; name.onblur = () => end(true); requestAnimationFrame(() => { name.focus(); name.select(); });
+  } else name = t.done ? el('div', { className: 'name', textContent: t.text }) : el('button', { className: 'name text', title: 'Click to change', textContent: t.text, onclick: () => { editing = t.id; draw(true); } });
+  return el('div', { className: 'row' + (t.done ? ' done' : '') }, tick, name, bin);
+}
+const VIEWS = {
+  // The first thing a new owner sees: how to get the robot onto a phone.
+  'Phone': () => [d.phone ? 'Your phone is connected' : 'Put the robot on a phone. Keep this window open while you do it',
+    el('ol', { className: 'list steps' }, ...[["Put the phone on the same Wi-Fi as this laptop, or on this laptop's hotspot"], ["Open this in the phone's browser", ...(d.links.length ? d.links : ['Waiting for a network'])], [d.pin ? 'Enter your PIN' : 'Choose a PIN, 4 to 8 digits'], ['Share, then Add to Home Screen, makes it fill the whole screen']]
+      .map(([words, ...links]) => el('li', { className: 'row' }, el('div', { className: 'name' }, words, ...links.map(a => el('b', { textContent: a }))))))],
+  'To-dos': () => { const all = d.life.todos, open = openTodos(), done = all.filter(t => t.done); return [all.length ? `${open.length} left, ${done.length} done today` : 'They show on your phone too, on Today',
+    el('div', { className: 'line' }, add, btn('Add', addTodo, 'go')), open.length || done.length ? null : el('p', { className: 'empty', textContent: 'Nothing to do. Add your first one above.' }), open.length && list(...open.map(todo)), done.length && title('Done today'), done.length && list(...done.map(todo))]; },
+  'Focus': () => { const f = d.life.focus; return f ? [f.kind === 'work' ? 'Only Claude and meetings can interrupt you' : 'Your short rest', el('div', { id: 'left' }), el('p', { className: 'mid', textContent: f.kind === 'work' ? 'left to focus' : 'left to rest' }), btn('Stop the timer', () => life('unfocus', {}, 'Stopped', 'idle'))]
+    : ['The robot holds back popups until the time is up', el('div', { className: 'cards' }, ...[15, 25, 45, 60].map(m => el('button', { onclick: () => life('focus', { minutes: m }, `${m} minutes. Let's go!`, 'focus') }, el('span', { style: 'font-size:30px;line-height:1', textContent: m }), el('small', { textContent: 'minutes' }))))]; },
+  'Reminders': () => { const c = d.care, times = mealTimes(cfg().meals), cups = el('div', { className: 'glasses', ariaLabel: `${c.drinks || 0} of ${c.goal || 6} glasses` }, ...Array.from({ length: c.goal || 6 }, (_, i) => el('i', { className: i < (c.drinks || 0) ? 'full' : '' })));
+    return ['Water, meals, breaks and bedtime', title('Water today'), list(row(`${c.drinks || 0} of ${c.goal || 6} glasses`, [cups, btn('Drank one', () => save({ to: 'care', did: 'drank' }, 'Ahh, fresh!', 'relieved'))]), option('water')),
+      title('Meal times'), list(option('mess'), ...Object.entries(times).map(([id, t]) => meal(id, t)), option('lock')), title('Breaks and sleep'), list(option('rest'), option('daily'))]; },
+  'Robot': () => ['How it looks on your phone', list(option('body'), option('back'), option('side'), option('hours'))],
+  'Outfits': () => { const L = d.life; return [`${L.coins} coins. Finish to-dos and focus time to earn more`, el('div', { className: 'cards' }, ...Object.entries({ glasses: 'Glasses', cap: 'Cap', bow: 'Bow tie', headphones: 'Headphones', crown: 'Crown' }).map(([k, t]) => {
+    const has = L.owned.includes(k), on = L.worn === k, b = el('button', { innerHTML: icon(k), onclick: () => on ? life('wear', { item: '' }, 'Back to plain me', 'idle') : !has && L.coins < L.shop[k] ? say(`${L.shop[k] - L.coins} more coins needed`, 'guilty') : life('wear', { item: k }, 'How do I look?', 'proud', 'spin') }, el('span', { textContent: t }), el('small', { textContent: on ? 'Wearing' : has ? 'Yours' : `${L.shop[k]} coins` })); b.ariaPressed = String(on); return b; }))]; },
+  'On screen': () => ['What your phone shows', list(...['claude', 'stats', 'app', 'visit'].map(option))],
+  'Popups and sound': () => ['How much popups tell, and how loud it is', title('Popups'), list(option('mail'), option('chat')), title('Sound'), list(option('sound'), option('voice'))],
+  'About me': () => { const m = d.life.me, f = {}, error = el('p', { className: 'wrong', textContent: 'Not saved. Write the birthday like 3-21', hidden: true }); error.setAttribute('role', 'alert');
+    const field = (k, label, o, small) => row(label, f[k] = el('input', { value: m[k] || '', ariaLabel: label, ...o }), small);
+    return ['The robot uses this to greet you', list(field('name', 'Your name', { maxLength: 40 }), field('city', 'City for the weather', { maxLength: 40, placeholder: 'Where the laptop is' }), field('birthday', 'Birthday', { placeholder: 'month-day, like 3-21' }), field('bed', 'Bedtime', { type: 'time' })), error,
+      el('div', { className: 'line', style: 'margin-top:16px' }, btn('Save', async () => { error.hidden = true; if (!await life('me', Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value.trim()])), "Got it. I'll remember that", 'shy')) error.hidden = false; }, 'go'))]; },
+};
+function meal(id, t) {
+  const boxes = t.map((v, n) => el('input', { type: 'time', value: v, ariaLabel: `${MEALS[id][0]} ${n ? 'ends' : 'starts'}` }));
+  for (const b of boxes) b.onblur = () => { const now = boxes.map(x => x.value); if (now.join() === t.join()) return; if (!now[0] || !now[1] || now[0] >= now[1]) { boxes.forEach((x, n) => { x.value = t[n]; }); return say('It must start before it ends', 'worried'); } set('meals', { ...cfg().meals, [id]: now }); };
+  for (const b of boxes) b.onkeydown = e => { if (e.key === 'Enter') b.blur(); };
+  return row(MEALS[id][0], [boxes[0], el('span', { textContent: 'to' }), boxes[1]]);
+}
+function tickFocus() { const b = $('#left'), f = d?.life.focus; if (!b || !f) return; const s = Math.max(0, Math.round(f.left - (Date.now() - gotAt) / 1000)), t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (b.textContent !== t) b.textContent = t; }
+
+// ---- Drawing. Only when something changed, and never under your fingers. ----
+function draw(now) {
+  rest(); if (!d) return; const typing = $('#body').contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && document.activeElement !== add, { left, ...focus } = d.life.focus || {};
+  const key = JSON.stringify([here, editing, d.pin, d.links, { ...d.life, focus: d.life.focus && focus, nudge: 0 }, d.care.drinks, d.settings, d.phone]); if (key === shownKey || typing && !now) return; const moved = !shownKey.startsWith(`["${here}"`); shownKey = key; dress();
+  $('nav').replaceChildren(...Object.entries(PLACES).map(([name, pic]) => { const b = el('button', { innerHTML: icon(pic), onclick: () => { if (here === name) return; here = name; editing = null; draw(true); } }, name, name === 'To-dos' && openTodos().length ? el('b', { textContent: openTodos().length }) : null); if (name === here) b.setAttribute('aria-current', 'page'); return b; }), el('div', { id: 'phone', className: d.phone ? 'on' : '' }, el('i'), d.phone ? 'Phone connected' : 'Phone not connected'));
+  const adding = document.activeElement === add, [sub, ...kids] = VIEWS[here](), top = $('#body').scrollTop; $('#place h1').textContent = here; $('#sub').textContent = sub; $('#body').replaceChildren(...kids.filter(Boolean)); $('#body').scrollTop = moved ? 0 : top; tickFocus();
+  if (adding || moved && here === 'To-dos') add.focus();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,142 @@
+# Desk Bot
+
+A 3D robot that lives on the spare phone beside your laptop. It shows the time, weather, music and your day, reminds you to drink water and eat, dances to your songs, and shows what your AI is working on.
+
+| | |
+|---|---|
+| ![Water reminder](guide/layout-1-water.jpg) | ![Meal reminder](guide/mess-1-lunch.jpg) |
+| ![Things to play](guide/layout-3-play.jpg) | ![Allow or deny a request from Claude Code](guide/new-allow.jpg) |
+
+No account, no API keys, no npm packages. Your data stays on your laptop.
+
+## Install
+
+**Windows 10 or 11** (everything works): open PowerShell and run
+
+```powershell
+irm https://raw.githubusercontent.com/chyk2468/desk-bot/main/install.ps1 | iex
+```
+
+**Mac or Linux**: install [Node.js](https://nodejs.org) 22 or newer, then run
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/chyk2468/desk-bot/main/install.sh | sh
+```
+
+**Docker**:
+
+```sh
+git clone https://github.com/chyk2468/desk-bot
+cd desk-bot
+docker compose up -d
+```
+
+Then open http://127.0.0.1:4747/app.html on the laptop. It shows the address to open on the phone. With Docker, use the laptop's own Wi-Fi address and port 4748. On the phone, choose a PIN, then use Share > Add to Home Screen for the full screen.
+
+It starts by itself when you sign in. To update, run the same command again (Docker: `git pull`, then `docker compose up -d --build`).
+
+## What works where
+
+| | Windows | Mac and Linux | Docker |
+|---|---|---|---|
+| Robot, weather, news, to-dos, focus, water, meals, games | Yes | Yes | Yes |
+| Gmail and Calendar (your own Google key, see below) | Yes | Yes | Yes |
+| Laptop app, AI apps through [MCP](MCP.md) | Yes | Yes | Yes |
+| Claude sessions | Yes | Yes | Turn on in `compose.yaml` |
+| Claude limits, asking Claude, Allow / Deny, GitHub, downloads | Yes | Yes | No |
+| Battery | Yes | Yes | No |
+| Notices when you leave the laptop | Yes | Mac only | No |
+| Music, WhatsApp popups, media buttons, lock, walking onto the laptop screen | Yes | No | No |
+
+Tested on Windows 11, and in Linux through Docker. The Mac part has not been tried on a real Mac yet.
+
+## Safety
+
+- Anyone on the same network can open the page, but sees nothing personal without the PIN. Use 6 digits or more. The first PIN can only be chosen while the app is open on the laptop.
+- The phone talks to the laptop over plain http. Use it on a home network you trust. On a shared or public Wi-Fi, use the laptop's own hotspot on Windows: run `$env:DESK_BOT_NETWORK = 'hotspot'` before installing, or put `{"network":"hotspot"}` in `data/config.json` and restart.
+- Your PIN (scrambled), Google sign-in, to-dos and log are in the `data` folder. Never share it.
+
+## Everyday things
+
+- Phone can't open the page: if Windows asks about the network, allow Node.js on private networks. Guest Wi-Fi often keeps devices apart.
+- Auto-start off: `powershell -ExecutionPolicy Bypass -File autostart.ps1 -Remove`, or `sh install.sh --remove` on Mac and Linux
+- Forgot the PIN: delete `data/pin.json`, restart, and set a new one on the phone
+- Log: `data/bot.log`
+- Tests: `npm test`
+
+## Allow or deny Claude Code from the phone
+
+Add this to `~/.claude/settings.json`, with the real folder. If the phone is away, Claude Code asks on the laptop as usual.
+
+```json
+{ "hooks": { "PermissionRequest": [{ "hooks": [{ "type": "command", "command": "node /full/path/to/desk-bot/hook/desk-bot-approve.js", "timeout": 300 }] }] } }
+```
+
+## Gmail
+
+Uses Google's `gmail.metadata` permission: senders, subjects and labels only. It cannot read mail text, send or delete.
+
+- First make your own free key: in https://console.cloud.google.com create a project, turn on the Gmail API and the Calendar API, set up the consent screen with yourself as a test user, then create an OAuth client of type Desktop app and download its file
+- Connect: put the `client_secret_*.json` file in `data/`, then open `http://127.0.0.1:4747/google/connect` on the laptop
+- Disconnect: delete `data/gmail-token.json`, restart the bot, and remove the app at https://myaccount.google.com/connections
+- Tests: `node gmail.test.js`
+
+## The robot
+
+`public/bot.js` builds and animates the 3D robot in code (Three.js, MIT; Lucide icons, ISC, both stored locally; text uses the phone's own system font). Each action is one entry in `STATES`.
+To try changes without touching the live bot, copy `public` to `next`, run `node dev.js` and open `http://localhost:4748`. 
+
+Layout: every screen is two columns (`.shell` in `index.html`): the robot gets 36%, the page 64%, with a 24px gap. `Robot side` only flips the row. The robot's camera reads its column from `#bot`, so change the split in one place.
+
+Overlap check: after changing a pose, step every state in `bot.states` and make sure no drawn pixel leaves the robot's column. On an iPhone XR the page is 896x366 (sometimes 896x414), with 44px side margins.
+
+## Moods, water and play
+
+- `public/mind.js` decides the mood. Every mood has a cause; the first matching rule wins. Tests: `node mind.test.js`
+- `care.js` times water (6 small glasses, 90 minutes apart, 10 AM to 9 PM) and breaks (after 90 minutes of work). Change the numbers at the top of the file. Tests: `node care.test.js`
+- `notify.ps1` reads WhatsApp notifications from Windows. They stay in memory, go only to phones with the PIN, and are never logged. Windows notifications must be on.
+
+## Where the weather is for
+
+A city typed in Menu > About me comes first. With none, `place.ps1` reads the laptop's Windows location every hour, rounded to about 10 km. If Windows location is off, the city is guessed from the internet connection.
+
+## Meal times and touch
+
+- `public/meals.js` decides which meal card is due. It runs on the phone and keeps the day's answers there, so it works with the laptop off. An unanswered card steps aside after 15 minutes and returns 20 minutes later. Tests: `node meals.test.js`
+- Touch: `hit()` in `bot.js` says whether a tap is on the head or the body; the rules are above `$('#bot').onclick` in `index.html`. Nothing reacts while a game or a short scene is running.
+
+## Beat, charger, downloads and the laptop visit
+
+- `beat.ps1` reads the Windows volume meter (loudness only, nothing is recorded) while a song plays; `beat.js` finds the beat in it. Tests: `node beat.test.js`
+- `downloads.js` watches the Downloads folder for finished files. It reads names and sizes, never the contents. Tests: `node downloads.test.js`
+- `visit.js` and `visit.ps1` walk the robot onto the laptop screen for mail, meetings, meals and big finished jobs: at most once in 5 minutes, never over a full-screen app. Switch: Settings > On screen. Tests: `node visit.test.js`
+- The pictures for it are in `visit/`. After changing how the robot looks, run `node visit/make.js` and open `http://127.0.0.1:4753` until it says Done.
+- It leaves by its own edge of the phone (`Robot side`) and enters the laptop from the opposite edge.
+
+## GitHub
+
+`feeds/github.js` asks GitHub one read-only question every 2 minutes through the laptop's `gh` login: your merged pull requests, and the checks on your open pull requests and 10 latest repositories. Merged = trophy, failed = helmet, fixed = relieved. If it needs you, run `gh auth login`. Tests: `node github.test.js`
+
+## The laptop app
+
+`Desk Bot` on the Desktop opens `public/app.html` in its own window (icon gone: run `desktop-icon.ps1`). It can change to-dos, water, focus, outfits, About me and the settings, never approvals or the PIN. `settings.js` keeps the settings in `data/settings.json`; the phone has its own copy and sends what was changed while the laptop was off. Every setting is listed in `public/options.js`. Tests: `node settings.test.js`
+
+After adding a new file to `public`, restart the bot straight away: it only serves files it saw at the start.
+
+## Personal features
+
+- `life.js`: to-dos, focus timer, eye / stretch / bedtime nudges, coins, outfits, festivals. Saved in `data/life.json`. Tests: `node life.test.js`
+- `ask.js`: questions from the phone go to Claude with every tool off, so it can only answer in text. Uses the Claude plan.
+- `buttons.ps1`: the only laptop buttons the phone can press (music, volume, lock). All of these need the PIN.
+
+## Sources and the switch
+`switch.js` runs every source as a list of ways: the first that answers wins, the next takes over if it fails, and it goes back when the first recovers. The lists are in `feeds/`. No API keys. The Connections page shows which way is in use.
+`public/sky.js` draws the sky. `design/CASES.md` says what the robot does in every situation. 
+
+## AI apps (MCP)
+
+`mcp.js` lets any AI app on this laptop use the bot. How to connect: `MCP.md`. Tests: `node mcp.test.js`
+
+## Licence
+
+MIT, see `LICENSE`. It includes [Three.js](https://threejs.org) (MIT, `public/vendor/LICENSE`) and icons from [Lucide](https://lucide.dev) (ISC).

@@ -1,0 +1,981 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Desk Bot</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Desk Bot">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script>addEventListener("error", e => { if (e.message) fetch("/api/status?r=" + encodeURIComponent("LOAD ERROR " + e.message + " line " + e.lineno)).catch(() => {}); });</script>
+<script>
+// If the page only half loaded (the laptop was just restarting), load it again as soon as the laptop answers.
+setTimeout(function look() { if (window.alive) return; fetch("/?check").then(r => { if (r.ok) location.reload(); }).catch(() => {}); setTimeout(look, 10000); }, 12000);
+</script>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+<style>
+/* --tone is the robot's light. The page takes it from the robot, so both always show the same status.
+   --on-sky and --glass come from sky.js: the ink that reads best on the sky right now, and the tint for panels. */
+@property --tone { syntax: "<color>"; inherits: true; initial-value: #dfe9ff; }
+:root { --t: max(20px, env(safe-area-inset-top)); --r: max(24px, env(safe-area-inset-right)); --b: max(20px, env(safe-area-inset-bottom)); --l: max(24px, env(safe-area-inset-left));
+  --on-sky: #fff; --glass: rgb(18 26 44 / .42); --go: #0071e3; --five: #ff8f66; --week: #b9a2ff; --red: #ff5a4f; --green: #32d35f; --amber: #ffb02e; --blue: #4aa8ff; --cyan: #b5eaff;
+  --spring: cubic-bezier(.32, .72, 0, 1); transition: --tone 1s; }
+body { --ink: var(--on-sky); --dim: color-mix(in srgb, var(--ink) 88%, transparent); --line: color-mix(in srgb, var(--ink) 16%, transparent); --fill: color-mix(in srgb, var(--ink) 15%, transparent); --well: rgb(0 0 0 / .24); --shade: rgb(0 0 0 / .42); color: var(--ink); }
+.black { --ink: #fff; --glass: rgb(48 50 58 / .62); } .black #sky { display: none; }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { color-scheme: dark; height: 100%; background: #05070d; overflow: hidden; font: 400 17px/1.3 -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; transition: transform .35s var(--spring), opacity .15s, background-color .2s; }
+button:active { transform: scale(.94); opacity: .75; }
+button:focus-visible, input:focus-visible, .scroll:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.i { width: 24px; height: 24px; display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.round { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.one-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Every screen is the same two columns: the robot's 36% and the page's 64%. The robot's camera reads its column from here too. */
+.shell { display: flex; gap: 24px; padding: 0 var(--r) 0 var(--l); } .flip .shell { flex-direction: row-reverse; }
+.page::before { content: ""; } .page::before, #bot { flex: 36 0 0; }
+.in, #side { flex: 64 0 0; min-width: 0; position: relative; margin: var(--t) 0 var(--b); translate: var(--nx, 0) var(--ny, 0); transition: translate 3s; } .flip :is(.in, #side) { translate: calc(var(--nx, 0px) * -1) var(--ny, 0); }
+#shell { position: fixed; inset: 0; z-index: 4; pointer-events: none; } #shell :is(button, .panel) { pointer-events: auto; }
+
+/* The world: sky, robot */
+#sky { position: fixed; inset: 0; z-index: 0; background: linear-gradient(#070b1c, #16224a 62%, #33406e); }
+#wash { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; opacity: 0; }
+#middle { display: flex; align-items: center; justify-content: center; } #middle:has(#unmute:not([hidden])) { justify-content: space-between; }
+#clock { font-size: clamp(4.5rem, 11vw, 7.5rem); font-weight: 600; line-height: .95; letter-spacing: -.045em; white-space: nowrap; font-variant-numeric: tabular-nums; text-box: trim-both cap alphabetic; }
+#clock b { display: inline-block; font-weight: inherit; padding-right: .05em; margin-right: -.05em; background: linear-gradient(var(--ink) 32%, color-mix(in srgb, var(--ink) 76%, transparent) 88%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#sky { transition: opacity 1.6s ease-out; } .dawn #sky { opacity: .06; transition: none; } /* The robot switches the morning on. */
+#scene { position: fixed; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; }
+#bot { touch-action: none; outline-offset: -8px !important; } #bot:active { transform: none; opacity: 1; }
+
+/* Liquid Glass. The glass is its own empty layer, so it can change shape without moving the text. */
+.panel { position: relative; z-index: 0; border-radius: 30px; }
+.glass { position: absolute; inset: 0; z-index: -1; border-radius: inherit; -webkit-backdrop-filter: blur(22px) saturate(1.7); backdrop-filter: blur(22px) saturate(1.7);
+  background: linear-gradient(155deg, rgb(255 255 255 / .14), rgb(255 255 255 / .02) 42%, rgb(255 255 255 / .05)), var(--glass);
+  box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .26), inset 1px 1.5px 1px -.5px rgb(255 255 255 / .6), inset -1px -1.5px 1px -.5px rgb(255 255 255 / .32), inset 0 0 26px rgb(255 255 255 / .06), 0 20px 44px -18px rgb(0 0 0 / .5); }
+.far .glass { -webkit-backdrop-filter: none; backdrop-filter: none; } /* Only the pages you can see pay for blur. */
+@media (prefers-reduced-transparency: reduce) { .glass { -webkit-backdrop-filter: none; backdrop-filter: none; background: #1b2233; } }
+
+/* Pages */
+#ui { position: fixed; inset: 0; z-index: 3; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: none; } #ui::-webkit-scrollbar { display: none; }
+.page { flex: 0 0 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+.in { margin-bottom: calc(var(--b) + 18px); display: flex; flex-direction: column; }
+#pager { position: absolute; left: 0; right: 0; bottom: -18px; height: 44px; display: flex; gap: 9px; align-items: center; justify-content: center; } #pager:active { transform: none; }
+#pager i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink); opacity: .45; transition: transform .5s var(--spring), opacity .3s; } #pager .on { opacity: 1; transform: scale(1.25); }
+:is(.asking, .playing) :is(#ui, #pager), .asking :is(#play, #star) { visibility: hidden; }
+body:has(.sheet:not([hidden])) :is(#ui, #pager, #unmute, #play) { visibility: hidden; }
+.top { display: flex; align-items: center; gap: 12px; min-height: 44px; flex: none; text-shadow: 0 1px 14px var(--shade); }
+.top h1 { font-size: 28px; line-height: 1.1; font-weight: 700; letter-spacing: -.026em; white-space: nowrap; }
+.hint { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-size: 15px; font-weight: 500; color: var(--dim); }
+.hint::before, #say::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--tone); box-shadow: 0 0 10px var(--tone), 0 0 0 1px rgb(0 0 0 / .12); }
+.top .hint, #cond span, #legend span { color: var(--ink); } /* Straight on the sky: full ink, the panels may use the softer one. */
+.clk { font-size: 28px; line-height: 1.1; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.label { font-size: 14px; font-weight: 600; color: var(--dim); }
+
+/* Home */
+#p-home .in { justify-content: space-between; }
+#date { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; min-height: 44px; font-size: 19px; font-weight: 600; letter-spacing: -.015em; white-space: nowrap; text-align: left; text-shadow: inherit; }
+#date span { display: flex; align-items: center; gap: 6px; }
+#home-top { margin-right: -10px; gap: 2px; } #home-top .round { filter: drop-shadow(0 1px 6px var(--shade)); }
+#now { padding: 16px 20px; min-height: 112px; display: grid; grid-template-columns: 1fr auto; gap: 0 18px; align-items: center; }
+.tell { min-width: 0; }
+#say { display: flex; gap: 12px; width: 100%; text-align: left; font-weight: 600; font-size: 21px; line-height: 1.2; letter-spacing: -.02em; overflow-wrap: anywhere; position: relative; } #say::before { width: 10px; height: 10px; margin-top: 8px; } #say small { margin-left: auto; align-self: center; font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--dim); white-space: nowrap; } #say small:empty { display: none; }
+#say::after { content: ""; position: absolute; inset: -11px 0; }
+#say span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.rows { list-style: none; padding: 0; }
+.rows li { display: flex; align-items: center; gap: 12px; font-size: 16px; line-height: 1.35; margin-top: 8px; }
+.rows li::before { content: ""; flex: none; width: 6px; height: 6px; margin: 0 2px; border-radius: 50%; background: var(--dim); } .rows .working::before { background: var(--blue); } .rows :is(.asking, .quiet)::before { background: var(--amber); } .rows .done::before { background: var(--green); }
+.rows span { flex: 1; min-width: 0; } .rows em { font-style: normal; font-size: 15px; color: var(--dim); white-space: nowrap; }
+#card { grid-column: 1 / -1; margin-top: 14px; }
+.carding #claude, .carding #stats, .long #stats { display: none; } :is(.carding, .long) .tell { grid-column: 1 / -1; }
+#stats { display: flex; gap: 12px; }
+.ring { position: relative; width: 56px; text-align: center; color: var(--dim); font-size: 13px; font-weight: 500; line-height: 1; white-space: nowrap; --c: var(--blue); }
+.ring svg { width: 54px; display: block; margin: 0 auto 6px; transform: rotate(-90deg); fill: none; stroke-width: 5; stroke-linecap: round; }
+.ring circle { stroke: var(--fill); } .ring circle + circle { stroke: var(--c); transition: stroke-dasharray 1s var(--spring), stroke .4s; } .ring.none circle + circle { opacity: 0; }
+.ring b { position: absolute; left: 0; right: 0; top: 0; line-height: 54px; color: var(--ink); font-size: 18px; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+#s-five { --c: var(--five); } #s-week, #s-ram { --c: var(--week); } #s-bat { --c: var(--green); } #s-water { --c: var(--cyan); } #s-mail { --c: var(--amber); } #stats .hot { --c: var(--red); }
+#unmute { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px 0 14px; border-radius: 99px; background: rgb(12 16 28 / .72); color: #fff; font-weight: 600; }
+
+/* Today */
+#hero .clk { align-self: flex-start; line-height: 44px; } /* Same place as on the other pages. */
+#hero { display: flex; align-items: center; gap: 16px; height: 88px; flex: none; text-shadow: 0 1px 14px var(--shade); }
+#temp { font-size: 92px; line-height: 1; font-weight: 300; letter-spacing: -.055em; font-variant-numeric: tabular-nums; text-box: trim-both cap alphabetic; } #temp.word { font-size: 44px; font-weight: 600; letter-spacing: -.035em; }
+#cond { flex: 1; min-width: 0; min-height: 60px; text-align: left; text-shadow: inherit; } #cond b { display: block; font-size: 22px; line-height: 1.2; font-weight: 600; letter-spacing: -.02em; } #cond span { display: block; font-size: 15px; line-height: 1.35; }
+#today { margin-top: auto; min-height: 0; padding: 14px 20px 8px; display: flex; flex-direction: column; }
+#hours { display: flex; justify-content: space-between; padding-bottom: 12px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
+#hours div { width: 56px; text-align: center; font-size: 17px; line-height: 1.25; font-weight: 600; font-variant-numeric: tabular-nums; } #hours small { display: block; font-size: 14px; font-weight: 500; color: var(--dim); white-space: nowrap; } #hours .i { width: 30px; height: 30px; margin: 3px auto 0; } #hours em { display: block; font-style: normal; font-size: 13px; line-height: 13px; height: 13px; margin-bottom: 1px; color: var(--cyan); }
+#agenda { display: grid; padding-bottom: 6px; grid-template-columns: 1fr 1fr; gap: 26px; }
+#agenda > div { min-width: 0; } #agenda .label { display: flex; justify-content: space-between; min-height: 22px; }
+#agenda .row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; text-align: left; } #agenda .row span { flex: 1; min-width: 0; font-size: 16px; font-weight: 500; } #agenda time { flex: 0 0 70px; font-size: 15px; color: var(--dim); font-variant-numeric: tabular-nums; } #agenda p { font-size: 16px; color: var(--dim); padding-top: 8px; }
+#agenda .row i { width: 22px; height: 22px; flex: none; border: 2px solid var(--dim); border-radius: 50%; }
+
+/* Music */
+#song { flex: 1; min-height: 0; display: flex; align-items: center; gap: 28px; }
+#cover { width: 228px; height: 228px; flex: none; border-radius: 18px; overflow: hidden; background: linear-gradient(150deg, #57607c, #23283a); color: #fff; display: grid; place-items: center; box-shadow: 0 26px 50px -14px rgb(0 0 0 / .6), 0 2px 8px rgb(0 0 0 / .25); transition: transform .7s var(--spring); } #cover .i { width: 72px; height: 72px; stroke-width: 1.2; opacity: .8; } #cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.paused #cover { transform: scale(.86); } /* Like Now Playing: the cover steps back while paused. */
+#track { flex: 1; min-width: 0; text-shadow: 0 1px 14px var(--shade); } #track h2 { font-size: 27px; line-height: 1.14; font-weight: 700; letter-spacing: -.026em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; padding-bottom: .12em; } #track p { margin-top: 2px; font-size: 18px; color: var(--dim); }
+#bar { height: 6px; border-radius: 9px; background: rgb(255 255 255 / .26); overflow: hidden; margin-top: 16px; } #bar i { display: block; height: 100%; background: var(--ink); transform-origin: 0 0; transform: scaleX(0); }
+#times { display: flex; justify-content: space-between; margin-top: 6px; font-size: 13px; font-weight: 500; color: var(--dim); font-variant-numeric: tabular-nums; }
+#keys { display: flex; justify-content: space-between; align-items: center; margin: 6px -8px 0; } #keys button { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; } #keys .i { width: 34px; height: 34px; fill: currentColor; } #keys .mid .i { width: 46px; height: 46px; }
+
+/* Claude */
+#limits { display: flex; align-items: center; gap: 30px; flex: 1; min-height: 0; }
+#dial { width: 186px; flex: none; transform: rotate(-90deg); fill: none; stroke-width: 19; stroke-linecap: round; } #dial circle { stroke: var(--c); transition: stroke-dasharray 1.1s var(--spring); } #dial .bg { stroke: rgb(255 255 255 / .2); }
+#limits .text { font-weight: 600; text-wrap: balance; text-shadow: 0 1px 14px var(--shade); }
+#legend { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; gap: 16px 18px; text-shadow: 0 1px 14px var(--shade); } #legend div { display: contents; } #legend b { align-self: center; font-size: 46px; line-height: 1; font-weight: 600; letter-spacing: -.045em; font-variant-numeric: tabular-nums; } #legend b small { font-size: .5em; letter-spacing: 0; margin-left: 1px; } #legend strong { font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px; } #legend strong::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--c); } #legend span { display: block; font-size: 15px; line-height: 1.3; }
+#work { flex: none; padding: 6px 20px 13px; } #work p { padding: 8px 0 2px; font-size: 16px; }
+
+/* Connections */
+#links { flex: 1; min-height: 0; margin-top: 8px; }
+.scroll { position: absolute; inset: 0; overflow-y: auto; border-radius: inherit; padding: 8px 20px; scrollbar-width: none; -webkit-mask: linear-gradient(#000 calc(100% - 34px), transparent); mask: linear-gradient(#000 calc(100% - 34px), transparent); padding-bottom: 30px; }
+#sources { display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; grid-auto-flow: dense; } .wide { grid-column: 1 / -1; } .src.wide small { -webkit-line-clamp: 3; }
+.src { display: flex; align-items: center; gap: 12px; min-height: 58px; min-width: 0; } .src div { flex: 1; min-width: 0; } .src b { display: block; font-size: 16px; line-height: 1.25; font-weight: 600; } .src small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; line-height: 1.22; color: var(--dim); overflow-wrap: anywhere; } .src .i { width: 26px; height: 26px; stroke-width: 2; color: var(--green); }
+.src.setup { grid-column: 1 / -1; padding: 8px 0; border-bottom: 1px solid var(--line); } .src.setup small { font-size: 15px; color: var(--ink); -webkit-line-clamp: 3; } .src:is(.setup, .backup, .stale) .i { color: var(--amber); } .src.off .i { color: var(--dim); }
+
+/* Buttons and panels */
+.btns { display: flex; gap: 10px; }
+.btns button, .go, .soft { flex: 1; min-height: 50px; border-radius: 99px; padding: 0 12px; font-size: 18px; font-weight: 600; letter-spacing: -.015em; background: var(--fill); white-space: nowrap; }
+.btns .go, .go { background: var(--go); color: #fff; box-shadow: inset 0 1px 1px rgb(255 255 255 / .35); }
+.btns button:disabled { opacity: .4; }
+header { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-bottom: 14px; }
+header h1, header h2 { flex: 1; font-size: 25px; line-height: 1.15; font-weight: 700; letter-spacing: -.022em; text-wrap: balance; }
+header .round { background: var(--fill); } header .i { width: 21px; height: 21px; stroke-width: 2.2; }
+#play header div { flex: 1; min-width: 0; } #play header .hint { justify-content: flex-start; }
+#ask, #play { position: absolute; z-index: 1; inset: 0; padding: 18px 20px; display: flex; flex-direction: column; border-radius: 34px; }
+:is(#ask, #play) > :not(.glass), .sheet { animation: in .5s .06s var(--spring) backwards; } @keyframes in { from { opacity: 0; transform: translateY(12px); } }
+#play-b.grid { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: flex-start; align-content: space-evenly; }
+/* Round keys with the name below, like Control Center. */
+#play-b.grid button { width: calc((100% - 6px * (var(--cols) - 1)) / var(--cols)); font-size: 15px; line-height: 1.2; font-weight: 500; min-height: 104px; display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px; text-wrap: balance; }
+#play-b.grid .i { width: 66px; height: 66px; padding: 19px; border-radius: 50%; background: var(--fill); stroke-width: 1.7; box-shadow: inset 0 1px 1px -.5px rgb(255 255 255 / .5); }
+#play-b.grid .big { font-size: 26px; font-weight: 600; justify-content: center; border-radius: 28px; background: var(--fill); } #play-b.grid .hand { font-size: 60px; justify-content: center; min-height: 130px; border-radius: 34px; background: var(--fill); } #play-b.grid .on .i { background: #fff; color: #1b2233; }
+#play-b.grid .hold { width: 100%; min-height: 50px; flex-direction: row; justify-content: center; border-radius: 99px; background: linear-gradient(var(--red), var(--red)) 0 / 0 100% no-repeat, var(--fill); font-weight: 600; font-size: 17px; touch-action: none; transition: background-size .2s; } #play-b.grid .hold .i { width: 22px; height: 22px; padding: 0; background: none; box-shadow: none; } #play-b.grid .hold:active { background-size: 100% 100%; transition: background-size .8s linear; transform: none; opacity: 1; }
+#play-b.one { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; border-radius: 18px; scrollbar-width: none; } #play-b.one > * { flex: none; }
+input { width: 100%; min-height: 50px; border-radius: 16px; border: 0; background: var(--well); color: var(--ink); font: 400 18px -apple-system, system-ui, sans-serif; padding: 0 16px; -webkit-user-select: text; user-select: text; outline-offset: -3px !important; } input::placeholder { color: var(--dim); }
+.line { display: flex; gap: 10px; } .line .go { flex: 0 0 84px; } .wrong { font-size: 16px; font-weight: 600; padding: 0 6px; } .wrong::before { content: "!"; display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 8px; border-radius: 50%; background: var(--amber); color: #1c1000; font-size: 14px; font-weight: 800; }
+.list { background: var(--well); border-radius: 20px; padding: 0 16px; }
+.list > * { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 0; } .list > * + * { border-top: 1px solid var(--line); }
+.list span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .list time { flex: 0 0 124px; color: var(--dim); font-size: 15px; }
+.list .round { margin: 0 -10px; color: var(--dim); } .list button.tick::before { content: ""; width: 24px; height: 24px; border: 2px solid var(--dim); border-radius: 50%; }
+.list i.tick { color: var(--green); } .list .off span { color: var(--dim); text-decoration: line-through; }
+.list input::-webkit-date-and-time-value { text-align: right; } .list input { flex: 0 0 62%; min-height: 44px; background: none; text-align: right; padding: 0; }
+.text { font-size: 19px; line-height: 1.42; -webkit-user-select: text; user-select: text; }
+#star { position: fixed; z-index: 6; width: 84px; height: 84px; color: #ffd60a; transition: left .12s, top .12s; } #star .i { width: 64px; height: 64px; margin: auto; fill: currentColor; filter: drop-shadow(0 0 14px #ffd60a88); }
+
+/* Claude asks */
+#ask { gap: 14px; }
+#ask h2 { font-size: 26px; font-weight: 700; line-height: 1.15; letter-spacing: -.026em; overflow-wrap: anywhere; }
+#ask h2 small { display: block; color: var(--dim); font-size: 16px; font-weight: 400; letter-spacing: 0; margin-top: 4px; }
+#ask pre { flex: 1; min-height: 0; overflow: auto; border-radius: 18px; padding: 14px 16px; background: var(--well); font: 15px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+#ask .btns button { min-height: 56px; } #ask #later { font-size: 15px; line-height: 1.15; background: none; color: var(--dim); flex: .8; white-space: normal; }
+
+/* Full screens: always dark glass with white ink */
+.sheet { position: fixed; inset: 0; z-index: 7; padding: 0 var(--r) var(--b) var(--l); --ink: #fff; --well: rgb(255 255 255 / .09); color: #fff; background: rgb(13 17 27 / .8); -webkit-backdrop-filter: blur(34px) saturate(1.6); backdrop-filter: blur(34px) saturate(1.6); }
+#mail { overflow-y: auto; scrollbar-width: none; } #mail > * { max-width: 700px; margin-left: auto; margin-right: auto; } #mail header { position: sticky; top: 0; z-index: 1; padding: var(--t) 0 10px; margin-bottom: 4px; } #mail header::before { content: ""; position: absolute; inset: 0 -50vw; z-index: -1; background: linear-gradient(rgb(16 20 31) 72%, rgb(16 20 31 / 0)); }
+#mail ul { list-style: none; } #mail li { flex-wrap: wrap; gap: 2px 12px; padding: 12px 0; font-weight: 600; }
+#mail li p { flex: 0 0 100%; color: var(--dim); font-size: 16px; font-weight: 400; overflow-wrap: anywhere; } #mail li em { font-style: normal; font-size: 13px; line-height: 22px; padding: 0 10px; border-radius: 99px; background: var(--amber); color: #1c1000; }
+/* Settings: sections on the left, like iPad */
+#sheet { display: grid; grid-template: auto 1fr / 190px 1fr; gap: 0 24px; align-items: start; padding-top: var(--t); } #sheet header { grid-column: 1 / -1; margin-bottom: 8px; }
+#tabs, #rows { max-height: 100%; }
+#tabs { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; scrollbar-width: none; } #tabs button { flex: none; min-height: 46px; border-radius: 99px; padding: 0 18px; text-align: left; font-size: 17px; font-weight: 600; } #tabs [aria-pressed=true] { background: var(--fill); }
+#rows { overflow-y: auto; scrollbar-width: none; border-radius: 20px; } #rows .list > div { flex-wrap: wrap; min-height: 60px; padding: 8px 0; } #rows .list span { flex: 1 0 auto; } #rows .label { margin: 16px 16px 8px; }
+#rows input { flex: none; width: auto; min-height: 44px; padding: 0 14px; border-radius: 99px; background: var(--fill); font-size: 16px; font-variant-numeric: tabular-nums; } #rows .wrong { flex: 0 0 100%; padding: 0 0 6px; }
+.seg { display: flex; background: var(--fill); border-radius: 99px; } .seg button { min-height: 44px; padding: 0 16px; border-radius: 99px; font-size: 15px; font-weight: 500; } .seg [aria-pressed=true] { background: #fff; color: #10141f; }
+.sws { display: flex; gap: 4px; } .sws button { width: 44px; height: 44px; border-radius: 50%; background: var(--s) content-box; padding: 6px; } .sws [aria-pressed=true] { box-shadow: inset 0 0 0 2.5px #fff; }
+[role=switch] { width: 52px; height: 32px; border-radius: 99px; background: var(--fill); position: relative; } [role=switch]::before { content: ""; position: absolute; inset: -6px; }
+[role=switch]::after { content: ""; position: absolute; left: 2px; top: 2px; width: 28px; height: 28px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px #0004; transition: transform .4s var(--spring); } [role=switch][aria-checked=true] { background: var(--green); } [role=switch][aria-checked=true]::after { transform: translateX(20px); }
+.pill { min-height: 44px; padding: 0 18px; border-radius: 99px; background: var(--fill); font-size: 16px; font-weight: 600; }
+#pin { z-index: 8; display: grid; grid-template-columns: 1fr 260px; gap: 40px; align-items: center; padding: var(--t) 11vw var(--b); } #pin-x { position: absolute; right: var(--r); top: var(--t); background: var(--fill); }
+#pin h2 { font-size: 30px; font-weight: 700; line-height: 1.15; letter-spacing: -.026em; } #pin p { color: var(--dim); margin-top: 10px; max-width: 34ch; }
+#dots { font-size: 34px; letter-spacing: 8px; height: 52px; margin-top: 8px; }
+#pad { display: grid; grid-template-columns: repeat(3, 76px); justify-content: space-between; gap: 10px; } #pad button { height: 76px; border-radius: 50%; background: var(--fill); font-size: 30px; } #pad .word { background: none; font-size: 17px; font-weight: 600; }
+
+@media (max-height: 390px) and (orientation: landscape) { #tabs { gap: 1px; } #tabs button { min-height: 44px; }
+  #hero { height: 68px; } #temp { font-size: 72px; } #today { padding: 10px 20px 4px; } #hours { padding-bottom: 8px; margin-bottom: 6px; } #agenda { padding-bottom: 2px; }
+  #play-b.grid:has(.hold) button:not(.hold) { min-height: 82px; } #play-b.grid:has(.hold) button:not(.hold) .i { width: 52px; height: 52px; padding: 14px; }
+  #pad button { height: 66px; } #pad { grid-template-columns: repeat(3, 66px); } #now { padding: 10px 16px; min-height: 0; } #cover { width: 190px; height: 190px; } #dial { width: 150px; } }
+@media (orientation: portrait) {
+  .shell, .flip .shell { flex-direction: column; gap: 0; } .page::before, #bot { flex: 0 0 47%; } .in, #side { margin-top: 0; min-height: 0; } #now { grid-template-columns: 1fr; gap: 14px; } #date span + span { display: none; }
+  #cover { width: 130px; height: 130px; } #dial { width: 130px; } #song, #limits { gap: 18px; } #legend b { font-size: 32px; } #sources, #agenda { grid-template-columns: 1fr; } #agenda { overflow: auto; }
+  #sheet { grid-template: auto auto 1fr / 1fr; gap: 10px; } #tabs { flex-direction: row; overflow: auto hidden; }
+  #pin { grid-template-columns: 1fr; align-content: center; justify-items: center; text-align: center; padding: var(--t) var(--r); } #pad { width: 260px; }
+}
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div id="sky" aria-hidden="true"></div>
+<canvas id="wash" width="32" height="16" aria-hidden="true"></canvas>
+<canvas id="scene" aria-hidden="true"></canvas>
+<main id="ui">
+  <section class="page shell" id="p-home" aria-label="Home"><div class="in">
+    <div class="top" id="home-top"><button id="date"></button><button class="round" id="menu" aria-label="Menu" data-i="menu"></button><button class="round" id="toy" aria-label="Play with the robot" data-i="play"></button><button class="round" id="gear" aria-label="Settings" data-i="settings"></button></div>
+    <div id="middle"><div id="clock" role="img"></div><button id="unmute" data-i="Mute" hidden>Tap for sound</button></div>
+    <section id="now" class="panel"><i class="glass"></i>
+      <div class="tell"><button id="say" role="status"><span></span><small></small></button><ul id="claude" class="rows" hidden></ul></div>
+      <div id="stats">
+        <button class="ring" id="s-five" hidden><b></b><span>5-hour</span></button>
+        <button class="ring" id="s-week" hidden><b></b><span>Weekly</span></button>
+        <div class="ring" id="s-cpu" hidden><b></b><span>CPU</span></div>
+        <div class="ring" id="s-ram" hidden><b></b><span>RAM</span></div>
+        <div class="ring" id="s-bat" hidden><b></b><span>Battery</span></div>
+        <div class="ring" id="s-water" hidden><b></b><span>Water</span></div>
+        <button class="ring" id="s-mail" hidden><b></b><span></span></button>
+      </div>
+      <div id="card" class="btns" hidden></div>
+    </section>
+  </div></section>
+  <section class="page shell" id="p-today" aria-label="Today"><div class="in">
+    <div id="hero"><div id="temp"></div><button id="cond"><b class="one-line"></b><span class="one-line"></span><span class="one-line"></span></button><div class="clk" aria-hidden="true"></div></div>
+    <div id="today" class="panel"><i class="glass"></i><div id="hours"></div><div id="agenda"></div></div>
+  </div></section>
+  <section class="page shell" id="p-music" aria-label="Music" hidden><div class="in">
+    <div class="top"><h1>Music</h1><div class="hint"><span class="one-line"></span></div><div class="clk" aria-hidden="true"></div></div>
+    <div id="song"><div id="cover"></div><div id="track"><h2></h2><p class="one-line"></p><div id="bar"><i></i></div><div id="times"><span></span><span></span></div>
+      <div id="keys"><button aria-label="Previous song" data-k="back" data-i="Previous"></button><button class="mid" aria-label="Play or pause" data-k="play"></button><button aria-label="Next song" data-k="next" data-i="Next song"></button></div></div></div>
+  </div></section>
+  <section class="page shell" id="p-claude" aria-label="Claude"><div class="in">
+    <div class="top"><h1>Claude</h1><div class="hint"><span class="one-line"></span></div><div class="clk" aria-hidden="true"></div></div>
+    <div id="limits"></div>
+    <div id="work" class="panel"><i class="glass"></i><ul id="list" class="rows"></ul></div>
+  </div></section>
+  <section class="page shell" id="p-connections" aria-label="Connections"><div class="in">
+    <div class="top"><h1>Connections</h1><div class="hint"><span class="one-line"></span></div><div class="clk" aria-hidden="true"></div></div>
+    <div id="links" class="panel"><i class="glass"></i><div class="scroll" tabindex="0"><div id="sources"></div></div></div>
+  </div></section>
+</main>
+<div id="shell" class="shell"><button id="bot" aria-label="Say hi to the robot"></button><div id="side">
+<button id="pager"></button>
+<div id="play" class="panel" role="dialog" aria-labelledby="play-t" hidden><i class="glass"></i><header><button class="round" id="play-back" aria-label="Back" data-i="back"></button><div><h2 id="play-t"></h2><p class="hint" role="status"><span class="one-line"></span></p></div><button class="round" id="play-x" aria-label="Close" data-i="close"></button></header><div id="play-b"></div></div>
+<div id="ask" class="panel" role="alertdialog" aria-labelledby="ask-t" hidden><i class="glass"></i>
+  <h2 id="ask-t"></h2><pre id="ask-d"></pre><p id="ask-e" class="wrong" role="alert" hidden></p>
+  <div class="btns"><button class="go" id="allow">Allow</button><button id="deny">Deny</button><button id="later">Answer on laptop</button></div>
+</div>
+</div></div>
+<div id="mail" class="sheet" role="dialog" aria-label="Mail" hidden><header><h1>Mail</h1><button class="round" id="mail-x" aria-label="Close" data-i="close"></button></header><ul class="list"></ul></div>
+<button id="star" aria-label="Star" data-i="Catch the star" hidden></button>
+<div id="pin" class="sheet" role="dialog" aria-label="PIN" hidden>
+  <div><h2 id="pin-t"></h2><p id="pin-p"></p><div id="dots"></div></div>
+  <div id="pad"></div><button class="round" id="pin-x" aria-label="Close" data-i="close"></button>
+</div>
+<div id="sheet" class="sheet" role="dialog" aria-label="Settings" hidden>
+  <header><h1>Settings</h1><button class="round" id="done" aria-label="Done" data-i="close"></button></header>
+  <nav id="tabs"></nav><div id="rows"></div>
+</div>
+
+<script src="icons.js"></script>
+<script src="mind.js"></script>
+<script src="sfx.js"></script>
+<script src="meals.js"></script>
+<script src="options.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+for (const b of document.querySelectorAll('[data-i]')) b.insertAdjacentHTML('afterbegin', icon(b.dataset.i));
+for (const r of document.querySelectorAll('.ring')) r.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 50 50" aria-hidden="true"><circle cx="25" cy="25" r="22"/><circle cx="25" cy="25" r="22" pathLength="100"/></svg>');
+
+// ---- Settings, kept on the phone ----
+const GROUPS = { Look: ['back', 'body', 'side', 'hours'], 'On screen': ['claude', 'stats', 'app', 'visit'], Popups: ['mail', 'chat'], Reminders: ['daily', 'water', 'rest'], Sound: ['sound', 'voice'] };
+const cfg = { ...NORMAL };
+try { Object.assign(cfg, JSON.parse(localStorage.deskbot || '{}')); } catch {}
+if (!BODIES[cfg.body]) cfg.body = 'silver';
+let meals; try { meals = createMeals(localStorage); } catch { meals = createMeals(); }
+// The laptop keeps the same settings for its own app. What was changed here goes there first (later, if it is off), and only then are its changes taken.
+let unsent = {}, settingsAt = 0, sending = false; try { unsent = JSON.parse(localStorage.unsent || '{}') || {}; } catch {}
+const store = () => { try { localStorage.deskbot = JSON.stringify(cfg); localStorage.unsent = JSON.stringify(unsent); } catch {} };
+const keep = k => { unsent[k] = cfg[k]; store(); sync(); };
+async function sync() {
+  const theirs = st?.paired && st.settings; if (!theirs || sending) return;
+  if (!theirs.at && !settingsAt) unsent = { ...cfg }; // The laptop knows nothing yet.
+  if (Object.keys(unsent).length) {
+    const what = { ...unsent }; sending = true;
+    try { // 400 means nothing in it was usable, so it isn't sent again.
+      const r = await send('/api/settings', what); if (!r.ok && r.status !== 400) throw 0; const now = await r.json();
+      for (const k in what) if (unsent[k] === what[k]) delete unsent[k]; settingsAt = now.at; Object.assign(cfg, now.cfg, unsent); store(); apply();
+    } catch {}
+    sending = false; return;
+  }
+  if (theirs.at <= settingsAt) return; settingsAt = theirs.at; Object.assign(cfg, theirs.cfg); store(); apply();
+  if (!$('#sheet').hidden && !typing()) drawRows();
+}
+
+let bot = null;
+function apply() {
+  const flip = cfg.side === 'right', tall = innerHeight > innerWidth;
+  document.body.classList.toggle('flip', flip); document.body.classList.toggle('black', cfg.back === 'black');
+  bot?.colors({ body: BODIES[cfg.body] });
+  // The robot may use its column and the empty margin beside it, never the page's side.
+  const r = $('#bot').getBoundingClientRect(), from = flip ? r.left : 0, to = flip ? innerWidth : r.right;
+  spot = tall ? [.5, .255, .95, .46] : [(from + to) / 2 / innerWidth, .5, (to - from) / innerWidth, 1]; bot?.frame(...spot);
+  timeNow = ''; tick(); render(); goTo(here, 'instant');
+}
+let tab = 'Look';
+function drawRows() {
+  const row = (label, control) => `<div><span>${label}</span>${control}</div>`, pill = (id, text) => `<button class="pill" id="${id}">${text}</button>`;
+  const control = (k, [label, opts]) => opts.length === 2 && opts[0][0].startsWith('o') ? `<button role="switch" data-k="${k}" aria-label="${label}"></button>`
+    : `<div class="${opts[0][1] ? 'seg' : 'sws'}" role="group" aria-label="${label}">${opts.map(([v, t, s]) => `<button data-k="${k}" data-v="${v}" ${t ? '' : `style="--s:${s}" aria-label="${v}"`}>${t}</button>`).join('')}</div>`;
+  $('#tabs').innerHTML = [...Object.keys(GROUPS), 'Robot'].map(t => `<button aria-pressed="${t === tab}">${t}</button>`).join('');
+  $('#rows').innerHTML = `<div class="list">${tab === 'Robot' ? row('Allow and Deny from this phone', pill('pair', st?.paired ? 'On' : st?.pin ? 'Enter PIN' : 'Set a PIN')) + row('See everything it can do', pill('tour', 'Play')) + row('Walk to the laptop screen', pill('go', 'Try'))
+    : GROUPS[tab].map(k => row(OPTIONS[k][0], control(k, OPTIONS[k]))).join('') + (tab === 'Sound' ? row('Test the sound', pill('beep', 'Play')) : '')}</div>${tab !== 'Reminders' ? '' : `<h2 class="label">Meal Times</h2><div class="list">${row(OPTIONS.mess[0], control('mess', OPTIONS.mess))}${Object.entries(mealTimes(cfg.meals)).map(([id, t]) => row(MEALS[id][0], t.map((v, n) => `<input type="time" data-m="${id}" data-n="${n}" value="${v}" aria-label="${MEALS[id][0]} ${n ? 'closes' : 'opens'}">`).join('to'))).join('')}${row(OPTIONS.lock[0], control('lock', OPTIONS.lock))}</div>`}`;
+  mark();
+}
+function mark() { for (const b of document.querySelectorAll('#rows [data-k]')) b.dataset.v ? b.setAttribute('aria-pressed', cfg[b.dataset.k] === b.dataset.v) : b.setAttribute('aria-checked', cfg[b.dataset.k] === 'on'); }
+// Plays every action in turn, so you can see them without waiting for the real thing.
+let tour = null, shown = null, scene = null;
+const TOUR = [['idle', 'Calm: nothing needs you'], ['work', 'Focused: Claude is writing code'], ['read', 'Reading: Claude is reading files'], ['search', 'Curious: Claude is looking things up'], ['think', 'Thinking: Claude is planning'], ['ask', 'Claude needs your OK'], ['impatient', 'Impatient: waiting over a minute'], ['question', 'Claude asked you a question'], ['quiet', 'Claude went quiet'], ['worried', 'Worried: an error'], ['dizzy', 'Dizzy: three errors in a row'], ['relieved', 'Relieved: it works again'], ['excited', 'Excited: a quick job is done'], ['proud', 'Proud: a long job is done'], ['surprised', 'Surprised: new mail!'], ['mail', 'Opening your new mail'], ['wake', 'Waking up: good morning'], ['charge', 'Powered up: the charger is in'], ['parcel', 'Caught it: a download is done'], ['trophy', 'Your code was merged'], ['helmet', 'Checks failed: time to fix'], ['guilty', 'Guilty: someone waits for your reply'], ['sweat', 'Sweating: laptop works very hard'], ['lowbatt', 'Weak: laptop battery is low'], ['yawn', 'Yawning: it is past midnight'], ['sleep', 'Sleeping: you are away'], ['welcome', 'Happy: you came back'], ['thirsty', 'Thirsty: water time'], ['shy', 'Shy: you petted me'], ['laugh', 'Laughing: that tickles'], ['annoyed', 'Annoyed: too much poking'], ['chat', 'WhatsApp message'], ['dance', 'Break time: dance!'], ['five', 'High five'], ['eat', 'Eating a battery snack'], ['meeting', 'Meeting soon'], ['brief', 'Morning brief'], ['tick', 'To-do done'], ['focus', 'Focus time'], ['hungry', 'Meal time'], ['hurry', 'The meal ends soon'], ['eyes', 'Rest your eyes'], ['stretch', 'Stretch time'], ['diary', 'End of the day'], ['bedtime', 'Bedtime'], ['answer', 'Claude answered'], ['press', 'Laptop button'], ['offline', 'Laptop is offline']];
+function playTour(i = 0) { tour = TOUR[i] || null; render(); if (tour) setTimeout(playTour, 4000, i + 1); }
+$('#rows').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'beep') { wakeSound(); return setTimeout(sfx, 250, 'ask'); }
+  if (b.id === 'tour') { $('#sheet').hidden = true; if (!tour) playTour(); return; }
+  if (b.id === 'go') { $('#sheet').hidden = true; return goVisit('wave', 'Hi! I came over to say hello', true); }
+  if (b.id === 'pair') return st?.paired ? null : openPin();
+  cfg[b.dataset.k] = b.dataset.v || (cfg[b.dataset.k] === 'on' ? 'off' : 'on'); mark();
+  keep(b.dataset.k); apply();
+};
+// A time is taken when you leave the field: the iPhone wheel reports every number it passes.
+$('#rows').addEventListener('focusout', e => {
+  const { m, n } = e.target.dataset; if (!m) return; const old = mealTimes(cfg.meals)[m], now = [...old], row = e.target.closest('.list > div'); now[n] = e.target.value; row.querySelector('.wrong')?.remove();
+  if (now[n] && now[0] < now[1]) { cfg.meals = { ...cfg.meals, [m]: now }; keep('meals'); return render(); }
+  e.target.value = old[n]; row.append(el('p', { className: 'wrong', role: 'alert', textContent: now[n] ? 'It must start before it ends' : 'Pick a time' }));
+});
+$('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.textContent; drawRows(); $('#rows').scrollTop = 0; } };
+$('#gear').onclick = () => { drawRows(); $('#sheet').hidden = false; };
+$('#done').onclick = () => { $('#sheet').hidden = true; };
+
+// ---- Clock ----
+const root = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)');
+// One spring for everything that moves, worked out once: quick, with a very small overshoot.
+const SPRING = (() => {
+  if (!CSS.supports('transition-timing-function', 'linear(0, 1)')) return 'cubic-bezier(.32, .72, 0, 1)';
+  const z = .78, w = 9, d = w * Math.sqrt(1 - z * z);
+  return `linear(${Array.from({ length: 41 }, (_, i) => i === 40 ? 1 : (1 - Math.exp(-z * w * i / 40) * (Math.cos(d * i / 40) + z * w / d * Math.sin(d * i / 40))).toFixed(4)).join(', ')})`;
+})();
+root.style.setProperty('--spring', SPRING);
+const spring = (node, from, to, duration = 600) => calm.matches ? null : node.animate([from, to], { duration, easing: SPRING });
+const timeOf = t => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: cfg.hours !== '24' }).replace(/am|pm/, x => x.toUpperCase());
+let timeNow = '';
+function tick() {
+  const d = new Date(), h = d.getHours(), text = `${cfg.hours === '24' ? String(h).padStart(2, '0') : h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`, c = $('#clock');
+  if (text !== timeNow) {
+    const old = timeNow; timeNow = text; c.setAttribute('aria-label', text);
+    for (const e of document.querySelectorAll('.clk')) e.textContent = text;
+    // Only the digits that changed move.
+    c.replaceChildren(...[...text].map((ch, i) => { const b = document.createElement('b'); b.textContent = ch; if (old.length === text.length && old[i] !== ch) spring(b, { transform: 'translateY(.22em) scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }, 800); return b; }));
+    drawDate(d);
+  }
+  drawMusicTime();
+}
+const SKY_WORDS = { clear: 'Clear', clouds: 'Cloudy', rain: 'Rain', storm: 'Thunderstorm', snow: 'Snow', fog: 'Fog' };
+const dayMinute = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
+const isNight = t => { const w = st?.weather, m = dayMinute(t); return m < (w?.sunrise ? dayMinute(w.sunrise) : 375) || m >= (w?.sunset ? dayMinute(w.sunset) : 1095); };
+const skyIcon = (code, t) => icon('w-' + (code === 'clear' && isNight(t) ? 'night' : code === 'clouds' && isNight(t) ? 'cloudnight' : code));
+function drawDate(d = new Date()) {
+  const w = online() ? st.weather : null, b = $('#date'), day = d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+  b.replaceChildren(el('span', { textContent: day })); b.ariaLabel = `${day}. Open Today`;
+  if (w) { b.insertAdjacentHTML('beforeend', `<span>${skyIcon(w.code, +d)}</span>`); b.lastChild.append(`${Math.round(w.temp)}°`); }
+}
+
+// ---- The sky ----
+let sky = null, skyKey = '', spot = [];
+function drawSky() {
+  const w = st?.weather, now = Date.now(), at = (h, m) => new Date(now).setHours(h, m, 0, 0), sunrise = w?.sunrise || at(6, 15), sunset = w?.sunset || at(18, 15), real = cfg.back === 'sky';
+  const isDay = w ? w.isDay : now >= sunrise && now < sunset, code = w?.code || 'clear', key = [Math.floor(now / 30e3), code, isDay, sunrise, sunset, toneNow, real, spot].join();
+  if (key === skyKey || !st && !misses) return; skyKey = key; // Waits for the first answer, so the weather doesn't change in front of you.
+  if (real) sky?.set({ now, code, isDay, sunrise, sunset, tone: toneNow || '#dfe9ff', spot });
+  bot?.light?.(real ? { isDay, code, warmth: sky?.warmth || 0 } : { isDay: false, code: 'clear', warmth: 0 });
+}
+import('./sky.js').then(m => { sky = m.createSky($('#sky')); skyKey = ''; drawSky(); }).catch(e => { lastError ||= 'sky: ' + e.message; });
+
+// ---- Pages ----
+let here = 'home', gotAt = 0, touchedAt = -1e9, sentTo = '', backHome = false;
+const online = () => st && misses < 4, ui = $('#ui'), pages = () => [...document.querySelectorAll('.page:not([hidden])')], nameOf = p => p.id.slice(2);
+function goTo(name, behavior = 'smooth') { const i = pages().findIndex(p => nameOf(p) === name); ui.scrollTo({ left: Math.max(0, i) * innerWidth, behavior: calm.matches ? 'instant' : behavior }); if (behavior === 'instant') onScroll(); }
+function onScroll() {
+  const x = ui.scrollLeft, w = innerWidth, list = pages(), i = Math.max(0, Math.min(list.length - 1, Math.round(x / w)));
+  const m = list.findIndex(p => nameOf(p) === 'music'); $('#wash').style.opacity = st?.music && m > 0 ? Math.max(0, 1 - Math.abs(x / w - m)) : 0;
+  list.forEach((p, n) => p.classList.toggle('far', Math.abs(x / w - n) >= .99));
+  const now = nameOf(list[i]), b = $('#pager'); if (now === here && b.children.length === list.length) return;
+  here = now; b.replaceChildren(...list.map((p, n) => b.children[n] || document.createElement('i'))); [...b.children].forEach((d, n) => d.classList.toggle('on', n === i));
+  b.ariaLabel = `${list[i].ariaLabel}, page ${i + 1} of ${list.length}. Tap for the next page`; drawMusicTime();
+}
+ui.addEventListener('scroll', onScroll, { passive: true });
+function turnPage(by) { const l = pages(), p = l[l.findIndex(p => nameOf(p) === here) + by] || (by > 0 && l[0]); if (p) goTo(nameOf(p)); }
+$('#pager').onclick = e => { const r = $('#pager').getBoundingClientRect(); turnPage(e.detail && e.clientX < r.x + r.width / 2 - 40 ? -1 : 1); };
+for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { touchedAt = Date.now(); backHome = false; }, true);
+addEventListener('keydown', e => { if (e.target.tagName !== 'INPUT' && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); turnPage(e.key === 'ArrowLeft' ? -1 : 1); } });
+const openLink = link => link === 'mail' ? openMail() : link && goTo(link);
+$('#date').onclick = () => goTo('today');
+$('#cond').onclick = () => st?.paired ? about() : openPin();
+
+const typing = () => document.activeElement?.tagName === 'INPUT' || [...document.querySelectorAll('#play input')].some(i => i.value !== i.defaultValue && !$('#play').hidden);
+// Something is open that a page change or a refresh would spoil.
+const occupied = () => !!shown || !!scene || !$('#star').hidden || ['#play', '#sheet', '#mail', '#pin'].some(s => !$(s).hidden) || typing();
+// The mind may open a page for a few seconds. Never while you are using the screen, and it goes Home by itself afterwards.
+function follow(page) {
+  if (page === sentTo) return; sentTo = page;
+  if (page) { if (Date.now() - touchedAt > 60e3 && !occupied() && here !== page && pages().some(p => nameOf(p) === page)) { goTo(page); backHome = true; } }
+  else if (backHome) { backHome = false; goTo('home'); }
+}
+
+// Runs a change, then lets the glass spring from its old shape to its new one, even in the middle of a move.
+const livePanel = () => !$('#ask').hidden ? $('#ask') : !$('#play').hidden ? $('#play') : here === 'home' && $('#star').hidden ? $('#now') : null;
+let morph = null;
+function swap(change) {
+  const was = livePanel()?.querySelector('.glass').getBoundingClientRect(); change();
+  const p = livePanel(); if (!p || !was?.width) return;
+  const r = p.getBoundingClientRect(), size = p.id + Math.round(r.width) + 'x' + Math.round(r.height);
+  if (morph?.size === size && morph.run?.playState === 'running') return;
+  const by = [was.top - r.top, r.right - was.right, r.bottom - was.bottom, was.left - r.left]; if (!by.some(v => Math.abs(v) > 1)) return;
+  morph?.run?.cancel(); morph = { size, run: spring(p.querySelector('.glass'), { inset: by.map(v => v.toFixed(1) + 'px').join(' ') }, { inset: '0px 0px 0px 0px' }, 650) };
+}
+// Rebuilds a part of the page only when its data really changed.
+const drawn = {};
+const once = (id, data, draw) => { const k = JSON.stringify(data) ?? ''; if (drawn[id] !== k) { drawn[id] = k; draw(); } };
+
+// ---- Laptop status and mood ----
+let st = null, misses = 0, pokeUntil = 0, pokeText = '';
+
+let mind; try { mind = createMind(localStorage); } catch { mind = createMind(); }
+const LABEL = { asking: 'Needs your answer', quiet: 'Check it', working: 'Working', done: 'Done', read: 'Reading', search: 'Searching', think: 'Thinking' };
+// The list and the robot always say the same thing.
+const stateWord = (s, list) => s.state !== 'working' ? LABEL[s.state] : LABEL[s === list.find(x => x.state === 'working') ? mind.kind() : s.kind] || LABEL.working;
+const lines = rows => rows.map(([cls, text, side]) => el('li', { className: cls }, el('span', { className: 'one-line', textContent: text }), el('em', { textContent: side || '' })));
+function drawClaude(list, all) {
+  const rows = list.length ? list.map(s => [s.state, s.title, stateWord(s, all)]) : glance();
+  once('claude', rows, () => { $('#claude').hidden = !rows.length; $('#claude').replaceChildren(...lines(rows)); });
+}
+// With no Claude session to show, the second line is the next thing worth knowing.
+function glance() {
+  if (!online()) return []; const now = Date.now(), news = st.news || [];
+  const e = (st.events?.items || []).find(x => !x.allDay && x.start > now && x.start - now < 4 * 3600e3), t = (st.life?.todos || []).find(x => !x.done), n = news[Math.floor(now / 300e3) % (news.length || 1)];
+  return e ? [['', e.title, timeOf(e.start)]] : st.weather?.rainAt > now ? [['', 'Rain is likely', `around ${timeOf(st.weather.rainAt)}`]] : t ? [['', t.text, 'To-do']] : n ? [['', n.title, n.source]] : [];
+}
+const until = t => { const m = Math.max(1, Math.round((t - Date.now()) / 60e3)); return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} min` : m < 2880 ? `1 day ${Math.floor(m % 1440 / 60)} h` : `${Math.floor(m / 1440)} days`; };
+function drawClaudePage(all) {
+  const u = online() && cfg.claude === 'on' ? st.usage : null, parts = [[u?.session, '5-hour limit', 'five', 89], [u?.week, 'Weekly limit', 'week', 65]].filter(p => p[0]);
+  once('limits', [u, Math.floor(Date.now() / 60e3), cfg.hours, cfg.claude], () => {
+    const tint = c => `--c:var(--${c})`, full = v => v.pct >= 100 ? 'Used up, resets' : v.pct >= 80 ? 'Almost full, resets' : 'Resets', day = t => new Date(t).toDateString() === new Date().toDateString() ? '' : new Date(t).toLocaleDateString('en-IN', { weekday: 'short' }) + ' ';
+    const dial = list => `<svg id="dial" viewBox="0 0 200 200" aria-hidden="true">${list.map(([v, , c, r]) => `<g style="${tint(c)}"><circle class="bg" cx="100" cy="100" r="${r}"/>${v.pct > 0 ? `<circle cx="100" cy="100" r="${r}" pathLength="100" stroke-dasharray="${Math.min(100, +v.pct)} 200"/>` : ''}</g>`).join('')}</svg>`;
+    $('#limits').innerHTML = parts.length ? dial(parts) + `<div id="legend">${parts.map(([v, name, c]) => `<div style="${tint(c)}"><b>${Math.round(v.pct)}<small>%</small></b><p><strong>${name}</strong>${v.resets > Date.now() ? `<span>${full(v)} ${day(v.resets)}${timeOf(v.resets)}</span><span>in ${until(v.resets)}</span>` : '<span>used</span>'}</p></div>`).join('')}</div>`
+      : dial([[{ pct: 0 }, , 'five', 89], [{ pct: 0 }, , 'week', 65]]) + `<p class="text">${cfg.claude === 'off' ? 'Claude is hidden. Turn it on in Settings.' : 'Your limits show up here after Claude next runs on the laptop.'}</p>`;
+  });
+  const rows = all.slice(0, 2).map(s => [s.state, s.title, stateWord(s, all)]);
+  once('list', rows, () => $('#list').replaceChildren(...(rows.length ? lines(rows) : [el('p', { textContent: 'No Claude sessions right now' })])));
+}
+
+// ---- Today ----
+function drawToday() {
+  const w = online() ? st.weather : null, now = Date.now(), d = new Date(), soon = (w?.hours || []).filter(h => h.t > now - 3000e3).slice(0, 7);
+  const hour = t => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', hour12: cfg.hours !== '24' }).replace(/am|pm/, x => x.toUpperCase());
+  once('hero', [w, d.getDate(), Math.floor(now / 600e3), cfg.hours], () => {
+    $('#temp').className = w ? '' : 'word'; $('#temp').textContent = w ? `${Math.round(w.temp)}°` : d.toLocaleDateString('en-IN', { weekday: 'long' });
+    const [a, b, c] = $('#cond').children; a.textContent = w ? w.city || 'Weather' : ''; $('#cond').ariaLabel = w ? `${w.city || ''}. Change your city` : 'Set your city'; a.hidden = !w;
+    b.textContent = w ? `${SKY_WORDS[w.code] || 'Weather'}, feels like ${Math.round(w.feels)}°` : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long' });
+    c.textContent = !w ? 'For weather, add your city in About me' : w.rainAt > now ? `Rain likely around ${timeOf(w.rainAt)}` : `High ${Math.round(w.hi)}°, low ${Math.round(w.lo)}°`;
+    $('#hours').hidden = !soon.length;
+    $('#hours').innerHTML = soon.map((h, i) => `<div><small>${i || h.t > now ? hour(h.t) : 'Now'}</small>${skyIcon(h.code, h.t)}<em>${h.rain >= 20 ? Math.round(h.rain) + '%' : ''}</em>${Math.round(h.temp)}°</div>`).join('');
+  });
+  const E = online() ? st.events : null, events = (E?.items || []).filter(e => e.allDay || e.start > now - 900e3), todo = (online() && st.life?.todos || []).filter(t => !t.done), max = soon.length ? 2 : 4;
+  once('agenda', [events, E?.state, todo, max, st?.paired, d.getDate(), cfg.hours], () => {
+    const when = e => new Date(e.start).toDateString() !== d.toDateString() && e.start > now ? 'Tomorrow' : e.allDay ? 'All day' : timeOf(e.start);
+    const column = (name, list, draw, none) => el('div', {}, el('div', { className: 'label' }, el('span', { textContent: name }), el('span', { textContent: list.length > max ? `${list.length - max} more` : '' })), ...(list.length ? list.slice(0, max).map(draw) : [el('p', { textContent: none })]));
+    const text = t => el('span', { className: 'one-line', textContent: t });
+    $('#agenda').replaceChildren(
+      column('Next', events, e => el('div', { className: 'row' }, el('time', { textContent: when(e) }), text(e.title)), !st?.paired ? 'Set a PIN to see your day' : E?.state === 'on' ? 'Nothing coming up' : 'Connect Google on the laptop'),
+      column('To-dos', todo, t => el('button', { className: 'row', ariaLabel: 'Done: ' + t.text, onclick: () => finish(t) }, el('i'), text(t.text)), 'Nothing to do'));
+  });
+}
+async function finish(t) { if (!await life({ did: 'finish', id: t.id })) return false; sfx('coin'); perform('tick', 'Done! Plus 3 coins', 3500); return true; }
+
+// ---- Music ----
+let cover = '', coverFor = null;
+const clockOf = ms => `${Math.floor(ms / 60e3)}:${String(Math.floor(ms / 1000 % 60)).padStart(2, '0')}`;
+function drawMusic() {
+  const m = online() ? st.music : null, page = $('#p-music'), show = !!m || (!page.hidden && here === 'music'); // Never vanishes while you look at it.
+  if (page.hidden === show) { const at = here; page.hidden = !show; goTo(at, 'instant'); }
+  once('song', m && [m.id, m.title, m.artist, m.album, m.playing, !!m.dur], () => {
+    page.classList.toggle('paused', !m?.playing); $('#track h2').textContent = m ? m.title : 'Nothing is playing'; $('#track p').textContent = m ? [m.artist, m.album].filter(Boolean).join(' · ') : '';
+    $('#keys').hidden = !m; $('#times').hidden = $('#bar').hidden = !m?.dur; // Some players don't tell the position.
+    $('#keys .mid').innerHTML = icon(m?.playing ? 'pause' : 'Play / pause');
+  });
+  drawCover(m); drawMusicTime();
+}
+function drawMusicTime() {
+  const m = st?.music; if (!m?.dur || here !== 'music') return; const at = Math.min(m.dur, (m.pos || 0) + (m.playing ? Date.now() - gotAt : 0)), [a, b] = $('#times').children;
+  $('#bar i').style.transform = `scaleX(${at / m.dur})`; a.textContent = clockOf(at); b.textContent = '-' + clockOf(m.dur - at);
+}
+// The picture needs the phone's token, so it can't be a plain <img src>. The old one is freed when the song changes.
+async function drawCover(m) {
+  const want = !m ? '' : m.art ? 'id ' + m.id : 'title ' + m.title; if (want === coverFor) return; coverFor = want;
+  let url = ''; const img = new Image(); img.alt = '';
+  if (m?.art) try { const r = await fetch('/api/art?id=' + encodeURIComponent(m.id), { headers: { 'X-Token': token } }); if (r.ok) { img.src = url = URL.createObjectURL(await r.blob()); await img.decode(); } } catch { URL.revokeObjectURL(url); url = ''; }
+  if (coverFor !== want) return URL.revokeObjectURL(url);
+  URL.revokeObjectURL(cover); cover = url;
+  const box = $('#cover'), g = $('#wash').getContext('2d'); g.imageSmoothingQuality = 'high'; box.style.background = '';
+  if (url) { // A tiny copy stretched over the whole screen is a free blur: the room takes the album's colours.
+    const s = document.createElement('canvas'); s.width = 6; s.height = 4; s.getContext('2d').drawImage(img, 0, 0, 6, 4);
+    box.replaceChildren(img); g.drawImage(s, .5, .5, 5, 3, 0, 0, 32, 16);
+  } else { // No picture: every title gets its own two colours.
+    const hue = [...(m?.title || '')].reduce((h, c) => (h * 31 + c.codePointAt(0)) % 360, 210), a = `hsl(${hue} 62% 56%)`, b = `hsl(${(hue + 55) % 360} 58% 28%)`, fade = g.createLinearGradient(0, 0, 32, 16);
+    fade.addColorStop(0, a); fade.addColorStop(1, b); box.style.background = `linear-gradient(150deg, ${a}, ${b})`; box.innerHTML = icon('Dance'); g.fillStyle = fade; g.fillRect(0, 0, 32, 16);
+  }
+  g.fillStyle = 'rgb(0 0 0 / .46)'; g.fillRect(0, 0, 32, 16);
+  onScroll();
+}
+
+// ---- Connections ----
+const SOURCE_WORDS = { on: s => s.note || (s.via ? `Working, from ${s.via}` : 'Working'), backup: s => `On backup${s.via ? `: ${s.via}` : ''}${/^The first choice/.test(s.note) ? '' : '. ' + s.note}`, stale: s => s.at ? `Showing the last one, from ${timeOf(s.at)}` : s.note || 'Showing the last one', off: s => s.note || 'Off', setup: s => s.note || 'Needs you to set it up' };
+function drawLinks() {
+  const list = online() && st.sources || [], rank = ['setup', 'stale', 'backup', 'on', 'off'];
+  const vitals = online() && cfg.stats === 'on' ? [['CPU', st.cpu], ['RAM', st.ram], ['battery', st.battery]].filter(v => v[1] != null).map(([n, v]) => `${n} ${v}%`).join(', ') : '';
+  once('sources', [list, vitals, misses > 3, st?.paired, cfg.hours], () => {
+    const words = (s, state) => state === 'setup' && ['mail', 'calendar'].includes(s.id) && !/google\/connect/.test(s.note) ? 'Connect Google on the laptop: open 127.0.0.1:4747/google/connect and tick both boxes' : s.id === 'laptop' && state === 'on' && vitals || SOURCE_WORDS[state](s);
+    $('#sources').replaceChildren(...[...list].sort((a, b) => rank.indexOf(a.state) - rank.indexOf(b.state)).map(s => { const state = SOURCE_WORDS[s.state] ? s.state : 'off', text = words(s, state), d = el('div', { className: `src ${state}${text.length > 56 ? ' wide' : ''}`, innerHTML: icon('is-' + state) }); d.append(el('div', {}, el('b', { className: 'one-line', textContent: s.name }), el('small', { textContent: text }))); if (s.id === 'weather' && /About me/.test(text)) d.append(el('button', { className: 'pill', textContent: 'Set your city', onclick: about })); return d; }),
+      ...(list.length ? [] : [el('p', { className: 'text', textContent: !online() ? 'The laptop is offline. I keep trying.' : st.paired ? 'Checking your connections…' : 'Set a PIN to see your connections.' })]));
+  });
+}
+
+// ---- Mail ----
+function ring(id, text, value, hot) {
+  const r = $(id); r.querySelector('b').textContent = text; r.ariaLabel = `${r.querySelector('span').textContent}${/five|week/.test(id) ? ' limit' : ''}: ${text}`; r.classList.toggle('hot', !!hot); r.classList.toggle('none', !value);
+  r.querySelector('circle + circle').setAttribute('stroke-dasharray', `${Math.min(100, value || 0)} 200`);
+}
+function drawMail(live) {
+  const m = live && cfg.mail !== 'off' ? st.mail : null, on = m?.state === 'on', bad = m?.state === 'expired';
+  const n = on ? m.items.filter(i => i.reply).length : 0, b = $('#s-mail');
+  b.hidden = !on && !bad; ring('#s-mail', bad ? '!' : on ? n || m.unread : '', n || bad ? 100 : 0, bad);
+  $('#s-mail span').textContent = bad ? 'Sign in' : n ? 'To reply' : 'New mail';
+  if (!on) $('#mail').hidden = true;
+}
+function openMail() {
+  if (st?.mail?.state !== 'on') return;
+  const ul = $('#mail ul');
+  ul.replaceChildren(...st.mail.items.map(i => {
+    const li = document.createElement('li'), p = document.createElement('p');
+    if (i.reply) { const e = document.createElement('em'); e.textContent = 'Needs a reply'; li.append(e); }
+    li.prepend(el('span', { textContent: i.from })); p.textContent = i.subject; li.append(p); return li;
+  }));
+  if (!ul.children.length) { const li = document.createElement('li'); li.textContent = 'Nothing new. Enjoy!'; ul.append(li); }
+  $('#mail').hidden = false;
+}
+$('#s-mail').onclick = openMail;
+$('#mail-x').onclick = () => { $('#mail').hidden = true; };
+
+let toneNow = '';
+let sayLink = '', brokeFor = '';
+function render() {
+  const all = cfg.claude === 'on' && online() ? (st.claude || []).filter(s => s.state !== 'done' || s.age < 900) : [];
+  const list = all.slice(0, innerHeight < 400 ? 1 : innerHeight < 500 ? 2 : 3);
+  const meal = cfg.mess === 'on' ? meals.due(Date.now(), mealTimes(cfg.meals)) : null;
+  const now = mind.decide({ st, meal, online: misses < 4, list, now: Date.now(), hour: new Date().getHours(), mail: cfg.mail, chat: cfg.chat, app: cfg.app, water: cfg.water, rest: cfg.rest, daily: cfg.daily });
+  let { mood, say, card, link, quiet } = now;
+  if (Date.now() < pokeUntil) { say = pokeText; link = ''; }
+  // Something urgent ends a game once. Anything you are typing is left alone.
+  if (!now.urgent) brokeFor = ''; else if (card && brokeFor !== mood && scene && !typing()) { brokeFor = mood; return stopPlay(); }
+  // Playing together pauses everything else.
+  if (scene && !shown && !now.urgent) { ({ mood, say } = scene); card = null; link = ''; quiet = false; }
+  if (tour) [mood, say] = tour;
+  // A request on screen always wins.
+  if (shown && mood !== 'impatient') mood = 'ask';
+  if (bot && bot.tone(mood) !== toneNow) root.style.setProperty('--tone', toneNow = bot.tone(mood));
+  bot?.from(now.from); bot?.show(mood); maybeVisit(mood, say, quiet, now.urgent); bot?.wear(st?.life?.worn, st?.life?.festival); speak(mood, say, quiet); sayLink = tour ? '' : link || '';
+  swap(() => {
+    drawCard(tour || shown ? null : card, meal);
+    $('#say small').textContent = card === 'meal' && meal.stage === 'start' ? `Until ${timeOf(meal.to)}` : '';
+    document.body.classList.toggle('long', say.length > 46); // A long message takes the rings' place.
+    const s = $('#say span'); if (s.textContent !== say) { s.textContent = say; spring(s, { opacity: 0, transform: 'translateY(7px)' }, { opacity: 1, transform: 'none' }, 450); }
+    drawClaude(say.length > 42 && innerHeight < 500 ? list.slice(0, 1) : list, list); // A two-line message needs the room.
+    drawRings();
+  });
+  if (!tour) follow(card ? '' : now.page || ''); // A card needs its buttons, and those are on Home.
+  for (const h of document.querySelectorAll('.hint span')) if (h.textContent !== say) h.textContent = say;
+  $('#unmute').hidden = cfg.sound === 'off' || audio?.state === 'running' || !/iPhone|Android/.test(navigator.userAgent);
+  once('date', [online() && st.weather && [st.weather.temp, st.weather.code]], () => drawDate());
+  drawToday(); drawMusic(); drawClaudePage(all); drawLinks(); drawSky();
+}
+$('#say').onclick = () => { if (!reopenAsk()) st && !st.paired ? openPin() : openLink(sayLink); };
+$('#claude').onclick = () => { if ($('#claude li').className) goTo('claude'); };
+// Home shows at most three rings: what needs you first, then the limits, then the rest.
+function drawRings() {
+  const live = online(), on = {}, order = ['#s-five', '#s-week', '#s-bat', '#s-mail', '#s-water', '#s-cpu', '#s-ram'], use = live && cfg.claude === 'on' && st.usage;
+  drawMail(live); if (!$('#s-mail').hidden) on['#s-mail'] = $('#s-mail').classList.contains('none') ? 1 : 2;
+  for (const [id, u] of [['#s-five', use?.session], ['#s-week', use?.week]]) if (u) { on[id] = 1; ring(id, Math.round(u.pct), u.pct, u.pct >= 80); }
+  const put = (id, v, hot) => { if (live && cfg.stats === 'on' && v != null) { on[id] = hot ? 2 : 1; ring(id, v, v, hot); } };
+  $('#s-bat span').textContent = live && st.plugged ? 'Charging' : 'Battery';
+  put('#s-cpu', st?.cpu, st?.cpu >= 70); put('#s-ram', st?.ram, st?.ram >= 85); put('#s-bat', st?.battery, st?.battery <= 20 && !st?.plugged);
+  if (live && cfg.water === 'on' && st.care?.goal) { const n = st.care.drinks || 0; on['#s-water'] = 1; ring('#s-water', `${n}/${st.care.goal}`, n / st.care.goal * 100); }
+  const pick = [2, 1].flatMap(p => order.filter(id => on[id] === p)).slice(0, 3);
+  for (const id of order) $(id).hidden = !pick.includes(id); $('#stats').hidden = !pick.length;
+}
+
+// ---- Answering Claude ----
+let token = ''; try { token = localStorage.token || ''; } catch {}
+let digits = '', first = '', audio = null;
+const skipped = new Set();
+const send = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': token }, body: JSON.stringify(body) });
+
+// iPhones only allow sound after a touch, so the first tap anywhere switches it on.
+// They count a finger lifting, not landing. The "playback" type also keeps the silent switch from muting the robot.
+try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+function wakeSound() {
+  try {
+    audio ||= new (window.AudioContext || webkitAudioContext)(); if (audio.state === 'running') return;
+    const b = audio.createBufferSource(); b.buffer = audio.createBuffer(1, 1, 22050); b.connect(audio.destination); b.start(0);
+    audio.resume().then(() => { render(); if (cfg.sound !== 'off') sfx('welcome'); }).catch(e => { lastError = 'sound: ' + e.message; });
+  } catch (e) { lastError = 'sound: ' + e.message; }
+}
+for (const e of ['touchend', 'pointerup', 'click']) addEventListener(e, wakeSound, true);
+// "Important only" keeps the sounds that need you. After 11 PM everything is much softer.
+const LOUD = new Set(['ask', 'impatient', 'question', 'meeting', 'mail', 'chat', 'thirsty', 'hungry', 'hurry', 'lowbatt', 'allow', 'deny']), CALM = new Set(['work', 'read', 'search', 'think', 'quiet', 'focus']);
+let lastCalm = 0, loud = null;
+function sfx(name) {
+  if (cfg.sound === 'off' || audio?.state !== 'running' || (cfg.sound === 'some' && !LOUD.has(name))) return;
+  if (CALM.has(name)) { if (Date.now() - lastCalm < 20000) return; lastCalm = Date.now(); }
+  if (!loud) { loud = audio.createDynamicsCompressor(); loud.connect(audio.destination); }
+  const h = new Date().getHours(), g = audio.createGain(); g.gain.value = (h >= 23 || h < 7 ? .35 : 1) * (CALM.has(name) ? .6 : 1); g.connect(loud); playSound(audio, g, name); setTimeout(() => g.disconnect(), 4000);
+}
+let heardMood = '';
+addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('#bot, #star, #allow, #deny')) sfx('tap'); }, true);
+// Kept for callers that only mean "something new": the mood's own sound plays instead.
+function chime() {}
+
+function drawAsk() {
+  const a = misses < 4 && (st?.asks || []).find(x => !skipped.has(x.id));
+  if ((a?.id || null) === shown) return;
+  shown = a ? a.id : null;
+  $('#ask-e').hidden = true; swap(() => { $('#ask').hidden = !a; document.body.classList.toggle('asking', !!a); });
+  if (!a) return;
+  $('#ask-t').textContent = `Can Claude use ${a.tool}?`;
+  const sub = document.createElement('small');
+  sub.textContent = a.cut ? 'Too long to show in full here, so allow it on the laptop' : `In ${a.folder || 'your laptop'}`;
+  $('#ask-t').append(sub);
+  $('#ask-d').textContent = a.detail; $('#ask-d').scrollTop = 0;
+  // A short pause, so a tap meant for something else can't approve a popup that just appeared.
+  for (const b of ['#allow', '#deny']) $(b).disabled = true;
+  setTimeout(() => { if (shown === a.id) { $('#allow').disabled = a.cut; $('#deny').disabled = false; } }, 900);
+  chime();
+}
+async function answer(behavior) {
+  const id = shown; if (!id) return;
+  $('#allow').disabled = $('#deny').disabled = true;
+  $('#ask-e').hidden = true; let code = 0; try { code = (await send('/api/decide', { id, behavior })).status; } catch {}
+  const ok = code === 200; if (shown !== id) return;
+  // 409 means it was answered elsewhere. Anything else did not arrive, so the request stays open.
+  if (!ok && code !== 409) { $('#allow').disabled = !!(st?.asks || []).find(a => a.id === id)?.cut; $('#deny').disabled = false; $('#ask-e').textContent = code === 401 ? 'This phone needs your PIN first' : 'Not sent. Try again'; $('#ask-e').hidden = false; if (code === 401) openPin(); return; }
+  skipped.add(id); drawAsk(); if (ok) { bot?.act(behavior === 'allow' ? 'nod' : 'shake'); sfx(behavior); }
+  pokeText = ok ? (behavior === 'allow' ? 'Okay, told Claude to go ahead' : 'Okay, told Claude no') : 'Too late, it was already answered';
+  pokeUntil = Date.now() + 4000; render();
+}
+$('#allow').onclick = () => answer('allow');
+$('#deny').onclick = () => answer('deny');
+let put = '';
+$('#later').onclick = () => { skipped.add(put = shown); drawAsk(); render(); };
+// After "Answer on laptop", a tap on the robot or the words brings the request back.
+function reopenAsk() { if (!put || !(st?.asks || []).some(a => a.id === put)) return false; skipped.delete(put); put = ''; drawAsk(); render(); return true; }
+
+function openPin(error) {
+  digits = ''; if (!error) first = '';
+  $('#pin-t').textContent = error || (st?.pin ? 'Enter your PIN' : 'Step 1 of 2: choose a PIN');
+  $('#pin-p').textContent = st?.pin ? 'Needed once on this phone to answer Claude.' : first ? 'Not saved yet. Enter the same digits, then tap OK.' : '4 to 8 digits, then tap OK. It stops others on your network from answering Claude.';
+  $('#dots').textContent = ''; $('#pin').hidden = false;
+}
+$('#pad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, 'Delete', 0, 'OK'].map(k => `<button ${k === 'OK' || k === 'Delete' ? 'class="word"' : ''}>${k}</button>`).join('');
+$('#pin-x').onclick = () => { $('#pin').hidden = true; };
+$('#pad').onclick = async e => {
+  const k = e.target.closest('button')?.textContent; if (!k) return;
+  if (k === 'Delete') digits = digits.slice(0, -1);
+  else if (k !== 'OK') digits = (digits + k).slice(0, 8);
+  else {
+    if (digits.length < 4) return void ($('#pin-t').textContent = 'At least 4 digits');
+    if (!st?.pin && !first) { first = digits; return openPin('Step 2 of 2: type the same PIN again'); }
+    if (!st?.pin && first !== digits) { first = ''; return openPin("Didn't match. Step 1 of 2: choose a PIN"); }
+    try {
+      const r = await (await send('/api/pair', { pin: digits })).json();
+      if (!r.token) return openPin(r.error || 'Try again');
+      token = r.token; try { localStorage.token = token; } catch {}
+      $('#pin').hidden = true; $('#sheet').hidden = true;
+      pokeText = 'Done! You can answer Claude from here'; pokeUntil = Date.now() + 4000; render();
+    } catch { openPin('No connection. Try again'); }
+    return;
+  }
+  $('#dots').textContent = '•'.repeat(digits.length);
+};
+
+let asked = false, version = 0, lastError = '';
+addEventListener('error', e => { lastError = `${e.message} @${e.lineno}`; });
+addEventListener('unhandledrejection', e => { lastError = String(e.reason); });
+function selfReport() {
+  const box = s => { const r = $(s).getBoundingClientRect(); return r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1; };
+  const os = (navigator.userAgent.match(/iPhone OS [\d_]+|Windows NT|Android \d+/) || ['?'])[0];
+  return encodeURIComponent([os, `${innerWidth}x${innerHeight}`, `screen ${screen.width}x${screen.height}@${devicePixelRatio}`,
+    'showing:' + (!$('#pin').hidden ? `pin (${$('#pin-t').textContent})` : !$('#ask').hidden ? 'request' : !$('#sheet').hidden ? 'customize' : here), `paired:${!!st?.paired}`,
+    navigator.standalone ? 'home-screen' : 'browser', `cut-off:${[...(here === 'home' ? ['#clock', '#now', '#stats', '#card'] : [`#p-${here} .in`]), '#allow', '#play-b'].filter(box).map(q => { const r = $(q).getBoundingClientRect(); return `${q}(${[r.left, r.top, r.right, r.bottom].map(Math.round)} at ${Math.round(ui.scrollLeft)})`; }).join(' ') || 'none'}`, `3d:${!bot ? 'off' : bot.stats.fps >= 25 ? 'smooth' : bot.stats.fps ? 'slow' : 'starting'}`, `sound:${cfg.sound} ${audio ? audio.state : 'not touched yet'}`, `error:${lastError || 'none'}`].join(' | '));
+}
+
+async function poll() {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 4000);
+  try {
+    const r = await fetch('/api/status?r=' + selfReport() + (st ? '&k=' + encodeURIComponent(st.k) : ''), { headers: { 'X-Token': token }, signal: stop.signal });
+    if (!r.ok) throw 0;
+    st = await r.json(); misses = 0; gotAt = Date.now();
+    if (version && st.v !== version) {
+      // Refresh only once the laptop has settled (a refresh during a restart leaves the phone on a dead page) and nothing is open.
+      version = st.v; setTimeout(async function again() { try { if (occupied() || !(await fetch('/?check')).ok || !(await fetch('/bot.js')).ok || !(await fetch('/sfx.js')).ok || !(await fetch('/icons.js')).ok || !(await fetch('/mind.js')).ok || !(await fetch('/meals.js')).ok || !(await fetch('/options.js')).ok || !(await fetch('/sky.js')).ok || occupied()) throw 0; location.reload(); } catch { setTimeout(again, 4000); } }, 6000);
+    }
+    bot?.tempo?.(st.beat && !scene ? st.beat.bpm : 0, performance.now() - (st.beat?.ago || 0), st.beat?.size);
+    version = st.v; sync(); if (mind.notice(st, Date.now(), cfg.mail !== 'off', cfg.chat !== 'off')) chime(); greet();
+    // A phone without the PIN: ask for it straight away, once. Back closes it.
+    if (!st.paired && !asked && /iPhone|Android/.test(navigator.userAgent)) { asked = true; openPin(); }
+  } catch { misses++; }
+  clearTimeout(t);
+  drawAsk(); render();
+  // The laptop holds each request until something happens, so ask again straight away.
+  setTimeout(poll, misses ? 1500 : 50);
+}
+
+// ---- Playing together ----
+let sceneTimer = 0, turn = 0, snacks = [];
+const pause = ms => new Promise(r => setTimeout(r, ms));
+function perform(mood, say, ms) { clearTimeout(sceneTimer); scene = { mood, say }; if (ms) sceneTimer = setTimeout(() => { scene = null; render(); }, ms); render(); return ++turn; }
+function stopPlay() { turn++; clearTimeout(sceneTimer); scene = null; swap(() => { $('#play').hidden = $('#star').hidden = true; document.body.classList.remove('playing'); }); bot?.lungs(0); render(); }
+function note(f, at = 0, len = .22, vol = .16) {
+  if (cfg.sound !== 'full' || audio?.state !== 'running') return; const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
+  o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len);
+}
+function care(did) { if (did !== 'rested') mind.watered(); send('/api/care', { did }).then(r => r.json()).then(c => { if (st && c.goal) st.care = c; render(); }).catch(() => {}); if (st?.care) { st.care.thirsty = st.care.thirsty && did === 'rested'; st.care.rest = ''; } }
+
+const JOKES = [['Why did the laptop go to the doctor?', 'It caught a virus!'], ['Why was the computer cold?', 'It left its Windows open!'], ['What do you call a robot who takes the long way round?', 'R2 Detour!'], ['Why do programmers mix up Halloween and Christmas?', 'Because Oct 31 is Dec 25!'],
+  ['How does a computer get drunk?', 'It takes screenshots!'], ['Why did the function break up with the loop?', 'It kept going in circles!'], ['What is a robot\'s favourite snack?', 'Computer chips!'], ['Why was the keyboard so tired?', 'It had two shifts!'], ['Why did the code cross the road?', 'To get to the other IDE!'], ['What did the bug say when it was fixed?', 'It was a feature all along!']];
+async function joke() {
+  let n = 0; try { n = +localStorage.joke || 0; localStorage.joke = n + 1; } catch {}
+  const [ask, answer] = JOKES[n % JOKES.length], me = perform('think', ask); await pause(4500); if (me === turn) perform('laugh', answer, 5000);
+}
+function dance() { [0, 1, 2, 3, 4, 5].forEach(b => [523, 659, 784, 659].forEach((f, i) => note(f * [1, 1.122, .891][Math.floor(b / 2)], b * 2 + i * .5))); perform('dance', 'Dance break! Move with me', 12000); }
+async function breathe() {
+  let me = perform('breathe', 'Slow breathing. Follow me');
+  await pause(1800);
+  for (let i = 0; i < 3; i++) for (const [say, to, ms] of [['Breathe in…', 1, 4000], ['Hold…', 1, 1500], ['And slowly out…', 0, 5000]]) { if (me !== turn) return; bot?.lungs(to); me = perform('breathe', say); await pause(ms); }
+  if (me === turn) perform('relieved', 'Nice. Feeling lighter?', 4500);
+}
+function five() { perform('five', 'High five! Tap me', 7000); }
+function slap() { note(880, 0, .12, .25); note(1320, .07, .2, .2); bot?.act('spin'); perform('excited', 'Yeah! High five!', 2600); }
+function snack() {
+  const now = Date.now(); snacks = snacks.filter(t => now - t < 3600e3);
+  if (snacks.length >= 3) return perform('lowbatt', "I'm so full! Maybe later", 4000);
+  snacks.push(now); const me = perform('eat', 'Yum! Battery snack'); setTimeout(() => { if (me === turn) perform('shy', 'Thank you!', 3000); }, 4500);
+}
+function openPanel(title, back) { $('#play-t').textContent = title; $('#play-back').hidden = !back; $('#play-back').onclick = back; swap(() => { $('#play').hidden = false; document.body.classList.add('playing'); }); }
+function panel(title, buttons, back) {
+  openPanel(title, back); const n = buttons.length; $('#play-b').className = 'grid'; $('#play-b').style.setProperty('--cols', n === 4 ? 2 : n < 7 ? 3 : 4); $('#play-b').replaceChildren(...buttons.map(([text, run, cls, pic]) => { const b = document.createElement('button'); b.textContent = text; b.insertAdjacentHTML('afterbegin', icon(pic || text)); b.className = cls || ''; b.onclick = run; return b; }));
+}
+$('#play-x').onclick = stopPlay;
+const solo = f => () => { stopPlay(); f(); };
+function toys() { perform('welcome', "Let's play!", 4000); panel('Play', [['High five', solo(five)], ['Rock paper scissors', rps], ['Catch the star', star], ['Give a snack', solo(snack)], ['Tell a joke', solo(joke)], ['Dance', solo(dance)], ['Slow breathing', solo(breathe)]]); }
+const score = { you: 0, me: 0 };
+function rps() {
+  score.you = score.me = 0; perform('five', 'Pick one!');
+  const hands = { '✊': '✌️', '✋': '✊', '✌️': '✋' }, keys = Object.keys(hands);
+  const draw = title => panel(title, keys.map(k => [k, () => go(k), 'hand']), toys);
+  async function go(you) {
+    const me = perform('shake', 'Rock, paper, scissors…'); document.querySelectorAll('#play-b .hand').forEach(b => { b.disabled = true; }); [0, .4, .8].forEach(t => note(440, t, .1)); await pause(1250); if (me !== turn) return;
+    const mine = keys[Math.floor(Math.random() * 3)]; bot?.sign(mine); const win = hands[you] === mine, tie = you === mine; if (!tie) win ? score.you++ : score.me++;
+    let t = perform('show', 'Ta-da!'); draw(`${tie ? 'Same! Again' : win ? 'You win this one' : 'I win this one'}.  You ${score.you} : ${score.me} Me`); await pause(1500); if (t !== turn) return;
+    if (score.you < 3 && score.me < 3) return void perform(tie ? 'laugh' : win ? 'surprised' : 'excited', 'Pick again!');
+    const won = score.you === 3; stopPlay(); perform(won ? 'surprised' : 'proud', won ? `You beat me ${score.you} to ${score.me}! Well played` : `I won ${score.me} to ${score.you}! Rematch later?`, 6000);
+  }
+  draw('First to 3 wins. Pick one!');
+}
+async function star() {
+  stopPlay(); let n = 0; const s = $('#star'), me = perform('catch', 'Catch the star! 20 seconds'); document.body.classList.add('playing');
+  const move = () => { const r = $('#side').getBoundingClientRect(), x = r.left + Math.random() * (r.width - 84), y = innerHeight * (.12 + Math.random() * .6); s.style.left = x + 'px'; s.style.top = y + 'px'; bot?.look(Math.min(1, x / innerWidth * 1.2), y / innerHeight * 2 - 1); };
+  s.hidden = false; move(); s.onpointerdown = e => { e.preventDefault(); n++; note(660 + n * 25, 0, .12); move(); };
+  const drift = setInterval(move, 1500); await pause(20000); clearInterval(drift); if (me !== turn) return;
+  let best = 0; try { best = +localStorage.star || 0; if (n > best) localStorage.star = n; } catch {}
+  stopPlay(); perform(n > best ? 'proud' : 'excited', n > best ? `${n} stars! That's your new record` : `${n} stars! Your record is ${best}`, 6000);
+}
+$('#toy').onclick = toys;
+
+// ---- Menu: to-dos, focus, questions, laptop buttons, outfits ----
+const el = (tag, o = {}, ...kids) => { const n = Object.assign(document.createElement(tag), o); n.append(...kids); return n; };
+const btn = (text, run, cls = 'soft') => el('button', { textContent: text, className: cls, onclick: run });
+const ibtn = (pic, label, run, cls = '') => el('button', { innerHTML: icon(pic), ariaLabel: label, className: 'round ' + cls, onclick: run });
+const life = b => send('/api/life', b).then(r => { if (!r.ok) throw 0; return r.json(); }).then(v => { if (v.todos && st) st.life = v; render(); return v; }).catch(() => { if (b.did !== 'ok') perform('worried', 'That was not saved. Try again', 4000); return null; });
+const wrong = text => el('p', { className: 'wrong', role: 'alert', textContent: text, hidden: !text });
+function page(title, back, ...kids) { openPanel(title, back); $('#play-b').className = 'one'; $('#play-b').replaceChildren(...kids); }
+function things() {
+  if (!st?.paired) return openPin();
+  perform('welcome', 'What do you need?', 2500);
+  panel('Menu', [['To-dos', todos], ['Focus timer', focusPage], ['Ask Claude', askPage], ['Calendar', calendar], ['Laptop', laptop], ['Outfits', shop], ['About me', about]]);
+}
+$('#menu').onclick = things;
+function todos() {
+  const list = st.life?.todos || [], box = el('input', { placeholder: 'Add a to-do', maxLength: 120, enterKeyHint: 'done' });
+  const error = wrong(''), add = async () => { if (!box.value.trim()) return; error.hidden = true; if (await life({ did: 'todo', text: box.value })) return todos(); error.textContent = list.length >= 50 ? 'The list is full. Remove one first' : 'Not saved. Try again'; error.hidden = false; };
+  box.onkeydown = e => { if (e.key === 'Enter') add(); };
+  page(`To-dos${list.length ? ` · ${list.filter(t => t.done).length} of ${list.length} done` : ''}`, things, el('div', { className: 'line' }, box, btn('Add', add, 'go')), error,
+    ...(list.length ? [el('div', { className: 'list' }, ...list.map(t => el('div', { className: t.done ? 'off' : '' },
+      t.done ? el('i', { className: 'round tick', innerHTML: icon('check') }) : ibtn('', 'Done: ' + t.text, async () => { if (await finish(t)) todos(); }, 'tick'),
+      el('span', { textContent: t.text }), ...(t.done ? [ibtn('trash', 'Remove: ' + t.text, async () => { await life({ did: 'remove', id: t.id }); todos(); })] : []))))] : []));
+}
+function calendar() {
+  const E = st.events, time = e => e.allDay ? 'All day' : new Date(e.start).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }), day = e => new Date(e.start).toDateString() === new Date().toDateString() ? 'Today' : 'Tomorrow';
+  const tell = t => el('p', { className: 'text', textContent: t });
+  page('Calendar', things, E?.state !== 'on' ? tell('Connect Google on the laptop. The Connections page shows how.') : !E.items.length ? tell('Nothing coming up. Enjoy!')
+    : el('div', { className: 'list' }, ...E.items.slice(0, 12).map(e => el('div', {}, el('time', { textContent: `${e.start < Date.now() ? 'Now' : day(e)}, ${time(e)}` }), el('span', { textContent: e.title })))));
+}
+$('#s-five').onclick = $('#s-week').onclick = () => goTo('claude');
+function focusPage() {
+  if (st.life?.focus) return page('Focus timer', things, el('p', { className: 'text', textContent: `${Math.ceil(st.life.focus.left / 60)} minutes left. I will keep quiet except when Claude needs you.` }), btn('Stop the timer', async () => { await life({ did: 'unfocus' }); stopPlay(); }));
+  panel('Focus for how long?', [15, 25, 45, 60].map(m => [`${m} min`, async () => { await life({ did: 'focus', minutes: m }); stopPlay(); }, 'big']), things);
+}
+function askPage() {
+  const box = el('input', { placeholder: 'Ask me anything', maxLength: 600, enterKeyHint: 'send' });
+  const go = async () => {
+    const q = box.value.trim(); if (!q) return; stopPlay(); const me = perform('think', 'Let me ask Claude…');
+    try { if (!(await send('/api/ask', { q })).ok) throw 0; } catch { return perform('worried', 'I could not send that. Try again', 4000); }
+    for (let i = 0; i < 130 && me === turn; i++) { await pause(500); const t = st?.talk; if (t && t.q === q && t.state !== 'thinking') { const good = t.state === 'done'; perform(good ? 'answer' : 'worried', good ? 'Here is your answer' : 'Hmm'); say(t.a); page(good ? 'Claude says' : 'Sorry', things, el('p', { className: 'text', textContent: t.a }), btn('Ask again', askPage)); send('/api/ask', { clear: 1 }).catch(() => {}); return; } }
+  };
+  box.onkeydown = e => { if (e.key === 'Enter') go(); }; page('Ask Claude', things, el('div', { className: 'line' }, box, btn('Ask', go, 'go'))); box.focus();
+}
+const PRESS = { play: 'Play / pause', back: 'Previous', next: 'Next song', quieter: 'Quieter', louder: 'Louder', mute: 'Mute' };
+const press = (k, t = PRESS[k]) => { send('/api/press', { key: k }).then(r => { if (!r.ok) throw 0; }).catch(() => perform('worried', 'That did not work', 3000)); perform('press', t + '!', 1800); };
+function laptop() {
+  panel('Laptop', Object.entries(PRESS).map(([k, t]) => [t, () => press(k)]), things);
+  // Locking needs a long press, so a slip next to Mute can't do it.
+  let held = 0; const b = btn('Hold to lock the laptop', null, 'hold'), stop = () => clearTimeout(held); b.insertAdjacentHTML('afterbegin', icon('Lock laptop'));
+  const start = () => { stop(); held = setTimeout(press, 800, 'lock', 'Locked'); }; b.onpointerdown = start; b.onpointerup = b.onpointerleave = b.onpointercancel = stop;
+  $('#play-b').append(b);
+}
+$('#keys').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k) press(k); };
+const WEAR = { glasses: 'Glasses', cap: 'Cap', bow: 'Bow tie', headphones: 'Headphones', crown: 'Crown' };
+function shop() {
+  const L = st.life; if (!L) return;
+  panel(`Outfits · ${L.coins} coins`, Object.entries(WEAR).map(([k, t]) => [`${t}${L.owned.includes(k) ? '' : ` · ${L.shop[k]}`}`, async () => {
+    if (L.worn === k) { await life({ did: 'wear', item: '' }); return shop(); }
+    if (!L.owned.includes(k) && L.coins < L.shop[k]) return perform('guilty', `${L.shop[k] - L.coins} more coins needed. Finish to-dos to earn them`, 4000);
+    await life({ did: 'wear', item: k }); perform('proud', 'How do I look?', 4000); shop(); }, L.worn === k ? 'on' : '', k]), things);
+}
+function about() {
+  const error = wrong('Not saved. Check the birthday, then try again'); error.hidden = true;
+  const m = st.life?.me || {}, f = {}, row = (k, label, o) => el('label', {}, el('span', { textContent: label }), f[k] = el('input', { value: m[k] || '', ...o }));
+  page('About me', things, el('div', { className: 'list' }, row('name', 'Your name', { maxLength: 40 }), row('city', 'Your city', { maxLength: 40, placeholder: 'empty = where the laptop is' }), row('birthday', 'Birthday', { placeholder: 'month-day, like 3-21' }), row('bed', 'Bedtime', { type: 'time' })),
+    error, btn('Save', async () => { if (!await life({ did: 'me', ...Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value.trim()])) })) { error.hidden = false; return; } stopPlay(); perform('shy', "Got it. I'll remember that", 3500); }, 'go'));
+}
+
+// ---- Its voice. iPhones need one touch first, and it stays silent unless switched on. ----
+const ALOUD = new Set(['wake', 'meeting', 'ask', 'impatient', 'question', 'proud', 'excited', 'mail', 'chat', 'thirsty', 'brief', 'hungry', 'hurry', 'stretch', 'diary', 'bedtime', 'lowbatt', 'welcome']);
+let spoken = '';
+function say(text) {
+  if (cfg.voice !== 'on' || !window.speechSynthesis || !text) return; speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); u.lang = 'en-IN'; u.pitch = 1.35; u.rate = 1.02; u.onstart = () => bot?.talk(text.length / 13); u.onend = () => bot?.talk(0); speechSynthesis.speak(u);
+}
+function speak(mood, text, quiet) { if (mood !== heardMood) { if (heardMood && !quiet) sfx(mood); heardMood = mood; } const key = mood + text; if (key === spoken) return; spoken = key; if (ALOUD.has(mood) && !tour && !quiet) say(text); }
+
+// Water and break buttons under the speech bubble.
+let cardShown = null, cameFrom = '';
+function drawCard(card, meal) {
+  // Stretch right after the morning brief is a new card, though both are a "nudge".
+  const key = card ? card + (card === 'nudge' ? st.life?.nudge : card === 'meal' ? meal.id + meal.stage : '') : null; if (key === cardShown) return; cardShown = key;
+  // A card comes first on any page: it opens Home, then takes you back once it is answered.
+  if (card && here !== 'home') { cameFrom = here; goTo('home'); } else if (!card && cameFrom) { if (here === 'home') goTo(cameFrom); cameFrom = ''; }
+  const el = $('#card'); el.hidden = !card; document.body.classList.toggle('carding', !!card); if (!card) return;
+  const set = card === 'water' ? [['Drank it', () => { care('drank'); perform('relieved', `Ahh, fresh! ${Math.min(6, (st.care.drinks || 0) + 1)} of ${st.care.goal} today`, 5000); }, 'go'], ['Later', () => { care('later'); perform('idle', "Okay, I'll ask again in 20 minutes", 4000); }]]
+    : card === 'meal' ? mealButtons(meal)
+    : card === 'meeting' ? [['Got it', () => { mind.gotIt(); perform('welcome', 'Good luck!', 3000); }, 'go']]
+    : card === 'nudge' ? [['Okay', () => { life({ did: 'ok' }); perform('welcome', 'Good! I like that', 3000); }, 'go'], ...(st.life?.nudge === 'brief' ? [['My to-dos', () => { life({ did: 'ok' }); todos(); }]] : [])]
+    : [['Breathe', () => { care('rested'); breathe(); }, 'go'], ['Play', () => { care('rested'); toys(); }], ['Joke', () => { care('rested'); joke(); }], ['Not now', () => { care('rested'); perform('idle', "Okay, I'll leave you alone for an hour", 4000); }]];
+  el.replaceChildren(...set.map(([text, run, cls]) => { const b = document.createElement('button'); b.textContent = text; b.className = cls || ''; b.onclick = run; return b; }));
+  if (!scene) bot?.act('peek'); // It leans over to see what came in.
+}
+function mealButtons({ id, stage }) {
+  const set = s => { meals.set(id, s, Date.now()); render(); };
+  if (stage === 'going') return [["I'm back", () => { meals.set(id, 'done', Date.now()); perform('welcome', 'Welcome back!', 3000); }, 'go']];
+  return [['Going now', () => { set('going'); if (cfg.lock === 'on') send('/api/press', { key: 'lock' }).then(r => { if (!r.ok) throw 0; }).catch(() => perform('worried', 'I could not lock the laptop', 3500)); }, 'go'],
+    ['Done', () => { set('done'); bot?.act('nod'); sfx('coin'); }], ['20m later', () => set('snoozed')]];
+}
+// Says hello once a day, the first time you are at the laptop.
+function greet() {
+  const d = st?.care?.day; let last = ''; try { last = localStorage.greeted || ''; } catch {}
+  if (!d || d === last || st.idle >= 300 || scene || shown) return; try { localStorage.greeted = d; } catch {}
+  const h = new Date().getHours(); if (h >= 5 && h < 12) return morning(); perform('welcome', `${h < 17 && h >= 12 ? 'Good afternoon' : 'Good evening'}! I'm right here with you`, 7000);
+}
+
+// ---- Walking over to the laptop screen ----
+// It leaves past its own edge of the phone and comes back by itself. The buttons and words on the phone stay all the time.
+let abroad = 0, visited = { what: '', at: 0 };
+const VISITS = { mail: 'mail', meeting: 'wave', hungry: 'wave', hurry: 'wave', proud: 'wave', trophy: 'wave', helmet: 'wave' };
+async function goVisit(kind, text, trial) {
+  if (abroad || !bot) return; const me = abroad = setTimeout(backFromVisit, 15000); let ms = 0;
+  try { ms = (await (await send('/api/visit', { kind, text, trial, body: cfg.body, side: cfg.side === 'right' ? 'left' : 'right' })).json()).ms; } catch {}
+  if (abroad !== me) return; if (!ms) { clearTimeout(me); abroad = 0; if (trial) perform('worried', "I can't go there right now", 3500); return; }
+  clearTimeout(me); bot.walk(true); abroad = setTimeout(backFromVisit, ms - 600);
+}
+function backFromVisit() { clearTimeout(abroad); abroad = 0; bot?.walk(false); }
+// Only for things worth it, only when you are at the laptop, and once per message.
+function maybeVisit(mood, text, quiet, urgent) {
+  if (abroad && (shown || urgent && mood !== 'meeting')) return backFromVisit();
+  const what = text.replace(/\d+/g, ''), now = Date.now(); // "in 9 minutes" and "in 8 minutes" are the same news
+  if (!VISITS[mood] || visited.what === what && now - visited.at < 1800e3) return; visited = { what, at: now };
+  if (cfg.visit !== 'on' || quiet || scene || tour || shown || !st?.paired || !(st.idle < 60) || calm.matches || performance.now() < 8000) return;
+  goVisit(VISITS[mood], text);
+}
+
+// It wakes up, stretches, and switches the sky on at second 3.4, like the "wake" action in bot.js.
+function morning() {
+  perform('wake', "Good morning! I'm right here with you", 8500); if (calm.matches) return;
+  document.body.classList.add('dawn'); setTimeout(() => { document.body.classList.remove('dawn'); sfx('excited'); }, 3400);
+}
+
+// ---- The robot ----
+// Tap or rub the head: happy. Tap the body: it tickles, three quick ones annoy it. Double tap: a small trick. A sideways swipe turns the page, like everywhere else.
+const FUN = { spin: 'Wheee!', jump: 'Boing!', wave: 'Hi there!', bow: 'At your service' };
+let grab = null, lastTap = 0, trick = '', trickTimer = 0;
+const playing = () => document.body.matches('.playing, .asking'), engaged = () => !!scene || !!tour || playing();
+function feel(where) { const was = heardMood, mood = mind.touch(where, Date.now()); pokeUntil = 0; render(); if (mood && mood === was) sfx(mood); return mood; }
+function doTrick() {
+  if (engaged()) return; const all = Object.keys(FUN).filter(k => k !== trick); trick = all[Math.floor(Math.random() * all.length)];
+  if (mind.touch('fun', Date.now(), FUN[trick])) { render(); bot?.act(trick); sfx(trick); }
+}
+$('#bot').onclick = e => {
+  if (e.detail && grab?.moved) return;
+  if (st && !st.paired) return openPin(); if (reopenAsk()) return;
+  if (scene?.mood === 'five' && !playing()) return slap();
+  const where = e.detail ? bot?.hit(e.clientX, e.clientY) : 'head'; if (!where || engaged()) return;
+  const now = Date.now(), twice = now - lastTap < 320; lastTap = now; clearTimeout(trickTimer);
+  // The trick waits a moment, because a third tap means poking.
+  if (feel(where) && heardMood !== 'annoyed' && twice) trickTimer = setTimeout(doTrick, 280);
+};
+$('#bot').addEventListener('pointerdown', e => { grab = { x: e.clientX, y: e.clientY, atX: e.clientX, atY: e.clientY, path: 0, on: bot?.hit(e.clientX, e.clientY) }; });
+$('#bot').addEventListener('pointerup', e => {
+  const g = grab, dx = g ? e.clientX - g.x : 0; if (!g || g.rubbed || playing() || Math.abs(dx) < 50 || Math.abs(dx) < 1.5 * Math.abs(e.clientY - g.y)) return;
+  const l = pages(), to = l[l.findIndex(p => nameOf(p) === here) + (dx < 0 ? 1 : -1)]; if (to) goTo(nameOf(to));
+});
+// It looks at the mouse or finger, and back to the middle 2 seconds after the last move.
+function watch(x, y) {
+  if (scene || playing()) return; const r = $('#bot').getBoundingClientRect();
+  bot?.look(Math.max(-1, Math.min(1, (x - r.x - r.width / 2) / (innerWidth / 2))), Math.max(-1, Math.min(1, (y - r.y - r.height * .4) / (innerHeight / 2))));
+}
+addEventListener('pointermove', e => {
+  watch(e.clientX, e.clientY); const g = grab; if (!g || !e.buttons) return;
+  g.path += Math.hypot(e.clientX - g.atX, e.clientY - g.atY); g.atX = e.clientX; g.atY = e.clientY;
+  const far = Math.hypot(e.clientX - g.x, e.clientY - g.y); g.moved ||= far >= 10;
+  // Going back and forth is a rub, going one way is a swipe.
+  if (g.path > 140 && g.path > far * 1.7 && g.on && st?.paired && !engaged()) { g.path = 0; if (!g.rubbed) feel(g.on); else if (g.on === 'head') mind.touch('head', Date.now()); g.rubbed = true; }
+});
+// While a page is being swiped the iPhone only reports touches, not the pointer.
+addEventListener('touchmove', e => watch(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+// The rest of the page works even if 3D can't start.
+import('./bot.js').then(m => { bot = m.createBot($('#scene')); bot.lightning(() => cfg.back === 'sky' && sky?.flash || 0); sessionStorage.retry = 0; skyKey = ''; apply(); })
+  .catch(e => {
+    lastError = '3d: ' + e.message;
+    // Usually the laptop was restarting, so try again a few times.
+    const n = +(sessionStorage.retry || 0); if (n < 5) { sessionStorage.retry = n + 1; setTimeout(() => location.reload(), 10000); }
+  });
+let resized = 0; addEventListener('resize', () => { cancelAnimationFrame(resized); resized = requestAnimationFrame(apply); });
+// Nudge everything a few pixels each minute, never towards the robot, so nothing sits still on a 24/7 screen.
+setInterval(() => { root.style.setProperty('--nx', `${(Math.random() * 6).toFixed(1)}px`); root.style.setProperty('--ny', `${(Math.random() * 6 - 3).toFixed(1)}px`); }, 60000);
+
+apply(); onScroll(); setInterval(() => { tick(); drawSky(); }, 1000); poll(); window.alive = true;
+</script>
+</body>
+</html>

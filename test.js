@@ -1,0 +1,45 @@
+// Run: node test.js   Uses its own port and PIN file; never touches the live bot.
+const { spawn } = require('child_process'), fs = require('fs'), os = require('os'), path = require('path'), assert = require('assert');
+const data = path.join(os.tmpdir(), `deskbot-test-${process.pid}.json`), B = 'http://127.0.0.1:4748';
+const env = { ...process.env, DESK_BOT_TEST: '1', DESK_BOT_DATA: data, DESK_BOT_PORT: '4748' };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const post = (u, b, h = {}) => fetch(B + u, { method: 'POST', headers: { 'Content-Type': 'application/json', ...h }, body: JSON.stringify(b) });
+const status = t => fetch(B + '/api/status', { headers: { 'X-Token': t || '' } }).then(r => r.json());
+function hook(input) {
+  const p = spawn('node', [path.join(__dirname, 'hook', 'desk-bot-approve.js')], { env }); let out = '';
+  p.stdout.on('data', d => out += d);
+  const done = new Promise(r => p.on('close', code => r({ code, out: out.trim() })));
+  p.stdin.end(JSON.stringify(input)); return { p, done };
+}
+const ask = (command, tool_name = 'Bash') => hook({ tool_name, session_id: 'abcdefgh-1', cwd: 'C:\\x\\demo', tool_input: { description: 'd', command } });
+const silent = { code: 0, out: '' };
+let srv;
+(async () => {
+  assert.deepEqual(await ask('x').done, silent); console.log('ok bot off: silent');
+  srv = spawn('node', ['server.js'], { env, cwd: __dirname, stdio: 'ignore' }); await wait(1200);
+  assert.deepEqual(await ask('x').done, silent); console.log('ok no paired phone: silent');
+  assert.equal((await post('/api/pair', { pin: '12' })).status, 403);
+  const { token } = await (await post('/api/pair', { pin: '2468' })).json(); assert(token);
+  assert(!fs.readFileSync(data, 'utf8').includes('2468') && !fs.readFileSync(data, 'utf8').includes(token)); console.log('ok PIN and token stored only as hashes');
+
+  for (const b of ['allow', 'deny']) {
+    const h = ask('echo \u202ehi'); await wait(600);
+    const s = await status(token); assert.equal(s.asks.length, 1);
+    assert(s.asks[0].detail.startsWith('command: echo \\u202ehi') && s.asks[0].detail.includes('description: d'));
+    const anon = await status(); assert.deepEqual(anon.asks, []); assert.equal(anon.waiting, 1);
+    assert.equal((await post('/api/decide', { id: s.asks[0].id, behavior: b })).status, 401);
+    assert.equal((await post('/api/decide', { id: s.asks[0].id, behavior: b }, { 'X-Token': token })).status, 200);
+    assert.equal(JSON.parse((await h.done).out).hookSpecificOutput.decision.behavior, b);
+    assert.equal((await post('/api/decide', { id: s.asks[0].id, behavior: b }, { 'X-Token': token })).status, 409);
+    console.log(`ok ${b}, details hidden and refused without PIN`);
+  }
+  const k = ask('x'); await wait(600); k.p.kill(); await wait(400);
+  assert.equal((await status(token)).waiting, 0); console.log('ok popup goes away when laptop answers');
+  const long = ask('a'.repeat(7000)); await wait(600); const l = (await status(token)).asks[0]; assert(l.cut);
+  assert.equal((await post('/api/decide', { id: l.id, behavior: 'allow' }, { 'X-Token': token })).status, 409); long.p.kill(); console.log('ok cut-off request cannot be allowed');
+  assert.deepEqual(await ask('x', 'AskUserQuestion').done, silent); console.log('ok questions are left to the laptop');
+  assert.equal((await post('/hook/permission', {})).status, 403);
+  for (let i = 0; i < 5; i++) assert.equal((await post('/api/pair', { pin: '0000' })).status, 403);
+  assert.match((await (await post('/api/pair', { pin: '2468' })).json()).error, /Too many/); console.log('ok locks after 5 wrong PINs');
+})().then(() => console.log('ALL PASSED'), e => { console.error('FAILED', e); process.exitCode = 1; })
+  .finally(() => { srv && srv.kill(); fs.rmSync(data, { force: true }); });

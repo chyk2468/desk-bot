@@ -1,0 +1,12 @@
+{
+  "name": "desk-bot",
+  "version": "1.0.0",
+  "description": "A 3D robot for the spare phone beside your laptop",
+  "license": "MIT",
+  "private": true,
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test --test-concurrency=1"
+  }
+}

@@ -1,0 +1,222 @@
+// Run: node mind.test.js   Checks that each feeling has its cause, and that the important one wins.
+const assert = require('assert'), fs = require('fs'), path = require('path');
+const { createMind } = require(fs.existsSync(path.join(__dirname, 'next')) ? './next/mind.js' : './public/mind.js');
+const T = 1e12 + 100e3, S = (o = {}) => ({ id: 'a', state: 'working', kind: 'work', errs: 0, hard: 0, took: 60, fixedAgo: null, errAgo: null, ...o });
+const R = (claude, o = {}) => ({ claude, cpu: 10, battery: 80, plugged: true, idle: 0, app: 'Code', asks: [], waiting: 0, paired: true, pin: true, mail: { state: 'on', items: [] }, ...o });
+// Plays reports one second apart and returns the mood after the last one, plus `later` ms.
+function play(reports, { later = 0, hour = 14, touch } = {}) {
+  const m = createMind(); let now = T, st; for (st of reports) { now += 1000; m.notice(st, now); m.decide({ st, online: true, list: st.claude, now, hour }); }
+  (touch || []).forEach((w, i) => m.touch(w, now + i * 100)); now += later;
+  return m.decide({ st, online: true, list: st.claude.filter(s => s.state !== 'done'), now, hour });
+}
+const is = (what, got, mood) => { assert.equal(got.mood, mood, `${what}: expected ${mood}, got ${got.mood}`); console.log(`ok ${mood.padEnd(10)} ${what}`); };
+const mail = (id, o) => ({ id, from: 'Asha', subject: 'Hi', unread: true, reply: true, at: T, ...o }), M = (...items) => ({ mail: { state: 'on', items } });
+is('nothing going on', play([R([])]), 'idle');
+for (const k of ['read', 'search', 'work']) is(`Claude kind ${k}`, play([R([S({ kind: k })])]), k);
+is('thinking a long time', play([R([S()]), ...Array(7).fill(R([S({ kind: 'think' })]))]), 'think');
+is('thinking only briefly between steps', play([R([S({ kind: 'read' })]), R([S({ kind: 'think' })])]), 'read');
+is('quick switches do not flicker', play([R([S({ kind: 'read' })]), R([S({ kind: 'work' })]), R([S({ kind: 'search' })])]), 'read');
+is('a real change comes through', play([R([S({ kind: 'read' })]), ...Array(6).fill(R([S({ kind: 'work' })]))]), 'work');
+is('one error', play([R([S()]), R([S({ errs: 1 })])]), 'worried');
+is('back to work after the worry', play([R([S()]), R([S({ errs: 1 })])], { later: 6000 }), 'work');
+is('three errors', play([R([S({ errs: 2 })]), R([S({ errs: 3 })])]), 'dizzy');
+is('works after errors', play([R([S({ errs: 3 })]), R([S({ errs: 0, fixedAgo: 1 })])]), 'relieved');
+is('new prompt after errors is not a fix', play([R([S({ errs: 3 })]), R([S({ errs: 0 })])]), 'work');
+is('quick job done', play([R([S()]), R([S({ state: 'done' })])]), 'excited');
+is('long job done', play([R([S({ took: 700 })]), R([S({ state: 'done', took: 700 })])]), 'proud');
+is('new work ends the party', play([R([S()]), R([S({ state: 'done' })]), R([S()])]), 'work');
+is('new mail', play([R([]), R([], M(mail('1')))]), 'surprised');
+is('mail a moment later', play([R([]), R([], M(mail('1')))], { later: 4000 }), 'mail');
+is('old mail at start is not news', play([R([], M(mail('1')))]), 'idle');
+is('request pending', play([R([S()], { asks: [{ waited: 5 }], waiting: 1 })]), 'ask');
+is('request pending over a minute', play([R([S()], { asks: [{ waited: 75 }], waiting: 1 })]), 'impatient');
+is('request beats an error', play([R([S()]), R([S({ errs: 1 })], { asks: [{ waited: 5 }], waiting: 1 })]), 'ask');
+is('laptop hot', play([...Array(13).fill(R([], { cpu: 95 }))]), 'sweat');
+is('battery low', play([R([], { battery: 15, plugged: false })]), 'lowbatt');
+const U = pct => ({ usage: { session: { pct, resets: T + 1e7 }, week: null } });
+is('Claude limit used up', play([R([], U(100))]), 'lowbatt');
+is('used up, but still working', play([R([S()], U(100))], { later: 60000 }), 'work');
+is('plenty of limit left', play([R([], U(50))]), 'idle');
+is('limit has reset since the last reading', play([R([], U(100))], { later: 2e7 }), 'idle');
+is('away', play([R([], { idle: 400 })]), 'sleep');
+is('came back', play([R([], { idle: 400 }), R([], { idle: 2 })]), 'welcome');
+is('petted', play([R([])], { touch: ['head'] }), 'shy');
+is('tickled', play([R([])], { touch: ['tummy'] }), 'laugh');
+is('poked too much', play([R([])], { touch: Array(6).fill('tummy') }), 'annoyed');
+const care = o => ({ care: { drinks: 1, goal: 6, thirsty: false, rest: '', worked: 95, ...o } }), chat = id => ({ id, from: 'Ravi', text: 'hi', at: T });
+is('water time, even while working', play([R([S()], care({ thirsty: true }))]), 'thirsty');
+is('a request beats water', play([R([S()], { ...care({ thirsty: true }), asks: [{ waited: 5 }], waiting: 1 })]), 'ask');
+is('break time', play([R([S()], care({ rest: 'long' }))]), 'dance');
+is('WhatsApp message', play([R([], { chats: [] }), R([], { chats: [chat('1')] })]), 'chat');
+is('old WhatsApp at start is not news', play([R([], { chats: [chat('1')] })]), 'idle');
+{ const m = createMind(); m.notice(R([], { chats: [] }), T); const a = m.notice(R([], { chats: [chat('1')] }), T + 1e3), b = m.notice(R([], { chats: [chat('2'), chat('1')] }), T + 3e3); assert.equal(a, 'chat'); assert.equal(b, ''); console.log('ok chat       a burst of messages chimes once'); }
+const L = o => ({ life: { todos: [], done: 2, jobs: 1, me: {}, nudge: '', focus: null, focusEnded: '', ...o } });
+for (const [n, mood] of [['brief', 'brief'], ['eyes', 'eyes'], ['stretch', 'stretch'], ['wrap', 'diary'], ['bed', 'bedtime']]) is('nudge ' + n, play([R([S()], L({ nudge: n }))]), mood);
+is('focus timer', play([R([S()], L({ focus: { kind: 'work', left: 600 } }))]), 'focus');
+is('a request beats focus', play([R([S()], { ...L({ focus: { kind: 'work', left: 600 } }), asks: [{ waited: 5 }], waiting: 1 })]), 'ask');
+const V = (min, o) => ({ events: { state: 'on', items: [{ id: 'e', title: 'Stand-up', start: T + min * 60e3, end: T + 99 * 60e3, ...o }] } });
+is('meeting in 8 minutes', play([R([S()], V(8))]), 'meeting');
+is('meeting in an hour is not urgent', play([R([], V(60))]), 'idle');
+is('all-day events do not alarm', play([R([], V(5, { allDay: true }))]), 'idle');
+is('a request beats a meeting', play([R([S()], { ...V(8), asks: [{ waited: 5 }], waiting: 1 })]), 'ask');
+// Timed asides: look across a whole cycle
+const across = (st, hour, span) => { const m = createMind(), out = new Set(); m.notice(st, T); for (let n = T; n < T + span; n += 2000) out.add(m.decide({ st, online: true, list: st.claude, now: n, hour }).mood); return out; };
+assert(across(R([S()]), 1, 24e4).has('yawn') && !across(R([S()]), 14, 24e4).has('yawn')); console.log('ok yawn       only after midnight');
+assert(across(R([], M(mail('1', { at: T - 2e8, unread: false }))), 14, 9e5).has('guilty') && !across(R([], M(mail('1', { at: T - 1e6, unread: false }))), 14, 9e5).has('guilty')); console.log('ok guilty     only when a reply is a day late');
+// ---- Collisions and the new contract fields. Every row here is a row in design/CASES.md ----
+const HR = 3600e3, st0 = R([]), says = (what, got, mood, text, more = {}) => { is(what, got, mood); assert(got.say.includes(text), `${what}: "${got.say}" should have "${text}"`); for (const k in more) assert.equal(got[k], more[k], `${what}: ${k}`); };
+// Steps through time like the page does, about once a second. at(second) gives the report for that moment.
+function run(at, secs, { hour = 14, m = createMind(), from = T, opts = {} } = {}) {
+  const log = []; for (let i = 0; i <= secs; i++) { const now = from + i * 1000, st = at(i); if (st) m.notice(st, now); log.push({ i, ...m.decide({ st: st || st0, online: !!st, list: st?.claude.filter(s => s.state !== 'done') || [], now, hour, ...opts }) }); } return log;
+}
+const count = (log, test) => log.filter((d, i) => test(d) && !(i && test(log[i - 1]))).length; // how many separate times
+const none = { asks: [], waiting: 0 }, ask = { asks: [{ id: 'q', waited: 5 }], waiting: 1 }, W = o => ({ weather: { city: 'X', temp: 31, feels: 33, code: 'clouds', rainAt: null, hours: [], at: T, ...o } }), song = { id: '1', title: 'Song', artist: 'Band', playing: true };
+const src = (state, o) => ({ id: 'wa', name: 'WhatsApp', state, note: 'Allow notifications in Windows', ...o }), low = { battery: 8, plugged: false };
+
+says('laptop not reachable', createMind().decide({ st: st0, online: false, list: [], now: T, hour: 9 }), 'offline', "can't reach");
+says('first seconds, nothing known yet', createMind().decide({ st: null, online: true, list: [], now: T, hour: 9 }), 'idle', 'Looking for');
+says('phone reconnects', run(i => i < 3 || i > 20 ? st0 : null, 21).pop(), 'welcome', 'connected again');
+assert(!run(i => i < 3 || i > 6 ? st0 : null, 9).some(d => d.mood === 'welcome')); console.log('ok            a short gap is not announced');
+says('first run, no PIN yet', play([R([], { paired: false, pin: false, mail: null })]), 'idle', 'set a PIN');
+says('phone without the PIN', play([R([], { paired: false, mail: null })]), 'idle', 'enter your PIN');
+says('request on a phone without the PIN', play([R([], { paired: false, waiting: 1 })]), 'ask', 'PIN', { urgent: true });
+is('old chats after entering the PIN are not news', play([R([], { paired: false, chats: [] }), R([], { chats: [chat('1')] })]), 'idle');
+
+const asking = S({ state: 'asking' });
+says('question', play([R([asking])]), 'question', 'laptop', { link: 'claude', page: 'claude' });
+is('question is seen when the list is hidden', createMind().decide({ st: R([asking]), online: true, list: [], now: T, hour: 9 }), 'question');
+is('a fresh question beats a meeting', play([R([asking], V(8))]), 'question');
+is('after a minute the meeting wins', run(() => R([asking], V(8)), 70).pop(), 'meeting');
+is('a question beats low battery', play([R([asking], low)]), 'question');
+says('meeting about to start may interrupt a game', play([R([], V(1))]), 'meeting', '1 minute', { urgent: true, card: 'meeting' });
+is('meeting beats low battery, water and a break', play([R([], { ...V(8), ...low, ...care({ thirsty: true, rest: 'long' }) })]), 'meeting');
+{ const m = createMind(), two = { events: { state: 'on', items: [V(5).events.items[0], { ...V(6).events.items[0], id: 'f', title: 'Review' }] } }, st = R([], two), d = () => m.decide({ st, online: true, list: [], now: T, hour: 9 }); assert(d().say.includes('Stand-up')); m.gotIt(); says('two meetings: Got it shows the next one', d(), 'meeting', 'Review'); m.gotIt(); is('both meetings seen', d(), 'idle'); }
+const live = V(-5, { end: T + 30 * 60e3 });
+says('in a meeting', play([R([], live)]), 'idle', 'In Stand-up until', { quiet: true });
+is('in a meeting, water and breaks wait', play([R([], { ...live, ...care({ thirsty: true, rest: 'long' }), ...L({ nudge: 'stretch' }) })]), 'idle');
+says('in a meeting, a message shows without sound', play([R([], { chats: [], ...live }), R([], { chats: [chat('1')], ...live })]), 'chat', 'Ravi', { quiet: true });
+is('an all-afternoon block is not a meeting', play([R([], { ...V(-5, { end: T + 5 * HR }), ...care({ thirsty: true }) })]), 'thirsty');
+const focus = L({ focus: { kind: 'work', left: 600 } });
+for (const [n, o] of [['water', care({ thirsty: true })], ['a break', care({ rest: 'long' })], ['rain', W({ rainAt: T + HR })], ['music', { music: song }]]) is(`focus time holds back ${n}`, play([R([], { ...focus, ...o })]), 'focus');
+{ const m = createMind(); m.notice(R([], { chats: [], ...focus }), T); assert.equal(m.notice(R([], { chats: [chat('1')], ...focus }), T + 1e3), ''); is('focus time holds back a message', m.decide({ st: R([], { chats: [chat('1')], ...focus }), online: true, list: [], now: T + 1e3, hour: 9 }), 'focus'); is('and shows it afterwards', m.decide({ st: R([], { chats: [chat('1')] }), online: true, list: [], now: T + 60e3, hour: 9 }), 'chat'); }
+is('a meeting beats focus time', play([R([], { ...focus, ...V(8) })]), 'meeting');
+is('rest after focus', play([R([], L({ focus: { kind: 'rest', left: 100 } }))]), 'stretch');
+is('focus just ended', play([R([], L({ focusEnded: 'work', focus: { kind: 'rest', left: 300 } }))]), 'proud');
+is('thinking about your question', play([R([], { talk: { state: 'thinking' } })]), 'think');
+
+{ const log = run(() => R([], { ...low, battery: 15 }), 600); assert(log[0].mood === 'lowbatt' && log.filter(d => d.mood === 'lowbatt').length < 90); console.log('ok lowbatt    warns, then only reminds'); }
+is('battery almost empty stays', run(() => R([], { ...low, battery: 4 }), 100).pop(), 'lowbatt');
+is('charging is fine', play([R([], { battery: 4, plugged: true })]), 'idle');
+{ const c = care({ thirsty: true }), log = run(i => R([], { ...c, chats: i < 2 ? [] : [chat('1')] }), 30); assert.deepEqual([...new Set(log.map(d => d.mood))], ['thirsty', 'chat']); assert.equal(count(log, d => d.mood === 'chat'), 1); assert.equal(log.filter(d => d.mood === 'chat').length, 10); is('a message over a water card, then the card returns', log.pop(), 'thirsty'); }
+{ const log = run(i => R([], { chats: i < 2 ? [] : [chat('1')], ...(i >= 2 && i < 40 ? ask : none) }), 42); says('a message during a request waits for its turn', log.pop(), 'chat', 'Ravi'); }
+says('two people write at once', play([R([], { chats: [] }), R([], { chats: [chat('1'), { id: '2', from: 'Asha', at: T }] })]), 'chat', 'and 1 more');
+{ const log = run(i => R(i % 6 < 3 ? [S()] : [], { chats: i < 1 ? [] : [chat('1')] }), 60); assert.equal(count(log, d => d.mood === 'chat'), 1); console.log('ok chat       does not come and go while Claude starts and stops'); }
+is('mail and WhatsApp together: WhatsApp first', play([R([], { chats: [] }), R([], { chats: [chat('1')], ...M(mail('1')) })]), 'chat');
+says('message without a name', play([R([], { chats: [] }), R([], { chats: [{ id: '1' }] })]), 'chat', 'someone');
+for (const key of ['water', 'rest', 'daily']) is(`reminder switched off: ${key}`, createMind().decide({ st: R([], { ...care({ thirsty: key === 'water', rest: key === 'rest' ? 'long' : '' }), ...L({ nudge: key === 'daily' ? 'stretch' : '' }) }), online: true, list: [], now: T, hour: 9, [key]: 'off' }), 'idle');
+is('water beats a nudge', play([R([], { ...care({ thirsty: true }), ...L({ nudge: 'stretch' }) })]), 'thirsty');
+is('a break beats a nudge', play([R([], { ...care({ rest: 'long' }), ...L({ nudge: 'stretch' }) })]), 'dance');
+
+// The mess
+const meal = (stage, o) => ({ id: 'lunch', name: 'Lunch', stage, to: T + HR, left: 30, ...o }), dine = (m, st, meal, now = T, o) => m.decide({ st, online: true, list: [], now, hour: 12, meal, ...o });
+says('mess opens', dine(createMind(), R([]), meal('start')), 'hungry', 'Lunch time! Go eat', { card: 'meal' }); says('mess closes soon', dine(createMind(), R([]), meal('soon')), 'hurry', 'Lunch ends in 30 mins — hurry up!', { card: 'meal' }); says('at the mess', dine(createMind(), R([]), meal('going')), 'eat', 'Enjoy your lunch', { card: 'meal' });
+is('a meal works with the laptop off', dine(createMind(), null, meal('start'), T, { online: false }), 'hungry'); is('a request beats a meal', dine(createMind(), R([], ask), meal('soon')), 'ask');
+is('focus time holds back an open mess', dine(createMind(), R([], focus), meal('start')), 'focus'); { const d = dine(createMind(), R([], focus), meal('soon')); is('but not one that is closing', d, 'hurry'); assert(!d.quiet); } says('in a meeting the warning makes no sound', dine(createMind(), R([], live), meal('soon')), 'hurry', 'ends in', { quiet: true });
+{ const m = createMind(), wet = R([], care({ thirsty: true })), dry = R([], care({})); is('a meal beats water', dine(m, wet, meal('start')), 'hungry'); dine(m, dry, meal('start'), T + 12 * 60e3); is('water comes right after the meal', dine(m, dry, null, T + 12 * 60e3 + 1e3), 'thirsty'); is('until the glass is drunk', dine(m, R([], care({ drinks: 2 })), null, T + 13 * 60e3), 'idle'); is('still owed', dine(m, dry, null, T + 13 * 60e3), 'thirsty'); m.watered(); is('or put off', dine(m, dry, null, T + 13 * 60e3), 'idle'); }
+
+// Touch
+{ const m = createMind(), st = R([], care({ thirsty: true })); m.touch('head', T); says('petting keeps the card and its words', dine(m, st, null, T + 100), 'shy', 'Water time', { card: 'water' }); }
+{ const m = createMind(); m.touch('tummy', T); m.touch('tummy', T + 1500); is('slow taps only tickle', (m.touch('tummy', T + 3000), dine(m, R([]), null, T + 3100)), 'laugh'); m.touch('tummy', T + 3300); m.touch('tummy', T + 3400); is('three within 2 seconds', dine(m, R([]), null, T + 3500), 'annoyed'); assert.equal(m.touch('head', T + 5000), ''); is('sulks for 5 seconds', dine(m, R([]), null, T + 8200), 'annoyed'); is('then it is over', dine(m, R([]), null, T + 8400), 'idle'); }
+{ const m = createMind(); for (let i = 0; i < 9; i++) m.touch('head', T + i * 100); is('petting never annoys', dine(m, R([]), null, T + 900), 'shy'); m.touch('fun', T + 1000, 'Boing!'); says('a trick', dine(m, R([]), null, T + 1100), 'idle', 'Boing!'); is('a request beats touching', dine(m, R([], ask), null, T + 1200), 'ask'); }
+
+// Weather
+const rain = W({ rainAt: T + 2 * HR });
+says('rain soon', play([R([S()], rain)]), 'brief', 'Take an umbrella', { page: 'today' });
+{ const log = run(() => R([], rain), 1200); assert.equal(count(log, d => /umbrella/.test(d.say)), 1); console.log('ok brief      rain is said once'); }
+{ const box = {}; run(() => R([], rain), 30, { m: createMind(box) }); assert(!run(() => R([], rain), 30, { m: createMind(box), from: T + 60e3 }).some(d => /umbrella/.test(d.say))); console.log('ok            and not again after the page refreshes'); }
+{ const log = run(i => R([], { ...rain, ...(i > 3 && i < 30 ? ask : none) }), 40); says('rain cut short by a request gets another go', log[31], 'brief', 'umbrella'); }
+says('rain any minute', play([R([], W({ rainAt: T + 5 * 60e3 }))]), 'brief', 'any minute');
+for (const [n, o, h] of [['rain far away', { rainAt: T + 6 * HR }, 14], ['rain already here', { code: 'rain', rainAt: T + HR }, 14], ['rain has started', { rainAt: T - 1 }, 14], ['rain at night', { rainAt: T + HR }, 23], ['an old forecast', { rainAt: T + HR, at: T - 5 * HR }, 14], ['hot at night', { feels: 44 }, 21]]) is(`no warning: ${n}`, play([R([], W(o))], { hour: h }), 'idle');
+is('no weather for an empty chair', play([R([], { ...rain, idle: 400 })]), 'sleep');
+says('storm coming', play([R([], W({ rainAt: T + HR, hours: [{ t: T + HR, code: 'storm' }] }))]), 'worried', 'Storm around');
+says('storm now', play([R([], W({ code: 'storm' }))]), 'worried', 'Stay safe');
+says('very hot', play([R([], W({ feels: 43.4 }))]), 'sweat', '43°');
+is('a request beats a storm', play([R([], { ...W({ code: 'storm' }), ...ask })]), 'ask');
+is('a meeting beats rain', play([R([], { ...rain, ...V(5) })]), 'meeting');
+says('weather in the brief', play([R([], { ...rain, ...L({ nudge: 'brief', todos: [{ done: false }] }) })], { hour: 9 }), 'brief', '31° and cloudy, rain around', { card: 'nudge', page: 'today' });
+assert(!run(i => R([], { ...rain, ...L({ nudge: i < 5 ? 'brief' : '' }) }), 30, { hour: 9 }).some(d => /umbrella/.test(d.say))); console.log('ok            the brief already said it');
+says('brief without weather or plans', play([R([], L({ nudge: 'brief' }))], { hour: 9 }), 'brief', 'Good morning! Nothing planned today');
+
+// Music
+says('music and nothing else', play([R([], { music: song })]), 'sing', 'Playing Song by Band', { link: 'music', page: undefined });
+says('song without an artist', play([R([], { music: { playing: true, title: '' } })]), 'sing', 'Playing music');
+is('paused music', play([R([], { music: { ...song, playing: false } })]), 'idle');
+is('Claude working beats music', play([R([S()], { music: song })]), 'work');
+is('music beats a nap', play([R([], { music: song, idle: 900 })]), 'sing');
+assert.equal(count(run(i => R([], { music: i % 20 < 3 ? null : song }), 100, { from: T }).slice(4), d => d.mood === 'sing'), 1); console.log('ok sing       a gap between songs does not flicker');
+
+// Claude limits
+says('limit used up says when it is back', play([R([], U(100))]), 'lowbatt', 'used up. Back', { page: 'claude' });
+{ const log = run(() => R([], U(100)), 1200); assert.equal(count(log, d => d.mood === 'lowbatt'), 1); says('then only words, so the rest can be seen', log.pop(), 'idle', 'used up'); }
+says('limit nearly used', play([R([S()], U(92))]), 'lowbatt', 'is at 92%. Resets');
+says('limit is fresh again', play([R([], U(97)), R([], U(2))]), 'welcome', 'fresh again');
+
+// Sources
+says('a source needs you', play([R([], { sources: [src('setup')] })]), 'quiet', 'WhatsApp needs you: Allow', { link: 'connections', quiet: true });
+{ const many = { sources: [src('setup'), src('setup', { id: 'b', name: 'Gmail' })] }; assert.equal(count(run(() => R([], many), 3600), d => d.mood === 'quiet'), 1); console.log('ok quiet      said once, even with two sources'); }
+for (const s of ['on', 'backup', 'stale', 'off']) is(`one source ${s} says nothing`, play([R([], { sources: [src(s)] })]), 'idle');
+says('internet down', play([R([], { sources: [src('stale'), src('stale', { id: 'b' })] })]), 'quiet', 'No fresh updates');
+is('Claude working beats a source', play([R([S()], { sources: [src('setup')] })]), 'work');
+says('mail signed out', play([R([], { mail: { state: 'expired' } })]), 'quiet', 'Gmail needs you');
+is('everything missing', play([{ claude: [], weather: null, music: null, news: null, sources: null, mail: null, events: null, life: null, usage: null }]), 'idle');
+
+// Night: nobody is at the desk, so no sound
+{ const n = new Date(T); n.setHours(3); const m = createMind(); m.notice(R([], { chats: [], idle: 4000 }), +n); assert.equal(m.notice(R([], { chats: [chat('1')], idle: 4000 }), +n + 1e3), ''); says('a request at 3 AM, nobody here', m.decide({ st: R([], { ...ask, idle: 4000 }), online: true, list: [], now: +n + 2e3, hour: 3 }), 'ask', 'OK', { quiet: true }); }
+
+// ---- Thousands of mixed reports. Seeded, so a failure can be repeated. ----
+{
+  let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)], may = (v, p = .5) => rnd() < p ? v() : pick([null, undefined]);
+  const STATES = new Set([...fs.readFileSync(path.join(__dirname, fs.existsSync(path.join(__dirname, 'next')) ? 'next' : 'public', 'bot.js'), 'utf8').split('const STATES = {')[1].split('\n  };')[0].matchAll(/^ {4}(\w+): \{/gm)].map(x => x[1])); assert(STATES.size > 40);
+  const PAGES = new Set([undefined, 'today', 'music', 'claude', 'connections', 'mail']), CARDS = new Set([undefined, 'water', 'rest', 'meeting', 'nudge', 'meal']);
+  const word = () => pick(['Asha', 'A very long name that goes on and on and on, really on', '', null, undefined, 'తెలుగు', '🎵🎵']);
+  const tried = new Set(); let m, now = T, st = null, n = 0;
+  for (let i = 0; i < 20000; i++) {
+    if (i % 400 === 0) m = createMind({}); now += pick([50, 1000, 1500, 1500, 60e3, 30 * 60e3]);
+    if (!st || rnd() < .4) st = { paired: rnd() < .9, pin: rnd() < .8, waiting: pick([0, 0, 1]), asks: rnd() < .12 ? [{ id: 'q', waited: pick([0, 59, 60, 4000, undefined]) }] : pick([[], undefined]), cpu: pick([5, 99, null]), battery: pick([80, 80, 80, 18, 9, 3, null, undefined]), plugged: pick([true, false, null]), idle: pick([0, 0, 2, 400, 5000, null, undefined]), app: word(),
+      claude: Array.from({ length: pick([0, 0, 1, 3]) }, (_, j) => S({ id: 's' + j, state: pick(['working', 'done', 'quiet', 'asking']), kind: pick(['read', 'work', 'search', 'think', undefined]), errs: pick([0, 1, 2, 4]), fixedAgo: pick([null, undefined, 1]), took: pick([0, 900, null, undefined]) })),
+      mail: may(() => ({ state: pick(['on', 'on', 'loading', 'expired', 'error']), ...(rnd() < .8 && { items: Array.from({ length: pick([0, 2]) }, () => ({ id: pick(['1', '2', String(i)]), from: word(), subject: word(), unread: rnd() < .5, reply: rnd() < .5, at: now - pick([0, 3e8]) })) }) })),
+      chats: may(() => Array.from({ length: pick([0, 1, 2]) }, () => ({ id: pick(['1', String(i)]), from: word(), text: word(), at: now }))), events: may(() => ({ state: 'on', items: Array.from({ length: pick([0, 1, 2]) }, (_, j) => ({ id: 'e' + j, title: word(), allDay: rnd() < .1, start: now + pick([-6e5, -6e4, 1e5, 5e5, 5e6]), end: now + pick([6e5, 4e6, 3e7]) })) })),
+      care: may(() => ({ drinks: pick([0, 3, undefined]), goal: pick([6, undefined]), thirsty: rnd() < .2, rest: pick(['', '', '', 'long', 'late', 'rough', 'other']), worked: pick([95, undefined]) })), talk: may(() => ({ state: pick(['idle', 'idle', 'thinking']) })),
+      life: may(() => ({ todos: pick([[], [{ done: false }], undefined]), done: pick([1, undefined]), jobs: pick([1, undefined]), me: pick([{}, { name: word() }, undefined]), nudge: pick(['', '', '', 'brief', 'eyes', 'stretch', 'wrap', 'bed', 'other']), focus: may(() => ({ kind: pick(['work', 'rest']), left: pick([1, 600, undefined]) }), .2), focusEnded: pick(['', '', '', '', 'work', 'rest']) })),
+      usage: may(() => ({ session: may(() => ({ pct: pick([5, 92, 100]), resets: pick([null, now + 1e7, now - 1]) })), week: may(() => ({ pct: pick([5, 95, 100]), resets: pick([null, now + 3e8]) })) })),
+      weather: may(() => ({ temp: pick([31.4, null, undefined]), feels: pick([20, 44.6, null]), code: pick(['clear', 'clouds', 'rain', 'storm', 'snow', 'fog', null]), rainAt: pick([null, undefined, now + 1e5, now + 6e6, now + 3e7]), hours: pick([undefined, [], [{ t: now + 36e5, code: 'storm' }]]), at: pick([now, undefined, now - 3e7]) })),
+      music: may(() => ({ title: word(), artist: word(), playing: rnd() < .7 })), news: may(() => []), note: may(() => ({ id: i, from: word(), text: word(), mood: pick(['welcome', 'excited', 'shy']) })), github: may(() => ({ id: i, kind: pick(['merged', 'failed', 'fixed']), repo: word(), title: word() })), sources: may(() => Array.from({ length: 3 }, (_, j) => ({ id: 's' + j, name: word(), state: pick(['on', 'backup', 'stale', 'off', 'setup']), note: word() }))) };
+    const online = rnd() > .04, hour = new Date(now).getHours(); if (online) { const h = m.notice(st, now, rnd() < .9, rnd() < .9); assert(['', 'mail', 'chat'].includes(h)); }
+    if (rnd() < .03) m.touch(pick(['head', 'tummy']), now); if (rnd() < .02) m.gotIt();
+    const list = rnd() < .2 ? [] : st.claude.filter(s => s.state !== 'done').slice(0, 1);
+    const d = m.decide({ st, online, list, now, hour, mail: pick(['name', 'full', 'off']), chat: pick(['name', 'full', 'off']), daily: pick(['on', 'on', 'off']), meal: rnd() < .1 ? meal(pick(['start', 'soon', 'going'])) : null }), where = `step ${i}: ${JSON.stringify(d)}`;
+    assert(STATES.has(d.mood), 'unknown state, ' + where); assert(typeof d.say === 'string' && d.say.trim() && d.say.length < 190, 'words, ' + where); assert(!/undefined|null|NaN|Invalid|\[object/.test(d.say), 'bad words, ' + where);
+    assert(PAGES.has(d.page) && PAGES.has(d.link) && CARDS.has(d.card), where);
+    if (online && st.asks?.length) { n++; assert(['ask', 'impatient'].includes(d.mood) && d.urgent && !d.card, 'request must win, ' + where); }
+    tried.add(d.mood);
+  }
+  assert(n > 1000); console.log(`ok            20,000 mixed reports, ${n} with a request, ${tried.size} different moods`);
+}
+console.log('ALL PASSED');
+
+// ---- Charger and downloads ----
+{
+  const T = new Date(2026, 11, 19, 15, 0).getTime(), m = require('./public/mind.js').createMind(), st = o => ({ idle: 1, paired: true, claude: [], battery: 43, plugged: false, ...o }), see = (o, at) => { const s = st(o); m.notice(s, at); return m.decide({ st: s, online: true, now: at, hour: 15 }); };
+  const ok = require('assert'); see({ download: { id: 1, name: 'old.zip' } }, T); ok.notEqual(see({ download: { id: 1, name: 'old.zip' } }, T + 1000).mood, 'parcel', 'a file from before is not news');
+  const up = see({ plugged: true }, T + 2000); ok.equal(up.mood, 'charge'); ok.match(up.say, /43%/);
+  ok.notEqual(see({ plugged: true }, T + 9000).mood, 'charge'); see({}, T + 10000); ok.notEqual(see({ plugged: true }, T + 11000).mood, 'charge', 'a loose cable does not repeat it');
+  const got = see({ plugged: true, download: { id: 2, name: 'notes.pdf' } }, T + 12000); ok.equal(got.mood, 'parcel'); ok.match(got.say, /notes\.pdf/); ok.notEqual(see({ plugged: true, download: { id: 2, name: 'notes.pdf' } }, T + 21000).mood, 'parcel');
+  const code = (github, at) => see({ plugged: true, github }, at); code(null, T + 22000); const won = code({ id: 5, kind: 'merged', repo: 'shop', title: 'Add login' }, T + 23000); ok.equal(won.mood, 'trophy'); ok.equal(won.say, 'Merged! Add login (shop)');
+  ok.notEqual(code({ id: 5, kind: 'merged', repo: 'shop', title: 'Add login' }, T + 34000).mood, 'trophy', 'once'); const red = code({ id: 6, kind: 'failed', repo: 'shop', title: '' }, T + 35000); ok.equal(red.mood, 'helmet'); ok.equal(red.say, 'Checks failed: shop'); ok.equal(code({ id: 7, kind: 'fixed', repo: 'shop', title: '' }, T + 36000).mood, 'relieved');
+  const from = (s, at) => { m.notice(s, at); return m.decide({ st: s, online: true, now: at, hour: 15 }); }, mail = i => st({ plugged: true, mail: { state: 'on', unread: i.length, items: i } });
+  from(mail([]), T + 50000); const letter = from(mail([{ id: 'a', from: 'Asha', subject: 'Hi', unread: true, at: T }]), T + 51000); ok.equal(letter.from, 'Asha', 'the letter carries the sender');
+  const ai = (note, at, o) => { const s = st({ plugged: true, note, ...o }); m.notice(s, at); return m.decide({ st: s, online: true, now: at, hour: 15 }); }, hi = { id: 9, from: 'Claude', mood: 'proud', text: 'The build is done' }, deep = { life: { focus: { kind: 'work', left: 600 } } };
+  ok.equal(ai(null, T + 200000).mood, 'idle'); ok.equal(ai(hi, T + 201000, deep).mood, 'focus', 'an AI waits for focus time'); const said = ai(hi, T + 220000); ok.equal(said.mood, 'proud'); ok.equal(said.say, 'Claude: The build is done'); ok.equal(ai(hi, T + 233000).mood, 'idle', 'said once');
+  ok.equal(ai({ ...hi, id: 10 }, T + 240000, deep).mood, 'focus'); ok.equal(ai(null, T + 301000).mood, 'idle', 'too old to say');
+  console.log('charger, downloads, letter, AI: ok');
+}

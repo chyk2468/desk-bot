@@ -1,0 +1,16 @@
+services:
+  desk-bot:
+    build: .
+    restart: unless-stopped
+    environment:
+      # Your time zone, for example Asia/Kolkata or Europe/London. Bedtime and water reminders follow it.
+      TZ: ${TZ:-UTC}
+    ports:
+      - "127.0.0.1:4747:4747" # the laptop app. Keep the 127.0.0.1, or anyone on your Wi-Fi can use it.
+      - "4748:4748" # the phone
+    volumes:
+      - data:/app/data
+      # Claude Code sessions on the robot (read only): take away the # below.
+      # - ~/.claude/projects:/home/node/.claude/projects:ro
+volumes:
+  data:
