@@ -9,7 +9,7 @@ const TEST = !!process.env.DESK_BOT_TEST;
 const PORT = TEST ? +process.env.DESK_BOT_PORT || 4748 : 4747, HOTSPOT = '192.168.137.1', WINDOWS = process.platform === 'win32';
 // Inside Docker everyone seems to come from the same address, so the laptop and the phone each get their own door.
 const DOCKER = !!process.env.DESK_BOT_DOCKER, PHONE_PORT = DOCKER ? PORT + 1 : PORT;
-let network = process.env.DESK_BOT_NETWORK; try { network ||= JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'config.json'), 'utf8')).network; } catch {}
+let network = process.env.DESK_BOT_NETWORK; if (!TEST) try { network ||= JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'config.json'), 'utf8')).network; } catch {}
 const WIFI = !WINDOWS || network === 'wifi', VIRTUAL = /^(vEthernet|docker|br-|veth|virbr|utun|tun|tap|wg)|VirtualBox|VMware|WSL/i;
 const PRIVATE = /^(10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2})$/, NAME = `${os.hostname().replace(/\.local$/i, '')}.local`.toLowerCase();
 const addresses = () => Object.entries(os.networkInterfaces()).flatMap(([name, list]) => WIFI ? VIRTUAL.test(name) ? [] : list : list.filter(a => a.address === HOTSPOT)).filter(a => a.family === 'IPv4' && PRIVATE.test(a.address)).map(a => a.address);
