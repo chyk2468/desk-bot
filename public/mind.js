@@ -189,10 +189,10 @@
       for (const n of ['relieved', 'dizzy', 'worried', 'trophy', 'helmet', 'welcome', 'charge', 'parcel']) { const e = on(n); if (e) return M(n, e.say); }
       const fin = events.find(e => e.finish); if (fin) { if (!busy || now - fin.at < 4000) return M(fin.name, fin.say, { link: 'claude' }); end(fin.name); }
       const w = here && !call && sky(st.weather, now, hour, nudge === 'brief'); if (w) return M(w[0], w[1], { link: 'today', open: w[2] });
-      if (tired) return M('dance', { long: `You've worked ${c.worked || 90} minutes. Tiny break?`, late: "It's really late. Tiny break, then sleep?", rough: 'Rough patch, huh? Tiny break?' }[c.rest] || 'Tiny break?', { card: 'rest' });
+      if (tired) return M('dance', { long: `You've worked ${c.worked || 90} minutes. Take a little rest`, late: "It's really late. Tiny break, then sleep?", rough: 'Rough patch, huh? Tiny break?' }[c.rest] || 'Tiny break?', { card: 'rest' });
       if (nudge) {
         const N = { brief: () => ['brief', brief(st, now, hour, me)],
-          eyes: () => ['eyes', 'Rest your eyes. Look far away for 20 seconds'], stretch: () => ['stretch', 'Stretch with me! Arms up, then neck'], wrap: () => ['diary', `Today: ${some(L.done || 0, 'to-do')} and ${some(L.jobs || 0, 'Claude job')} done, ${some(c.drinks || 0, 'glass')} of water`], bed: () => ['bedtime', `Bedtime${me}. Tomorrow is a new day`] };
+          eyes: () => ['eyes', 'Close your eyes for 20 seconds'], stretch: () => ['stretch', 'Stretch with me! Arms up, then neck'], wrap: () => ['diary', `Today: ${some(L.done || 0, 'to-do')} and ${some(L.jobs || 0, 'Claude job')} done, ${some(c.drinks || 0, 'glass')} of water`], bed: () => ['bedtime', `Bedtime${me}. Tomorrow is a new day`] };
         if (Object.hasOwn(N, nudge)) return M(...N[nudge](), { card: nudge === 'eyes' ? undefined : 'nudge', ...(nudge === 'brief' && { link: 'today', open: 'brief' }) });
       }
       if (L?.focus) return M('stretch', `Rest time: ${Math.ceil((L.focus.left || 0) / 60)} min left`);

@@ -61,11 +61,11 @@ Use `createMind(localStorage)`, so a refresh does not repeat what was said. `got
 | Two meetings at once | meeting | The next one shows after "Got it" | Got it | none again | tap: today |
 | In a meeting (2 hours or shorter) | calm | In Stand-up until 3:30 PM | none | none | tap: today |
 | Water | thirsty | Water time! Glass 2 of 6 | Drank it, Later | thirsty | any |
-| Break | dance | You've worked 95 minutes. Tiny break? | Breathe, Play, Joke, Not now | dance has none | any |
+| Break | dance | You've worked 95 minutes. Take a little rest | Breathe, Play, Joke, Not now | dance has none | any |
 | Meal starts | hungry | Lunch time, Asha! Go eat (Until 2:00 PM) | Going now, Done, 20m later | hungry | any |
 | Meal ends within 30 minutes | hurry | Lunch ends in 30 mins — hurry up! | Going now, Done, 20m later | hurry, also in focus time | any |
 | Eating | eat | Enjoy your lunch. Tap when back | I'm back | eat | any |
-| Eyes; stretch | eyes; stretch | Rest your eyes. Look far away for 20 seconds | none; Okay | its own | any |
+| Eyes; stretch | eyes; stretch | Close your eyes for 20 seconds | none; Okay | its own | any |
 | Morning brief | brief | Good morning! 31° and cloudy, rain around 5 PM. Today: 2 meetings, 1 to-do | Okay, My to-dos | brief | today |
 | End of day; bedtime | diary; bedtime | Bedtime. Tomorrow is a new day | Okay | its own | any |
 | Focus time | focus | Focus time: 12 min left | none | none | stays |
@@ -122,5 +122,7 @@ Use `createMind(localStorage)`, so a refresh does not repeat what was said. `got
 | A download finishes | parcel, 8 s | Download finished: notes.pdf | none | its own | stays |
 | First hello of the day, before noon | wake, then the sky comes on | Good morning! I'm right here with you | none | its own | stays |
 | Mail, meeting, meal, or a big job done, while you are at the laptop | walks to the laptop screen | the same words, in a bubble | stays on the phone | none | stays |
+| Water, stretch or a rest is due, while you are at the laptop | walks over with a glass, its arms up, or a yawn | the same words, in a bubble | stays on the phone | its own | stays |
+| Every 20 minutes of work | walks over and closes its eyes with you | Close your eyes for 20 seconds, a countdown, then Done! Open your eyes | none | chime when the 20 seconds are over | stays |
 | Your pull request is merged | trophy, 10 s | Merged! Add login (shop) | none | its own | stays |
 | Checks fail, or pass again | helmet, 10 s; relieved, 6 s | Checks failed: shop; Checks pass again: shop | none | its own | stays |

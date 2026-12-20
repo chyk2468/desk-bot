@@ -13,6 +13,8 @@ bot.frame(.5, .5, 1, 1); bot.light({ isDay: true, code: 'clear', warmth: 0 });
 async function clip(colour, name, n, step) {
   const sheet = document.createElement('canvas'); sheet.width = W * 8; sheet.height = H * Math.ceil(n / 8); const g = sheet.getContext('2d'); g.imageSmoothingQuality = 'high';
   for (let i = 0; i < n; i++) { for (let k = 0; k < 4; k++) bot.step(step / 4); g.drawImage(c, i % 8 * W, Math.floor(i / 8) * H, W, H); }
+  // Colours in steps of 4 look the same and take half the space.
+  const d = g.getImageData(0, 0, sheet.width, sheet.height), v = d.data; for (let i = 0; i < v.length; i += 4) { if (v[i + 3] < 4) v[i] = v[i + 1] = v[i + 2] = v[i + 3] = 0; else for (let k = 0; k < 4; k++) if (v[i + k] < 252) v[i + k] = (v[i + k] + 2) & 252; } g.putImageData(d, 0, 0);
   const r = await fetch('/save?name=' + colour + '/' + name, { method: 'POST', body: await new Promise(ok => sheet.toBlob(ok)) }); if (!r.ok) throw new Error('not saved');
 }
 // The app's icon: its face on a piece of sky.
@@ -24,10 +26,10 @@ async function clip(colour, name, n, step) {
 }
 if (!location.search.includes('icon')) for (const [colour, body] of Object.entries(COLOURS)) {
   p.textContent = colour; bot.colors({ body });
-  for (const kind of ['mail', 'wave']) {
+  for (const [kind, mood, n] of [['mail', 'mail', 72], ['wave', 'welcome', 72], ['water', 'thirsty', 48], ['stretch', 'stretch', 48], ['rest', 'yawn', 48], ['eyes', 'eyes', 48]]) {
     bot.show('idle'); run(1); bot.march(-1); run(2); if (kind === 'mail') await clip(colour, 'walk', 16, Math.PI * 2 / 8.4 / 16);
-    bot.march(0); if (kind === 'mail') bot.show('mail'); else { bot.show('welcome'); } await clip(colour, kind, 72, 1 / FPS);
-    bot.show('idle'); bot.march(1); if (kind === 'mail') run(.2); await clip(colour, kind + '-go', 8, 1 / FPS);
+    bot.march(0); bot.show(mood); await clip(colour, kind, n, 1 / FPS);
+    bot.show('idle'); bot.march(1); if (kind !== 'wave') run(.2); await clip(colour, kind + '-go', 8, 1 / FPS);
   }
 }
 p.textContent = 'Done'; document.title = 'Done';

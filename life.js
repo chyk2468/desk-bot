@@ -1,7 +1,7 @@
 // The personal side of the bot: to-dos, focus timer, daily nudges, coins and what it knows about you.
 // tick() gets the time and how long the laptop has been idle; act() is called by a phone with the PIN.
 const fs = require('fs');
-const MIN = 60e3, GAP = 8 * MIN, SHOW = { eyes: 25e3, stretch: 5 * MIN, bed: 10 * MIN, brief: 10 * MIN, wrap: 10 * MIN };
+const MIN = 60e3, GAP = 8 * MIN, SHOW = { eyes: 35e3, stretch: 5 * MIN, bed: 10 * MIN, brief: 10 * MIN, wrap: 10 * MIN };
 const SHOP = { glasses: 30, cap: 40, bow: 40, headphones: 60, crown: 150 };
 const FESTIVALS = { '1-1': 'newyear', '1-14': 'kite', '1-15': 'kite', '1-26': 'flag', '8-15': 'flag', '10-31': 'pumpkin', '12-24': 'xmas', '12-25': 'xmas', '12-31': 'newyear' };
 // Diwali follows the moon, so the dates are listed.

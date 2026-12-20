@@ -9,5 +9,6 @@ const go = (b, says) => new Promise(ok => { const p = fake(says); start(b, ms =>
   assert.equal((await go(good, 'no 2\r\n'))[0], 0, 'a full-screen app keeps it home');
   const [ms, p] = await go(good, 'go 12200\r\n'); assert.equal(ms, 12200, 'and being sent home does not count as a visit'); assert.equal(JSON.parse(p.sent).text, good.text);
   assert.equal((await go(good, 'go 1\r\n'))[0], 0, 'already there'); p.emit('close'); assert.equal((await go(good, 'go 1\r\n'))[0], 0, 'too soon'); const t = await go({ ...good, trial: true }, 'go 5\r\n'); assert.equal(t[0], 5); t[1].emit('close');
+  const w = await go({ ...good, kind: 'water' }, 'go 7\r\n'); assert.equal(w[0], 7, 'care does not wait for news'); w[1].emit('close'); const m = await go({ ...good, kind: 'eyes' }, 'go 8\r\n'); assert.equal(m[0], 8); m[1].emit('close');
   console.log('visit: ok'); process.exit();
 })().catch(e => { console.error(e); process.exit(1); });

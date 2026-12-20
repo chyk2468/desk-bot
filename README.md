@@ -111,8 +111,8 @@ A city typed in Menu > About me comes first. With none, `place.ps1` reads the la
 
 - `beat.ps1` reads the Windows volume meter (loudness only, nothing is recorded) while a song plays; `beat.js` finds the beat in it. Tests: `node beat.test.js`
 - `downloads.js` watches the Downloads folder for finished files. It reads names and sizes, never the contents. Tests: `node downloads.test.js`
-- `visit.js` and `visit.ps1` walk the robot onto the laptop screen for mail, meetings, meals and big finished jobs: at most once in 5 minutes, never over a full-screen app. Switch: Settings > On screen. Tests: `node visit.test.js`
-- The pictures for it are in `visit/`. After changing how the robot looks, run `node visit/make.js` and open `http://127.0.0.1:4753` until it says Done.
+- `visit.js` and `visit.ps1` walk the robot onto the laptop screen for news (mail, meetings, meals, big finished jobs; at most once in 5 minutes) and to look after you (water, stretch, rest, and a 20-second eye break with a countdown). Never for WhatsApp, and never over a full-screen app. Switch: Settings > On screen. Tests: `node visit.test.js`
+- The pictures for it are in `visit/`. After changing how the robot looks, run `node visit/make.js` and open `http://127.0.0.1:4753` until it says Done. Then save the PNG files again with any lossless optimiser: it halves their size.
 - It leaves by its own edge of the phone (`Robot side`) and enters the laptop from the opposite edge.
 
 ## GitHub

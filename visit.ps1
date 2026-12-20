@@ -20,7 +20,7 @@ function Read-Clip($name, $n) {
   $b = New-Object System.Windows.Media.Imaging.BitmapImage; $b.BeginInit(); $b.CacheOption = 'OnLoad'; $b.UriSource = New-Object Uri (Join-Path $dir "$name.png"); $b.EndInit(); $b.Freeze()
   0..($n - 1) | ForEach-Object { $c = New-Object System.Windows.Media.Imaging.CroppedBitmap $b, (New-Object System.Windows.Int32Rect (($_ % 8) * $W), ([math]::Floor($_ / 8) * $H), $W, $H); $c.Freeze(); $c }
 }
-$walk = @(Read-Clip 'walk' 16); $talk = @(Read-Clip $kind 72); $go = @(Read-Clip "$kind-go" 8)
+$walk = @(Read-Clip 'walk' 16); $talk = @(Read-Clip $kind $(if ($kind -in 'mail', 'wave') { 72 } else { 48 })); $last = $talk.Count - 1; $go = @(Read-Clip "$kind-go" 8)
 [xml]$x = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="True" ShowInTaskbar="False" ShowActivated="False" ResizeMode="NoResize" Width="620" Height="300" Title="Desk Bot">
   <Canvas>
@@ -32,14 +32,14 @@ $walk = @(Read-Clip 'walk' 16); $talk = @(Read-Clip $kind 72); $go = @(Read-Clip
 </Window>
 '@
 $win = [Windows.Markup.XamlReader]::Load((New-Object System.Xml.XmlNodeReader $x))
-$robot = $win.FindName('robot'); $shade = $win.FindName('shade'); $bubble = $win.FindName('bubble'); $win.FindName('words').Text = "$($o.text)"
+$robot = $win.FindName('robot'); $shade = $win.FindName('shade'); $bubble = $win.FindName('bubble'); $words = $win.FindName('words'); $words.Text = "$($o.text)"
 $area = [System.Windows.SystemParameters]::WorkArea; $right = $o.side -ne 'left'; $dirX = if ($right) { 1 } else { -1 }
 # The pictures face left, for coming in from the right edge. From the left edge everything is mirrored, except the words.
 $at = if ($right) { 372 } else { 8 }; [System.Windows.Controls.Canvas]::SetLeft($robot, $at); [System.Windows.Controls.Canvas]::SetLeft($shade, $at + 45); [System.Windows.Controls.Canvas]::SetLeft($bubble, $(if ($right) { 14 } else { 256 }))
 $home0 = if ($right) { $area.Right - 620 } else { $area.Left }; $far = 270 * $dirX
 $win.Top = $area.Bottom - 300; $win.Left = $home0 + $far; $robot.Source = $walk[0]; $robot.Opacity = 0; $shade.Opacity = 0
 $win.Add_SourceInitialized({ [Win]::Ghost((New-Object System.Windows.Interop.WindowInteropHelper $win).Handle) })
-$WAIT = 1.5; $IN = 1.9; $STAY = 6.4; $OUT = 1.9
+$WAIT = 1.5; $IN = 1.9; $STAY = if ($kind -eq 'eyes') { 26 } elseif ($kind -eq 'stretch') { 9 } else { 6.4 }; $OUT = 1.9
 [Console]::WriteLine("go " + [int](($WAIT + $IN + $STAY + .5 + $OUT) * 1000))
 $clock = [System.Diagnostics.Stopwatch]::StartNew(); $script:shown = $null; $script:shots = 0
 function Set-Frame($f, $flip) { if ($script:shown -ne $f) { $robot.Source = $f; $script:shown = $f }; $robot.RenderTransform.ScaleX = $flip }
@@ -51,7 +51,13 @@ $timer.Add_Tick({
     if ($t -lt $IN) { $win.Left = $home0 + $far * (1 - $t / $IN); Set-Frame (& $step $t) $dirX }
     elseif ($t -lt $IN + $STAY) {
       # To the end once, then to and fro over the last second and a half.
-      $win.Left = $home0; $s = $t - $IN; $i = [int][math]::Floor($s * 15); if ($i -gt 71) { $k = ($i - 71) % 44; $i = if ($k -le 22) { 71 - $k } else { 49 + $k - 22 } }; Set-Frame $talk[$i] $dirX
+      $win.Left = $home0; $s = $t - $IN; $i = [int][math]::Floor($s * 15); if ($i -gt $last) { $k = ($i - $last) % 44; $i = if ($k -le 22) { $last - $k } else { $last - 44 + $k } }
+      if ($kind -eq 'eyes') {
+        # 3 seconds to read it, 20 to rest, then it opens its eyes again: the beginning played backwards.
+        $left = [int][math]::Ceiling(23 - $s); $say = if ($s -lt 3) { "$($o.text)" } elseif ($left -gt 0) { "Keep them closed... $left" } else { $i = [math]::Max(0, 25 - [int](($s - 23) * 15)); 'Done! Open your eyes' }
+        if ($words.Text -ne $say) { $words.Text = $say }
+      }
+      Set-Frame $talk[$i] $dirX
       $b = [math]::Max(0, [math]::Min(1, [math]::Min(($s - .5) / .25, ($STAY - $s) / .2)))
     }
     elseif ($t -lt $IN + $STAY + .5) { Set-Frame $go[[math]::Min(7, [int][math]::Floor(($t - $IN - $STAY) * 15))] $dirX }
@@ -59,7 +65,7 @@ $timer.Add_Tick({
     else { $timer.Stop(); $win.Close(); return }
     $bubble.Opacity = $b; $z = .92 + .08 * (1 - (1 - $b) * (1 - $b)); $bubble.RenderTransform.ScaleX = $z; $bubble.RenderTransform.ScaleY = $z
     # For checks: pictures of this window only, never of the screen behind it.
-    if ($Shot) { $due = @(1, 2.4, 3.4, 5.5, 8.6, 9.6); if ($script:shots -lt 6 -and $t -ge $due[$script:shots]) { $r = New-Object System.Windows.Media.Imaging.RenderTargetBitmap 620, 300, 96, 96, ([System.Windows.Media.PixelFormats]::Pbgra32); $r.Render($win.Content); $e = New-Object System.Windows.Media.Imaging.PngBitmapEncoder; $e.Frames.Add([System.Windows.Media.Imaging.BitmapFrame]::Create($r)); $f = [System.IO.File]::Create("$Shot-$($script:shots).png"); $e.Save($f); $f.Close(); $script:shots++ } }
+    if ($Shot) { $due = if ($kind -eq 'eyes') { @(1, 4, 8, 20, 26, 28.5) } else { @(1, 2.4, 3.4, 5.5, 8.6, 9.6) }; if ($script:shots -lt 6 -and $t -ge $due[$script:shots]) { $r = New-Object System.Windows.Media.Imaging.RenderTargetBitmap 620, 300, 96, 96, ([System.Windows.Media.PixelFormats]::Pbgra32); $r.Render($win.Content); $e = New-Object System.Windows.Media.Imaging.PngBitmapEncoder; $e.Frames.Add([System.Windows.Media.Imaging.BitmapFrame]::Create($r)); $f = [System.IO.File]::Create("$Shot-$($script:shots).png"); $e.Save($f); $f.Close(); $script:shots++ } }
   } catch { [Console]::Error.WriteLine($_.Exception.Message); $timer.Stop(); $win.Close() }
 })
 $timer.Start(); [void]$win.ShowDialog()

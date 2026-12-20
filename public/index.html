@@ -578,7 +578,7 @@ function render() {
   // A request on screen always wins.
   if (shown && mood !== 'impatient') mood = 'ask';
   if (bot && bot.tone(mood) !== toneNow) root.style.setProperty('--tone', toneNow = bot.tone(mood));
-  bot?.from(now.from); bot?.show(mood); maybeVisit(mood, say, quiet, now.urgent); bot?.wear(st?.life?.worn, st?.life?.festival); speak(mood, say, quiet); sayLink = tour ? '' : link || '';
+  bot?.from(now.from); bot?.show(mood); maybeVisit(mood, say, quiet, now.urgent, card); bot?.wear(st?.life?.worn, st?.life?.festival); speak(mood, say, quiet); sayLink = tour ? '' : link || '';
   swap(() => {
     drawCard(tour || shown ? null : card, meal);
     $('#say small').textContent = card === 'meal' && meal.stage === 'start' ? `Until ${timeOf(meal.to)}` : '';
@@ -626,7 +626,7 @@ function wakeSound() {
 }
 for (const e of ['touchend', 'pointerup', 'click']) addEventListener(e, wakeSound, true);
 // "Important only" keeps the sounds that need you. After 11 PM everything is much softer.
-const LOUD = new Set(['ask', 'impatient', 'question', 'meeting', 'mail', 'chat', 'thirsty', 'hungry', 'hurry', 'lowbatt', 'allow', 'deny']), CALM = new Set(['work', 'read', 'search', 'think', 'quiet', 'focus']);
+const LOUD = new Set(['ask', 'impatient', 'question', 'meeting', 'mail', 'chat', 'thirsty', 'hungry', 'hurry', 'lowbatt', 'allow', 'deny', 'eyes', 'stretch']), CALM = new Set(['work', 'read', 'search', 'think', 'quiet', 'focus']);
 let lastCalm = 0, loud = null;
 function sfx(name) {
   if (cfg.sound === 'off' || audio?.state !== 'running' || (cfg.sound === 'some' && !LOUD.has(name))) return;
@@ -863,7 +863,7 @@ function about() {
 }
 
 // ---- Its voice. iPhones need one touch first, and it stays silent unless switched on. ----
-const ALOUD = new Set(['wake', 'meeting', 'ask', 'impatient', 'question', 'proud', 'excited', 'mail', 'chat', 'thirsty', 'brief', 'hungry', 'hurry', 'stretch', 'diary', 'bedtime', 'lowbatt', 'welcome']);
+const ALOUD = new Set(['wake', 'meeting', 'ask', 'impatient', 'question', 'proud', 'excited', 'mail', 'chat', 'thirsty', 'brief', 'hungry', 'hurry', 'stretch', 'eyes', 'dance', 'diary', 'bedtime', 'lowbatt', 'welcome']);
 let spoken = '';
 function say(text) {
   if (cfg.voice !== 'on' || !window.speechSynthesis || !text) return; speechSynthesis.cancel();
@@ -902,22 +902,28 @@ function greet() {
 
 // ---- Walking over to the laptop screen ----
 // It leaves past its own edge of the phone and comes back by itself. The buttons and words on the phone stay all the time.
-let abroad = 0, visited = { what: '', at: 0 };
+let abroad = 0, opening = 0; const visited = {};
 const VISITS = { mail: 'mail', meeting: 'wave', hungry: 'wave', hurry: 'wave', proud: 'wave', trophy: 'wave', helmet: 'wave' };
+// Looking after you. These wait until you are there, and may come back sooner than news.
+const CARE = { thirsty: 'water', stretch: 'stretch', dance: 'rest', eyes: 'eyes' };
 async function goVisit(kind, text, trial) {
   if (abroad || !bot) return; const me = abroad = setTimeout(backFromVisit, 15000); let ms = 0;
   try { ms = (await (await send('/api/visit', { kind, text, trial, body: cfg.body, side: cfg.side === 'right' ? 'left' : 'right' })).json()).ms; } catch {}
   if (abroad !== me) return; if (!ms) { clearTimeout(me); abroad = 0; if (trial) perform('worried', "I can't go there right now", 3500); return; }
   clearTimeout(me); bot.walk(true); abroad = setTimeout(backFromVisit, ms - 600);
+  // Your eyes are closed, so you have to hear when the 20 seconds are over.
+  if (kind === 'eyes') opening = setTimeout(() => { sfx('eyes'); say('Done! Open your eyes'); }, ms - 4900);
 }
-function backFromVisit() { clearTimeout(abroad); abroad = 0; bot?.walk(false); }
+function backFromVisit() { clearTimeout(abroad); clearTimeout(opening); abroad = 0; bot?.walk(false); }
 // Only for things worth it, only when you are at the laptop, and once per message.
-function maybeVisit(mood, text, quiet, urgent) {
+function maybeVisit(mood, text, quiet, urgent, card) {
   if (abroad && (shown || urgent && mood !== 'meeting')) return backFromVisit();
   const what = text.replace(/\d+/g, ''), now = Date.now(); // "in 9 minutes" and "in 8 minutes" are the same news
-  if (!VISITS[mood] || visited.what === what && now - visited.at < 1800e3) return; visited = { what, at: now };
-  if (cfg.visit !== 'on' || quiet || scene || tour || shown || !st?.paired || !(st.idle < 60) || calm.matches || performance.now() < 8000) return;
-  goVisit(VISITS[mood], text);
+  // Dancing to music and resting between focus times look the same, but only a reminder has a card.
+  const care = (card || mood === 'eyes') && CARE[mood], kind = care || VISITS[mood];
+  if (!kind || now - visited[what] < (care ? 900e3 : 1800e3)) return; if (!care) visited[what] = now;
+  if (cfg.visit !== 'on' || abroad || quiet || scene || tour || shown || !st?.paired || !(st.idle < 60) || calm.matches || performance.now() < 8000) return;
+  visited[what] = now; goVisit(kind, text);
 }
 
 // It wakes up, stretches, and switches the sky on at second 3.4, like the "wake" action in bot.js.
