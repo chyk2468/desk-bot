@@ -1,5 +1,8 @@
 // node apps.test.js   The laptop apps the phone can open. Nothing real starts: stand-ins are used, and the server runs in test mode.
-const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process'), { open, pretend } = require('./apps.js');
+// A saved Start menu id is read from a file of its own, so the test never asks Windows.
+const idsFile = require('path').join(require('os').tmpdir(), `deskbot-ids-${process.pid}.json`);
+require('fs').writeFileSync(idsFile, JSON.stringify({ Netflix: 'test.netflix' })); process.env.DESK_BOT_APP_IDS = idsFile;
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process'), { open, pretend, find } = require('./apps.js');
 const ok = what => console.log('ok', what);
 const rig = (over = {}) => { const launched = []; return { launched, deps: { ...pretend, launch: (f, a) => launched.push([f, a]), ...over } }; };
 (async () => {
@@ -24,6 +27,9 @@ const rig = (over = {}) => { const launched = []; return { launched, deps: { ...
   t = rig({ now: () => 60000, find: async () => '' }); assert.deepEqual(await open('netflix', t.deps), { status: 404, say: 'Netflix is not installed on this laptop' }); assert.equal(t.launched.length, 0);
   ok('an app that is not installed says so, and nothing starts');
 
+  const t0 = Date.now(); assert.equal(await find('Netflix'), 'test.netflix'); assert(Date.now() - t0 < 500, 'a saved id is used at once, without asking Windows');
+  ok('a Start menu id saved earlier is used at once');
+
   const P = 4765, B = `http://127.0.0.1:${P}`, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deskbot-apps-')), pinFile = path.join(dir, 'pin.json');
   const srv = spawn('node', [path.join(__dirname, 'server.js')], { stdio: 'ignore', env: { ...process.env, DESK_BOT_TEST: '1', DESK_BOT_PORT: String(P), DESK_BOT_DATA: pinFile, DESK_BOT_GMAIL_DIR: dir, DESK_BOT_CLAUDE_DIR: path.join(dir, 'projects') } });
   try {
@@ -38,5 +44,5 @@ const rig = (over = {}) => { const launched = []; return { launched, deps: { ...
     ok('the server opens an app only for a paired phone, and only by name');
     console.log('apps: ALL PASSED');
   } catch (e) { console.error('FAILED', e); process.exitCode = 1; }
-  finally { srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
+  finally { srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); fs.rmSync(idsFile, { force: true }); }
 })();

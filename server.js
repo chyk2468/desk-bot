@@ -271,6 +271,7 @@ function startHotspot(tries) {
 
 process.on('exit', () => { care.save(); life.save(); child && child.kill(); });
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit());
+if (!TEST) apps.warm(); // finds the Windows app ids now, so the first tap is quick
 watchDesk();
 gmail.start();
 feeds.start(REAL);

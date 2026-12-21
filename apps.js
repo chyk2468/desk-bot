@@ -6,9 +6,25 @@ const CONFIG = path.join(__dirname, 'data', 'config.json'), WAIT = 2500; // a se
 const CHROME = ['ProgramFiles', 'ProgramFiles(x86)', 'LOCALAPPDATA'].map(k => process.env[k]).filter(Boolean).map(p => path.join(p, 'Google', 'Chrome', 'Application', 'chrome.exe'));
 const last = new Map(), ids = new Map();
 
+// Windows takes about 3 seconds to list its Start menu apps, so each id is looked up once and kept in data/apps.json.
+const IDS_FILE = process.env.DESK_BOT_APP_IDS || path.join(__dirname, 'data', 'apps.json'), pending = new Map();
+try { for (const [k, v] of Object.entries(JSON.parse(fs.readFileSync(IDS_FILE, 'utf8')))) if (typeof v === 'string' && v) ids.set(k, v); } catch {}
+const lookup = name => new Promise(ok => execFile('powershell.exe', ['-NoProfile', '-Command', `Get-StartApps | Where-Object { $_.Name -eq '${name}' } | Select-Object -First 1 -ExpandProperty AppID`], { windowsHide: true, timeout: 15e3 }, (e, out) => ok(String(out || '').trim())));
+function find(name) {
+  if (ids.has(name)) return Promise.resolve(ids.get(name));
+  if (!pending.has(name)) pending.set(name, lookup(name).then(id => {
+    pending.delete(name);
+    if (id) { ids.set(name, id); try { fs.writeFileSync(IDS_FILE, JSON.stringify(Object.fromEntries(ids))); } catch {} }
+    return id;
+  }));
+  return pending.get(name);
+}
+// Looks up the Windows apps in the background when the server starts, so the first tap is already quick.
+function warm() { for (const app of Object.values(APPS)) if (app.store) find(app.store); }
+
 const real = {
   // The Start menu id of a Windows app, found by its name. Once found, it is kept.
-  find: name => ids.get(name) ?? new Promise(ok => execFile('powershell.exe', ['-NoProfile', '-Command', `Get-StartApps | Where-Object { $_.Name -eq '${name}' } | Select-Object -First 1 -ExpandProperty AppID`], { windowsHide: true, timeout: 15e3 }, (e, out) => { const id = String(out || '').trim(); if (id) ids.set(name, id); ok(id); })),
+  find,
   // Starts a program and lets it run on its own; the server does not wait for it.
   launch: (file, args) => { const c = spawn(file, args, { detached: true, stdio: 'ignore', windowsHide: true }); c.on('error', () => {}); c.unref(); },
   // The Chrome profile of the owner's mail, named in data/config.json as "chrome_profile" (for example "Profile 3").
@@ -35,4 +51,4 @@ async function open(key, deps = real) {
 
 // For tests and the test copy: nothing starts, and every Windows app counts as installed except one named "Missing".
 const pretend = { find: async name => (name === 'Missing' ? '' : `pretend.${name}`), launch: () => {}, profile: () => '', chrome: () => '' };
-module.exports = { open, APPS, pretend };
+module.exports = { open, APPS, pretend, find, warm };
