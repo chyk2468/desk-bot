@@ -15,6 +15,7 @@ fs.writeFileSync(file, '{broken'); assert.equal(createSettings(file, O).view().c
   assert.equal((await (await post({ to: 'life', did: 'rename', id: t.id, text: 'Buy curd' })).json()).life.todos[0].text, 'Buy curd'); assert.equal((await post({ to: 'life', did: 'rename', id: t.id, text: ' ' })).status, 400);
   assert.equal((await post(todo, { Origin: 'https://evil.example' })).status, 403, 'no website can use it'); assert.equal((await post(todo, { 'X-Desk-App': '' })).status, 403); assert.equal((await fetch(B + '/api/app')).status, 403);
   for (const b of [{ to: 'decide', id: '1', behavior: 'allow' }, { to: 'pair', pin: '1234' }, { to: 'press', key: 'lock' }, { to: 'care', did: 'later' }, {}]) assert.equal((await post(b)).status, 400, 'the app cannot do ' + b.to);
+  assert.equal((await post({ to: 'care', did: 'drank' })).status, 200); assert.equal((await post({ to: 'care', did: 'undrank' })).status, 200, 'the laptop app can take back a glass');
   assert.equal((await fetch(B + '/api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"body":"blue"}' })).status, 401, 'a phone needs the PIN'); assert.equal((await (await fetch(B + '/api/status')).json()).settings, null);
   for (const f of [file, file + '.pin']) fs.rmSync(f, { force: true }); console.log('settings and app: ok'); process.exit();
 })().catch(e => { console.error(e); process.exit(1); });

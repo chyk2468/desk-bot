@@ -43,6 +43,7 @@ module.exports = function createCare(file) {
     if (what === 'drank') { d.drinks = Math.min(GOAL, (d.drinks || 0) + 1); d.last = now; d.snooze = null; d.dueAt = d.wantAt = null; }
     else if (what === 'later') { d.snooze = now + 20 * MIN; d.dueAt = d.wantAt = null; }
     else if (what === 'rested') { d.breakAt = null; d.breakQuiet = now + BREAK_QUIET; }
+    else if (what === 'undrank') { if (!d.drinks) return false; d.drinks--; }
     else return false;
     save(); view = { ...view, drinks: d.drinks, thirsty: !!d.dueAt, rest: d.breakAt ? d.why : '' }; return true;
   }

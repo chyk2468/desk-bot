@@ -53,6 +53,10 @@ module.exports = function createLife(file) {
     rename: b => { const t = d.todos.find(x => x.id === b.id), text = clean(b.text, 120); if (!t || !text) return false; t.text = text; },
     finish: b => { const t = d.todos.find(x => x.id === b.id); if (!t || t.done) return false; t.done = true; d.done++; d.coins += 3; },
     remove: b => { const n = d.todos.length; d.todos = d.todos.filter(x => x.id !== b.id); return n !== d.todos.length; },
+    // Taking back a removal keeps the id and whether it was done. A removal never paid anything, so nothing is paid twice.
+    restore: b => { const text = clean(b.text, 120); if (!text || typeof b.id !== 'string' || !b.id || d.todos.length >= 50 || d.todos.some(x => x.id === b.id)) return false; d.todos.push({ id: b.id.slice(0, 40), text, done: b.done === true }); },
+    // Reopening takes back the 3 coins that finishing gave, and never goes below zero.
+    reopen: b => { const t = d.todos.find(x => x.id === b.id); if (!t || !t.done) return false; t.done = false; d.done = Math.max(0, d.done - 1); d.coins = Math.max(0, d.coins - 3); },
     focus: (b, now) => { const m = Math.min(90, Math.max(5, Math.round(+b.minutes) || 25)); d.focus = { kind: 'work', until: now + m * MIN }; nudge = null; },
     unfocus: () => { d.focus = null; },
     ok: (b, now) => { if (!nudge) return false; if (nudge.kind === 'stretch') d.coins += 1; nudge = null; lastNudge = now; },

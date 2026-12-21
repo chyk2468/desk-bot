@@ -123,6 +123,8 @@ A city typed in Menu > About me comes first. With none, `place.ps1` reads the la
 
 `Desk Bot` on the Desktop opens `public/app.html` in its own window (icon gone: run `desktop-icon.ps1`). It can change to-dos, water, focus, outfits, About me and the settings, never approvals or the PIN. `settings.js` keeps the settings in `data/settings.json`; the phone has its own copy and sends what was changed while the laptop was off. Every setting is listed in `public/options.js`. Tests: `node settings.test.js`
 
+Keys: 1 to 9 open a place, N writes a new to-do, Z takes back the last removal or glass for six seconds, Esc closes that note. Click a done to-do's tick to reopen it (the 3 coins come back, never below zero). Removals keep their id, so Undo puts the same to-do back. The To-dos page shows how many of today's to-dos are done.
+
 After adding a new file to `public`, restart the bot straight away: it only serves files it saw at the start.
 
 ## Personal features

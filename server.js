@@ -147,7 +147,7 @@ function post(req, res, url) {
   if (url === '/api/app') {
     if (!fromApp(req) || req.headers.origin !== `http://127.0.0.1:${PORT}`) return json(res, 403, {});
     return readBody(req, res, b => {
-      const now = Date.now(), ok = b.to === 'say' ? hearNote(b, now) : b.to === 'life' ? life.act(b, now) : b.to === 'care' ? b.did === 'drank' && care.act('drank', now) : b.to === 'settings' && settings.set(b.set, now);
+      const now = Date.now(), ok = b.to === 'say' ? hearNote(b, now) : b.to === 'life' ? life.act(b, now) : b.to === 'care' ? ['drank', 'undrank'].includes(b.did) && care.act(b.did, now) : b.to === 'settings' && settings.set(b.set, now);
       if (ok && b.did === 'me') feeds.weather.cityChanged();
       json(res, ok ? 200 : 400, appView());
     });

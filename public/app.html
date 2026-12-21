@@ -27,7 +27,7 @@ nav b { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--dim);
 #place { padding: 26px 28px 0; display: flex; flex-direction: column; min-height: 0; } h1 { font: 700 28px/1.15 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.02em; } #sub { color: var(--dim); margin: 4px 0 20px; min-height: 20px; }
 #body { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -28px; padding: 2px 17px 28px; scrollbar-gutter: stable both-edges; scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .28) transparent; }
 h2 { font-size: 13px; font-weight: 600; color: var(--dim); margin: 22px 4px 8px; } #body > h2:first-child { margin-top: 0; }
-.list { background: var(--well); border-radius: 18px; padding: 0 16px; } .row { display: flex; align-items: center; gap: 14px; min-height: 54px; padding: 8px 0; } .row + .row { border-top: 1px solid var(--line); } .row > .name { flex: 1; min-width: 0; overflow-wrap: anywhere; text-align: left; } .row small { display: block; color: var(--dim); font-size: 13px; }
+.list { background: var(--well); border-radius: 18px; padding: 0 16px; } .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-height: 54px; padding: 8px 0; } .row + .row { border-top: 1px solid var(--line); } .row > .name { flex: 1; min-width: 110px; overflow-wrap: anywhere; text-align: left; } .row small { display: block; color: var(--dim); font-size: 13px; }
 input { font: inherit; color: var(--ink); background: var(--fill); border: 0; border-radius: 12px; min-height: 38px; padding: 0 12px; -webkit-user-select: text; user-select: text; } input::placeholder { color: rgb(255 255 255 / .6); } input[type=time] { font-variant-numeric: tabular-nums; width: 132px; }
 .line { display: flex; gap: 10px; margin-bottom: 14px; } .line input { flex: 1; min-height: 46px; border-radius: 15px; padding: 0 16px; background: var(--well); box-shadow: inset 0 0 0 1px var(--line); }
 .btn { min-height: 38px; padding: 0 18px; border-radius: 99px; background: var(--fill); font-weight: 600; white-space: nowrap; } .btn:hover { background: rgb(255 255 255 / .2); } .btn.go { background: var(--go); } .btn.go:hover { background: #1a82ee; } .line .btn { min-height: 46px; border-radius: 15px; padding: 0 22px; }
@@ -48,6 +48,12 @@ aside { position: relative; } #bot { position: absolute; inset: 0 0 76px; width:
 /* First load: the three panels rise in one after another. They are built once, so this never replays on an update. */
 @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.985); } }
 main > nav { animation: rise .6s var(--spring) both; } main > section { animation: rise .7s var(--spring) .08s both; } main > aside { animation: rise .8s var(--spring) .16s both; }
+#place { position: relative; }
+#undo { position: absolute; left: 28px; right: 28px; bottom: 18px; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 18px; border-radius: 18px; background: rgb(18 26 44 / .92); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .26), 0 14px 30px -12px rgb(0 0 0 / .6); animation: rise .3s var(--spring) both; }
+#undo span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.times { display: flex; align-items: center; gap: 8px; }
+.keys { font-size: 12px; color: var(--dim); padding: 0 12px 8px; line-height: 1.7; }
+.bar { height: 6px; border-radius: 99px; background: var(--fill); overflow: hidden; margin: 0 4px 22px; } .bar i { display: block; height: 100%; border-radius: 99px; background: var(--green); transition: width .5s var(--spring); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } main > * { animation: none !important; } }
 </style>
 </head>
@@ -55,7 +61,7 @@ main > nav { animation: rise .6s var(--spring) both; } main > section { animatio
 <div id="sky"></div><canvas id="scene" aria-hidden="true"></canvas>
 <main>
   <nav class="glass" aria-label="Places"></nav>
-  <section id="place" class="glass"><h1></h1><p id="sub"></p><div id="body"></div></section>
+  <section id="place" class="glass"><h1></h1><p id="sub"></p><div id="body"></div><div id="undo" class="glass" role="status" hidden><span></span><button class="btn" id="undo-b">Undo</button></div></section>
   <aside><button id="bot" aria-label="Say hi to the robot"></button><div id="say" class="glass" role="status"></div></aside>
 </main>
 <script src="icons.js"></script><script src="meals.js"></script><script src="options.js"></script>
@@ -98,6 +104,26 @@ setInterval(() => { rest(); tickFocus(); }, 500); setInterval(() => { if (!docum
 addEventListener('pointermove', e => bot?.look(Math.max(-1, Math.min(1, (e.clientX - innerWidth + 166) / (innerWidth / 2))), Math.max(-1, Math.min(1, (e.clientY - innerHeight * .4) / (innerHeight / 2)))));
 $('#bot').onclick = e => { const head = !e.detail || bot?.hit(e.clientX, e.clientY) === 'head'; say(head ? 'Aww, thank you' : 'Haha, that tickles!', head ? 'shy' : 'laugh'); };
 
+// ---- Taking things back. A removed to-do or a glass counted by mistake can come back for six seconds. ----
+let takeBack = null, backTimer = 0;
+function toast(words, back) { clearTimeout(backTimer); takeBack = back; $('#undo span').textContent = words; $('#undo').hidden = false; backTimer = setTimeout(hideToast, 6000); }
+function hideToast() { clearTimeout(backTimer); takeBack = null; $('#undo').hidden = true; }
+async function doUndo() { const back = takeBack; hideToast(); if (back) await back(); }
+$('#undo-b').onclick = doUndo;
+async function removeTodo(t) { const was = { id: t.id, text: t.text, done: t.done }; if (await life('remove', { id: t.id }, 'Removed', 'idle')) toast(`Removed “${t.text.slice(0, 40)}”`, () => life('restore', was, 'Back on the list', 'relieved')); }
+async function drink() { if (await save({ to: 'care', did: 'drank' }, 'Ahh, fresh!', 'relieved')) toast('Glass counted', () => save({ to: 'care', did: 'undrank' }, 'Glass taken back', 'idle')); }
+// Keys: 1 to 9 open a place, N writes a new to-do, Z takes back the last thing, Esc hides the note. Never while you are typing.
+addEventListener('keydown', e => {
+  const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
+  if (e.key === 'Escape' && takeBack) return hideToast(); // also while typing: Esc closes the note, and a field keeps its text
+  if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
+  const k = e.key.toLowerCase(), name = Object.keys(PLACES)[+k - 1];
+  // Stops the browser from typing the key into the field that the shortcut has just focused.
+  if (/^[1-9]$/.test(k) && name) { e.preventDefault(); here = name; editing = null; draw(true); }
+  else if (k === 'n') { e.preventDefault(); here = 'To-dos'; editing = null; draw(true); add.focus(); }
+  else if (k === 'z' && takeBack) { e.preventDefault(); doUndo(); }
+});
+
 // ---- Pieces ----
 const row = (name, control, small) => el('div', { className: 'row' }, el('div', { className: 'name' }, name, small && el('small', { textContent: small })), ...[].concat(control));
 const list = (...rows) => el('div', { className: 'list' }, ...rows), title = t => el('h2', { textContent: t }), btn = (text, run, cls = '') => el('button', { className: 'btn ' + cls, textContent: text, onclick: run });
@@ -114,8 +140,8 @@ const add = el('input', { placeholder: 'Add a to-do, then press Enter', maxLengt
 async function addTodo() { const text = add.value.trim(); if (!text) return add.focus(); if (d.life.todos.length >= 50) return say('The list is full. Remove one first', 'guilty'); if (await life('todo', { text }, 'Added', 'idle', 'nod')) { add.value = ''; } add.focus(); }
 add.onkeydown = e => { if (e.key === 'Enter') addTodo(); };
 function todo(t) {
-  const tick = el('button', { className: 'tick', ariaLabel: t.done ? 'Done' : 'Done: ' + t.text, disabled: t.done, innerHTML: t.done ? icon('check') : '', onclick: () => life('finish', { id: t.id }, 'Done! Plus 3 coins', 'tick') });
-  const bin = el('button', { className: 'bin', title: 'Remove', ariaLabel: 'Remove: ' + t.text, innerHTML: icon('trash'), onclick: () => life('remove', { id: t.id }, 'Removed', 'idle') });
+  const tick = el('button', { className: 'tick', title: t.done ? 'Click to reopen' : 'Done', ariaLabel: t.done ? 'Reopen: ' + t.text : 'Done: ' + t.text, innerHTML: t.done ? icon('check') : '', onclick: () => t.done ? life('reopen', { id: t.id }, 'Back on the list', 'idle') : life('finish', { id: t.id }, 'Done! Plus 3 coins', 'tick') });
+  const bin = el('button', { className: 'bin', title: 'Remove', ariaLabel: 'Remove: ' + t.text, innerHTML: icon('trash'), onclick: () => removeTodo(t) });
   let name;
   if (editing === t.id) {
     name = el('input', { className: 'edit', value: t.text, maxLength: 120, ariaLabel: 'Change the to-do' }); let over = false;
@@ -130,11 +156,11 @@ const VIEWS = {
     el('ol', { className: 'list steps' }, ...[["Put the phone on the same Wi-Fi as this laptop, or on this laptop's hotspot"], ["Open this in the phone's browser", ...(d.links.length ? d.links : ['Waiting for a network'])], [d.pin ? 'Enter your PIN' : 'Choose a PIN, 4 to 8 digits'], ['Share, then Add to Home Screen, makes it fill the whole screen']]
       .map(([words, ...links]) => el('li', { className: 'row' }, el('div', { className: 'name' }, words, ...links.map(a => el('b', { textContent: a }))))))],
   'To-dos': () => { const all = d.life.todos, open = openTodos(), done = all.filter(t => t.done); return [all.length ? `${open.length} left, ${done.length} done today` : 'They show on your phone too, on Today',
-    el('div', { className: 'line' }, add, btn('Add', addTodo, 'go')), open.length || done.length ? null : el('p', { className: 'empty', textContent: 'Nothing to do. Add your first one above.' }), open.length && list(...open.map(todo)), done.length && title('Done today'), done.length && list(...done.map(todo))]; },
+    el('div', { className: 'line' }, add, btn('Add', addTodo, 'go')), all.length && el('div', { className: 'bar', role: 'progressbar', ariaLabel: 'To-dos done today', ariaValueMin: 0, ariaValueMax: all.length, ariaValueNow: done.length }, el('i', { style: `width:${Math.round(100 * done.length / all.length)}%` })), open.length || done.length ? null : el('p', { className: 'empty', textContent: 'Nothing to do. Add your first one above.' }), open.length && list(...open.map(todo)), done.length && title('Done today'), done.length && list(...done.map(todo))]; },
   'Focus': () => { const f = d.life.focus; return f ? [f.kind === 'work' ? 'Only Claude and meetings can interrupt you' : 'Your short rest', el('div', { id: 'left' }), el('p', { className: 'mid', textContent: f.kind === 'work' ? 'left to focus' : 'left to rest' }), btn('Stop the timer', () => life('unfocus', {}, 'Stopped', 'idle'))]
     : ['The robot holds back popups until the time is up', el('div', { className: 'cards' }, ...[15, 25, 45, 60].map(m => el('button', { onclick: () => life('focus', { minutes: m }, `${m} minutes. Let's go!`, 'focus') }, el('span', { style: 'font-size:30px;line-height:1', textContent: m }), el('small', { textContent: 'minutes' }))))]; },
   'Reminders': () => { const c = d.care, times = mealTimes(cfg().meals), cups = el('div', { className: 'glasses', ariaLabel: `${c.drinks || 0} of ${c.goal || 6} glasses` }, ...Array.from({ length: c.goal || 6 }, (_, i) => el('i', { className: i < (c.drinks || 0) ? 'full' : '' })));
-    return ['Water, meals, breaks and bedtime', title('Water today'), list(row(`${c.drinks || 0} of ${c.goal || 6} glasses`, [cups, btn('Drank one', () => save({ to: 'care', did: 'drank' }, 'Ahh, fresh!', 'relieved'))]), option('water')),
+    return ['Water, meals, breaks and bedtime', title('Water today'), list(row(`${c.drinks || 0} of ${c.goal || 6} glasses`, [cups, btn('Drank one', drink)]), option('water')),
       title('Meal times'), list(option('mess'), ...Object.entries(times).map(([id, t]) => meal(id, t)), option('lock')), title('Breaks and sleep'), list(option('rest'), option('daily'))]; },
   'Robot': () => ['How it looks on your phone', list(option('body'), option('back'), option('side'), option('hours'))],
   'Outfits': () => { const L = d.life; return [`${L.coins} coins. Finish to-dos and focus time to earn more`, el('div', { className: 'cards' }, ...Object.entries({ glasses: 'Glasses', cap: 'Cap', bow: 'Bow tie', headphones: 'Headphones', crown: 'Crown' }).map(([k, t]) => {
@@ -150,7 +176,7 @@ function meal(id, t) {
   const boxes = t.map((v, n) => el('input', { type: 'time', value: v, ariaLabel: `${MEALS[id][0]} ${n ? 'ends' : 'starts'}` }));
   for (const b of boxes) b.onblur = () => { const now = boxes.map(x => x.value); if (now.join() === t.join()) return; if (!now[0] || !now[1] || now[0] >= now[1]) { boxes.forEach((x, n) => { x.value = t[n]; }); return say('It must start before it ends', 'worried'); } set('meals', { ...cfg().meals, [id]: now }); };
   for (const b of boxes) b.onkeydown = e => { if (e.key === 'Enter') b.blur(); };
-  return row(MEALS[id][0], [boxes[0], el('span', { textContent: 'to' }), boxes[1]]);
+  return row(MEALS[id][0], el('div', { className: 'times' }, boxes[0], el('span', { textContent: 'to' }), boxes[1]));
 }
 function tickFocus() { const b = $('#left'), f = d?.life.focus; if (!b || !f) return; const s = Math.max(0, Math.round(f.left - (Date.now() - gotAt) / 1000)), t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; if (b.textContent !== t) b.textContent = t; }
 
@@ -158,7 +184,7 @@ function tickFocus() { const b = $('#left'), f = d?.life.focus; if (!b || !f) re
 function draw(now) {
   rest(); if (!d) return; const typing = $('#body').contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && document.activeElement !== add, { left, ...focus } = d.life.focus || {};
   const key = JSON.stringify([here, editing, d.pin, d.links, { ...d.life, focus: d.life.focus && focus, nudge: 0 }, d.care.drinks, d.settings, d.phone]); if (key === shownKey || typing && !now) return; const moved = !shownKey.startsWith(`["${here}"`); shownKey = key; dress();
-  $('nav').replaceChildren(...Object.entries(PLACES).map(([name, pic]) => { const b = el('button', { innerHTML: icon(pic), onclick: () => { if (here === name) return; here = name; editing = null; draw(true); } }, name, name === 'To-dos' && openTodos().length ? el('b', { textContent: openTodos().length }) : null); if (name === here) b.setAttribute('aria-current', 'page'); return b; }), el('div', { id: 'phone', className: d.phone ? 'on' : '' }, el('i'), d.phone ? 'Phone connected' : 'Phone not connected'));
+  $('nav').replaceChildren(...Object.entries(PLACES).map(([name, pic]) => { const b = el('button', { innerHTML: icon(pic), onclick: () => { if (here === name) return; here = name; editing = null; draw(true); } }, name, name === 'To-dos' && openTodos().length ? el('b', { textContent: openTodos().length }) : null); if (name === here) b.setAttribute('aria-current', 'page'); return b; }), el('p', { className: 'keys', textContent: '1–9 places · N new to-do · Z undo' }), el('div', { id: 'phone', className: d.phone ? 'on' : '' }, el('i'), d.phone ? 'Phone connected' : 'Phone not connected'));
   const adding = document.activeElement === add, [sub, ...kids] = VIEWS[here](), top = $('#body').scrollTop; $('#place h1').textContent = here; $('#sub').textContent = sub; $('#body').replaceChildren(...kids.filter(Boolean)); $('#body').scrollTop = moved ? 0 : top; tickFocus();
   if (adding || moved && here === 'To-dos') add.focus();
 }

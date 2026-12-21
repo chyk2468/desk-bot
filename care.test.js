@@ -24,4 +24,5 @@ r = day(at(10), at(13), t => (t - at(10)) % (60 * MIN) > 53 * MIN ? 400 : typing
 r = day(at(10), at(10, 50), typing, drink, () => 6); assert.equal(r.rest[0][0], 'rest:rough'); ok('many errors offer a break sooner:', clock(r.rest[0][1]));
 r = day(at(0, 10), at(1, 10), typing, drink); assert.equal(r.rest[0][0], 'rest:late'); ok('late night offers a break sooner');
 const c = createCare(); c.tick(at(20), 1); c.act('drank', at(20)); assert.equal(c.tick(at(1, 0, 19), 1).drinks, 1); assert.equal(c.tick(at(8, 0, 19), 1).drinks, 0); ok('the count resets in the morning, not at midnight');
+{ const k = createCare(); k.tick(at(20), 1); assert(!k.act('undrank', at(20)), 'nothing to take back'); k.act('drank', at(20)); assert(k.act('undrank', at(20))); assert.equal(k.view().drinks, 0); ok('a glass counted by mistake can be taken back, never below zero'); }
 console.log('ALL PASSED');
