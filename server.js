@@ -3,6 +3,7 @@
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const { spawn, execFile } = require('child_process');
 const sessions = require('./claude.js');
+const apps = require('./apps.js');
 const approvals = require('./approvals.js'), gmail = require('./gmail.js'), createCare = require('./care.js'), createLife = require('./life.js'), asker = require('./ask.js'), usage = require('./usage.js'), createFeeds = require('./feeds/index.js'), downloads = require('./downloads.js'), visit = require('./visit.js'), createSettings = require('./settings.js'), clean = require('./feeds/clean.js'), stats = require('./stats.js');
 // DESK_BOT_TEST lets tests answer from this laptop. It never runs on the port the real hook uses.
 const TEST = !!process.env.DESK_BOT_TEST;
@@ -168,6 +169,11 @@ function post(req, res, url) {
   if (url === '/api/settings') {
     if (!approvals.isPaired(req.headers['x-token'])) return json(res, 401, {});
     return readBody(req, res, b => { const ok = settings.set(b, Date.now()); json(res, ok ? 200 : 400, settings.view()); });
+  }
+  // Opens one of the laptop apps for the phone. The phone sends only a name; apps.js decides what runs.
+  if (url === '/api/open') {
+    if (!approvals.isPaired(req.headers['x-token'])) return json(res, 401, {});
+    return readBody(req, res, b => apps.open(b.app, TEST ? apps.pretend : undefined).then(r => json(res, r.status, { say: r.say }), () => json(res, 500, { say: 'That did not open. Try again' })));
   }
   if (['/api/life', '/api/press', '/api/ask'].includes(url)) {
     if (!approvals.isPaired(req.headers['x-token'])) return json(res, 401, {});

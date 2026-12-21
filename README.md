@@ -119,6 +119,10 @@ A city typed in Menu > About me comes first. With none, `place.ps1` reads the la
 
 `feeds/github.js` asks GitHub one read-only question every 2 minutes through the laptop's `gh` login: your merged pull requests, and the checks on your open pull requests and 10 latest repositories. Merged = trophy, failed = helmet, fixed = relieved. If it needs you, run `gh auth login`. Tests: `node github.test.js`
 
+## Apps on the Today page
+
+The Today page has three tiles above the day's events. `apps.js` starts the app for each one: Netflix and YouTube open their installed Windows apps (found by their Start menu names), and GitHub opens in Chrome. For GitHub, put the Chrome profile of your mail in `data/config.json`, for example `{"chrome_profile": "Profile 3"}`; without it, GitHub opens in the default browser. The phone sends only the name, and only a paired phone can start an app. Tests: `node apps.test.js`
+
 ## The laptop app
 
 `Desk Bot` on the Desktop opens `public/app.html` in its own window (icon gone: run `desktop-icon.ps1`). It can change to-dos, water, focus, outfits, About me and the settings, never approvals or the PIN. `settings.js` keeps the settings in `data/settings.json`; the phone has its own copy and sends what was changed while the laptop was off. Every setting is listed in `public/options.js`. Tests: `node settings.test.js`
