@@ -98,10 +98,10 @@ export function createBot(canvas) {
   const legs = [];
   for (const s of [-1, 1]) {
     const leg = group(0, HIP, 0, rig); legs.push(leg); // Each leg swings from the hip when it walks.
-    solid(dark, leg, [[tube(.135, .135, .62), s * .4, .46 - HIP, 0], [ring(.14, .028), s * .4, .38 - HIP, 0, PI / 2], [ring(.14, .028), s * .4, .45 - HIP, 0, PI / 2], [ring(.14, .028), s * .4, .52 - HIP, 0, PI / 2]]);
+    solid(dark, leg, [[pill(.12, .36), s * .4, .4 - HIP, 0], [ball(.15), s * .4, .62 - HIP, 0]]);
     const foot = group(s * .42, -HIP, -.3, leg); feet.push(foot);
-    mesh(new THREE.SphereGeometry(.4, 40, 24, 0, PI * 2, 0, PI / 2), shell, 0, .07, .4, foot).scale.set(1, .8, 1.3);
-    solid(dark, foot, [[tube(.385, .36, .07, 48), 0, .035, .4, 0, 0, 0, 1, 1, 1.3]]);
+    mesh(box(.5, .24, 1.04, .11), shell, 0, .13, .4, foot);
+    mesh(box(.52, .07, 1.05, .03), dark, 0, .035, .4, foot);
   }
   const torso = group(0, .6, 0, rig);
   mesh(box(1.52, 1.36, 1.18, .54), shell, 0, .68, 0, torso); mesh(box(1.0, .4, .8, .18), dark, 0, .02, 0, torso);
@@ -137,9 +137,12 @@ export function createBot(canvas) {
     const elbow = group(0, -.55, 0, shoulder);
     mesh(new THREE.LatheGeometry([[0, .04], [.1, .035], [.15, -.0], [.178, -.08], [.185, -.2], [.172, -.34], [.14, -.43], [.11, -.45], [0, -.45]].map(([x, y]) => new THREE.Vector2(x, y)).reverse(), 36), shell, 0, 0, 0, elbow);
     mesh(ring(.112, .02), accent, 0, -.455, 0, elbow).rotation.x = PI / 2;
-    const hand = group(0, -.58, 0, elbow);
-    solid(dark, hand, [[ball(.165), 0, 0, 0, 0, 0, 0, 1, 1, .78], [pill(.056, .1), -side * .165, -.03, .06, -.35, 0, -side * .75]]);
-    const fingers = group(0, -.1, .02, hand); solid(dark, fingers, [-1, 0, 1].map(k => [pill(.056, .11), k * .1, k ? -.085 : -.105, 0, 0, 0, k * .13]));
+    const hand = group(0, -.56, 0, elbow);
+    mesh(ball(.12), dark, 0, .04, 0, hand); mesh(box(.3, .28, .16, .08), dark, 0, -.13, 0, hand);
+    // A thumb on the inside, and four fingers from the palm, the outer ones shorter. The curl below closes them all.
+    const th = -side * .5; solid(dark, hand, [[pill(.05, .08), -side * .17 + .09 * sin(th), -.1 - .09 * cos(th), .03, 0, 0, th]]);
+    const fingers = group(0, -.26, 0, hand);
+    solid(dark, fingers, [[.17, .04, -.105], [.2, .042, -.035], [.22, .044, .035], [.19, .042, .1]].map(([L, r, x]) => [pill(r, L - 2 * r), x, -L / 2, 0]));
     return { side, shoulder, elbow, hand, fingers, curl: -.6 };
   };
   const A = arm(-1), B = arm(1);
@@ -510,8 +513,8 @@ export function createBot(canvas) {
     if (props.button.visible) knob.position.y = 1.05 - beat(t, .9, .45) * .13;
     if (clock < talking) mouth = sin(clock * 19) + sin(clock * 11) > .1 ? 'open' : 'small';
     // Thrown in from above, on an arc, turning over once. The catch gives a little.
-    for (const n of ['mail', 'parcel']) if (props[n].visible && S.props?.includes(n)) { const u = min(1, t / FLY), q = t - FLY, give = q > 0 ? sin(q * 11) * exp(-q * 5) * .16 : 0; props[n].position.set(.35 * page * (1 - u), 1.5 + (1 - u * u) * 3.9 - give, 1.15); props[n].rotation.set(-.12 + (1 - u) * 1.4, 0, (1 - u) * PI * 1.6 * page + (q > 1.6 ? sin(t * 3.4) * .06 : 0)); if (q > 0 && q <= dt) { speed.y -= 1.1; speed.sq += 1.3; speed.hx += 1.2; } }
-    if (props.mail.visible) { const open = ease(seg(t, 1.15, 1.6)), out = ease(seg(t, 1.5, 2.2)); flap.rotation.x = -open * 3.35; flap.position.z = .06 - open * .14; letter.position.y = out * .62; drawLetter(); }
+    for (const n of ['mail', 'parcel']) if (props[n].visible && S.props?.includes(n)) { const u = min(1, t / FLY), q = t - FLY, give = q > 0 ? sin(q * 11) * exp(-q * 5) * .16 : 0; props[n].position.set(.35 * page * (1 - u), (n === 'mail' ? 1.12 : 1.5) + (1 - u * u) * (n === 'mail' ? 4.3 : 3.9) - give, 1.15); props[n].rotation.set(-.12 + (1 - u) * 1.4, 0, (1 - u) * PI * 1.6 * page + (q > 1.6 ? sin(t * 3.4) * .06 : 0)); if (q > 0 && q <= dt) { speed.y -= 1.1; speed.sq += 1.3; speed.hx += 1.2; } }
+    if (props.mail.visible) { const open = ease(seg(t, 1.15, 1.6)), out = ease(seg(t, 1.5, 2.2)); flap.rotation.x = -open * 3.35; flap.position.z = .06 - open * .14; letter.position.y = out * .44; drawLetter(); }
     if (props.power.visible) { const v = max(.06, ease(seg(t, .3, 2.2))); charge.scale.y = v; charge.position.y = -.55 * (1 - v); }
     screenLight.intensity = props.desk.visible ? 3.2 + sin(clock * 9) * .5 : 0;
 

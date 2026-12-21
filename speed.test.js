@@ -8,7 +8,7 @@ add({ type: 'custom-title', customTitle: 'Demo' }); add(end);
 const srv = spawn('node', ['server.js'], { cwd: __dirname, stdio: 'ignore', env: { ...process.env, DESK_BOT_TEST: '1', DESK_BOT_DATA: path.join(dir, 'pin.json'), DESK_BOT_GMAIL_DIR: dir, DESK_BOT_CLAUDE_DIR: path.join(dir, 'projects') } });
 const get = k => fetch(B + '/api/status' + (k === undefined ? '' : '?k=' + encodeURIComponent(k))).then(r => r.json());
 (async () => {
-  await wait(1200); let s = await get(); assert.equal(s.claude[0].state, 'done');
+  await wait(1200); let s = await get(); for (let quiet = 0; quiet < 10;) { await wait(300); const p = await get(); quiet = p.k === s.k ? quiet + 1 : 0; s = p; } assert.equal(s.claude[0].state, 'done'); // the sources settle a few seconds after start
   const t = Date.now(); await get(s.k); assert(Date.now() - t > 1300); console.log('ok waits quietly when nothing changes');
   for (const [what, line] of [['working', user], ['done', end], ['working', user], ['done', end]]) {
     const at = Date.now(); add(line); do s = await get(s.k); while (s.claude[0].state !== what && Date.now() - at < 5000);

@@ -45,7 +45,10 @@ input { font: inherit; color: var(--ink); background: var(--fill); border: 0; bo
 
 aside { position: relative; } #bot { position: absolute; inset: 0 0 76px; width: 100%; border-radius: 24px; } #bot:active { transform: none; } #say { position: absolute; left: 0; right: 0; bottom: 8px; min-height: 52px; padding: 10px 18px; border-radius: 20px; display: grid; place-items: center; text-align: center; font-weight: 600; text-wrap: balance; }
 @media (max-width: 860px) { main { grid-template-columns: 180px minmax(0, 1fr); } aside, #scene { display: none; } }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+/* First load: the three panels rise in one after another. They are built once, so this never replays on an update. */
+@keyframes rise { from { opacity: 0; transform: translateY(18px) scale(.985); } }
+main > nav { animation: rise .6s var(--spring) both; } main > section { animation: rise .7s var(--spring) .08s both; } main > aside { animation: rise .8s var(--spring) .16s both; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } main > * { animation: none !important; } }
 </style>
 </head>
 <body>
