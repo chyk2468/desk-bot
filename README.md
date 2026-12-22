@@ -145,7 +145,7 @@ A city typed in Menu > About me comes first. With none, `place.ps1` reads the la
 
 ## The Apps page
 
-The Apps page has four tiles. `apps.js` starts the app for each one: Netflix and YouTube open their installed Windows apps (found by their Start menu names), and GitHub and Gmail open in Chrome. Put the Chrome profile of your mail and your GitHub name in `data/config.json`, for example `{"chrome_profile": "Profile 3", "github": "your-name"}`; without them, the default browser opens GitHub's front page. The day's events are under Menu > Calendar (or tap the date). The phone sends only the name, and only a paired phone can start an app. Tests: `node apps.test.js`
+The Apps page has five tiles. `apps.js` starts the app for each one: Netflix, YouTube and Claude open their installed Windows apps (found by their Start menu names), and GitHub and Gmail open in Chrome. Put the Chrome profile of your mail and your GitHub name in `data/config.json`, for example `{"chrome_profile": "Profile 3", "github": "your-name"}`; without them, the default browser opens GitHub's front page. The day's events are under Menu > Calendar (or tap the date). The phone sends only the name, and only a paired phone can start an app. Tests: `node apps.test.js`
 
 ## The laptop app
 

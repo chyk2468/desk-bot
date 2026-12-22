@@ -1,7 +1,7 @@
-// The laptop apps the phone can open: Netflix and YouTube from the Start menu, GitHub and Gmail in Chrome.
-// The phone sends only a name (netflix, youtube, github or mail). The command for each is fixed here, so nothing else from the phone is ever run.
+// The laptop apps the phone can open: Netflix, YouTube and Claude from the Start menu, GitHub and Gmail in Chrome.
+// The phone sends only a name (netflix, youtube, claude, github or mail). The command for each is fixed here, so nothing else from the phone is ever run.
 const { execFile, spawn } = require('child_process'), fs = require('fs'), path = require('path');
-const APPS = { netflix: { label: 'Netflix', store: 'Netflix' }, youtube: { label: 'YouTube', store: 'YouTube' }, github: { label: 'GitHub', web: 'https://github.com/' }, mail: { label: 'your mail', web: 'https://mail.google.com/mail/' } };
+const APPS = { netflix: { label: 'Netflix', store: 'Netflix' }, youtube: { label: 'YouTube', store: 'YouTube' }, claude: { label: 'Claude', store: 'Claude' }, github: { label: 'GitHub', web: 'https://github.com/' }, mail: { label: 'your mail', web: 'https://mail.google.com/mail/' } };
 const CONFIG = path.join(__dirname, 'data', 'config.json'), WAIT = 2500; // a second tap within this time does not open a second window
 const CHROME = ['ProgramFiles', 'ProgramFiles(x86)', 'LOCALAPPDATA'].map(k => process.env[k]).filter(Boolean).map(p => path.join(p, 'Google', 'Chrome', 'Application', 'chrome.exe'));
 const last = new Map(), ids = new Map();

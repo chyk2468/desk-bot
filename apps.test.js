@@ -7,7 +7,7 @@ const ok = what => console.log('ok', what);
 const rig = (over = {}) => { const launched = []; return { launched, deps: { ...pretend, launch: (f, a) => launched.push([f, a]), ...over } }; };
 (async () => {
   const r0 = rig(); assert.deepEqual(await open('constructor', r0.deps), { status: 400, say: '' }); assert.deepEqual(await open('../../evil', r0.deps), { status: 400, say: '' }); assert.equal(r0.launched.length, 0);
-  ok('only the four known names open anything, never a program named by the phone');
+  ok('only the five known names open anything, never a program named by the phone');
 
   let t = rig({ now: () => 10000 });
   assert.deepEqual(await open('netflix', t.deps), { status: 200, say: 'Opening Netflix on your laptop' }); assert.deepEqual(t.launched, [['explorer.exe', ['shell:AppsFolder\\pretend.Netflix']]]);
@@ -16,7 +16,8 @@ const rig = (over = {}) => { const launched = []; return { launched, deps: { ...
   ok('Netflix opens, a double tap opens one window, and a later tap opens again');
 
   t = rig({ now: () => 20000 }); await open('youtube', t.deps); assert.deepEqual(t.launched, [['explorer.exe', ['shell:AppsFolder\\pretend.YouTube']]]);
-  ok('YouTube starts its installed app');
+  t = rig({ now: () => 20000 }); await open('claude', t.deps); assert.deepEqual(t.launched, [['explorer.exe', ['shell:AppsFolder\\pretend.Claude']]]);
+  ok('YouTube and Claude start their installed apps');
 
   t = rig({ now: () => 30000, chrome: () => 'C:\\Chrome\\chrome.exe', profile: () => 'Profile 36' }); assert.deepEqual(await open('github', t.deps), { status: 200, say: 'Opening GitHub in Chrome' });
   assert.deepEqual(t.launched, [['C:\\Chrome\\chrome.exe', ['--profile-directory=Profile 36', 'https://github.com/']]]);
