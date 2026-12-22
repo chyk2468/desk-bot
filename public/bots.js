@@ -1,7 +1,7 @@
 // A gallery of candidate characters. Each builder returns a tick(t) for its idle motion.
 import * as THREE from './vendor/three.module.js';
-import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
-import { RoomEnvironment } from './vendor/RoomEnvironment.js';
+import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js?2';
+import { RoomEnvironment } from './vendor/RoomEnvironment.js?2';
 const { sin, cos, abs, PI } = Math;
 
 const mat = (color, roughness = .5, o) => new THREE.MeshStandardMaterial({ color, roughness, ...o });

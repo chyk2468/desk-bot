@@ -1,7 +1,8 @@
 // The 3D robot. Everything is modelled in code, so there is no model file to load.
 // show(state) picks what it acts out, act(name) plays a short one-off move on top.
+// Phones keep vendor files for a week. After changing one, raise its ?number.
 import * as THREE from './vendor/three.module.js';
-import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
+import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js?2';
 
 const { sin, cos, abs, max, min, exp, PI } = Math;
 const V = (o, x, y, z) => (o.position.set(x, y, z), o);
