@@ -113,16 +113,14 @@ body:has(.sheet:not([hidden])) :is(#ui, #pager, #unmute, #play) { visibility: hi
 #rest.over { background: #fff; color: #10141f; } #rest.over .pill { display: none; }
 #unmute { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px 0 14px; border-radius: 99px; background: rgb(12 16 28 / .72); color: #fff; font-weight: 600; }
 
-/* Today */
-#today { margin-top: auto; min-height: 0; padding: 14px 20px 8px; display: flex; flex-direction: column; }
-#apps { display: flex; justify-content: space-around; padding: 22px 0 14px; flex: none; }
-.app { display: grid; justify-items: center; gap: 10px; width: 92px; font-size: 15px; font-weight: 600; text-shadow: 0 1px 12px var(--shade); }
-.app .tile { width: 84px; height: 84px; border-radius: 24px; display: grid; place-items: center; background: rgb(255 255 255 / .13); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .3), 0 14px 30px -14px rgb(0 0 0 / .7); transition: transform .3s var(--spring), background-color .2s; }
-.app svg { width: 42px; height: 42px; } .app:hover .tile { background: rgb(255 255 255 / .2); } .app:active .tile { transform: scale(.94); }
-#agenda { display: grid; padding-bottom: 6px; grid-template-columns: 1fr 1fr; gap: 26px; }
-#agenda > div { min-width: 0; } #agenda .label { display: flex; justify-content: space-between; min-height: 22px; }
-#agenda .row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; text-align: left; } #agenda .row span { flex: 1; min-width: 0; font-size: 16px; font-weight: 500; } #agenda time { flex: 0 0 70px; font-size: 15px; color: var(--dim); font-variant-numeric: tabular-nums; } #agenda p { font-size: 16px; color: var(--dim); padding-top: 8px; }
-#agenda .row em { flex: none; font-style: normal; font-size: 14px; color: var(--dim); } #agenda .row i { width: 22px; height: 22px; flex: none; border: 2px solid var(--dim); border-radius: 50%; }
+/* Apps */
+#apps { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, 132px); place-content: center; justify-content: space-evenly; gap: 20px 0; justify-items: center; }
+.app { display: grid; justify-items: center; gap: 9px; width: 132px; font-size: 16px; font-weight: 600; text-shadow: 0 1px 12px var(--shade); }
+.app .tile { width: 100px; height: 100px; border-radius: 28px; display: grid; place-items: center; background: rgb(255 255 255 / .13); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .3), 0 14px 30px -14px rgb(0 0 0 / .7); transition: transform .3s var(--spring), background-color .2s; }
+.app svg { width: 50px; height: 50px; } .app:hover .tile { background: rgb(255 255 255 / .2); } .app:active .tile { transform: scale(.94); }
+
+
+
 
 /* Music */
 #song, #limits { padding-left: 20px; }
@@ -230,7 +228,7 @@ textarea { width: 100%; min-height: 150px; border-radius: 18px; border: 0; backg
 #pad { display: grid; grid-template-columns: repeat(3, 76px); justify-content: space-between; gap: 10px; } #pad button { height: 76px; border-radius: 50%; background: var(--fill); font-size: 30px; } #pad .word { background: none; font-size: 17px; font-weight: 600; }
 
 @media (max-height: 390px) and (orientation: landscape) { .three > div { padding: 4px 6px; } .three div div { margin-top: 0; } #tabs { gap: 1px; } #tabs button { min-height: 44px; }
-  #today { padding: 10px 20px 4px; } #agenda { padding-bottom: 2px; } #apps { padding: 10px 0 6px; } .app .tile { width: 72px; height: 72px; border-radius: 20px; } .app svg { width: 36px; height: 36px; } .app { width: 84px; font-size: 14px; }
+  #apps { row-gap: 14px; } .app .tile { width: 86px; height: 86px; border-radius: 24px; } .app svg { width: 43px; height: 43px; }
   #play-b.grid:has(.hold) button:not(.hold) { min-height: 82px; } #play-b.grid:has(.hold) button:not(.hold) .i { width: 52px; height: 52px; padding: 14px; }
   #pad button { height: 66px; } #pad { grid-template-columns: repeat(3, 66px); } #now { padding: 10px 16px; min-height: 0; } #cover { width: 190px; height: 190px; } #dial { width: 150px; } }
 @media (orientation: portrait) {
@@ -238,7 +236,7 @@ textarea { width: 100%; min-height: 150px; border-radius: 18px; border: 0; backg
   #play-b.many button { width: calc((100% - 18px) / var(--up)); } .count { grid-template-columns: 112px 1fr; gap: 16px; } .count .ring, .count .ring svg { width: 112px; } .count .ring b { line-height: 112px; font-size: 46px; } .count h3 { font-size: 23px; } .week { gap: 4px; flex-wrap: wrap; } .week p { flex: 1 0 100%; text-align: left; } .one .btns, .med { flex-wrap: wrap; } .one .btns button { flex: 1 0 auto; } .med input:not([type=time]) { flex: 1 0 100%; } .med input[type=time] { flex: 1; } .med .go { flex: 0 0 110px; }
   .three { grid-template-columns: 1fr; } .three > div { display: grid; grid-template-columns: 1fr 170px; align-items: center; padding: 6px 8px 6px 16px; text-align: left; font-size: 17px; } .three span { font-size: 17px; } .three div div { margin: 0; text-align: center; }
   .shell, .flip .shell { flex-direction: column; gap: 0; } .page::before, #bot { flex: 0 0 47%; } .in, #side { margin-top: 0; min-height: 0; } #now { grid-template-columns: 1fr; gap: 14px; } #stats { justify-content: space-around; } .shell .top { flex-wrap: wrap; gap: 2px 12px; } .shell .top h1 { flex: 1; } .shell .top .hint { order: 3; flex: 1 0 100%; justify-content: flex-start; } #date span + span { display: none; }
-  #cover { width: 130px; height: 130px; } #dial { width: 130px; } #song, #limits { gap: 18px; } #legend b { font-size: 32px; } #sources, #agenda { grid-template-columns: 1fr; } #agenda { overflow: auto; align-content: start; gap: 8px; }
+  #cover { width: 130px; height: 130px; } #dial { width: 130px; } #song, #limits { gap: 18px; } #legend b { font-size: 32px; } #sources { grid-template-columns: 1fr; }
   #sheet { grid-template: auto auto 1fr / 1fr; gap: 10px; } #tabs { flex-direction: row; overflow: auto hidden; }
   #pin { grid-template-columns: 1fr; align-content: center; justify-items: center; text-align: center; padding: var(--t) var(--r); } #pad { width: 260px; }
 }
@@ -264,14 +262,14 @@ textarea { width: 100%; min-height: 150px; border-radius: 18px; border: 0; backg
       <div id="card" class="btns" hidden></div>
     </section>
   </div></section>
-  <section class="page shell" id="p-today" aria-label="Today"><div class="in">
-    <div class="top"><h1>Today</h1><div class="hint"><span class="two-line"></span></div><div class="clk" aria-hidden="true"></div></div>
+  <section class="page shell" id="p-apps" aria-label="Apps"><div class="in">
+    <div class="top"><h1>Apps</h1><div class="hint"><span class="two-line"></span></div><div class="clk" aria-hidden="true"></div></div>
     <div id="apps" role="group" aria-label="Open on your laptop">
       <button class="app" data-app="netflix" aria-label="Open Netflix on your laptop"><span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#e50914" d="M6.2 1.5h3.3l5.1 12.6V1.5h3.2v21h-3.3L9.4 9.9v12.6H6.2z"/></svg></span><span>Netflix</span></button>
       <button class="app" data-app="youtube" aria-label="Open YouTube on your laptop"><span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4.5" width="22" height="15" rx="4.5" fill="#ff0000"/><path d="M10 9.1v5.8l5-2.9z" fill="#fff"/></svg></span><span>YouTube</span></button>
-      <button class="app" data-app="github" aria-label="Open GitHub in Chrome on your laptop"><span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 21.795 24 17.295 24 12c0-6.63-5.37-12-12-12"/></svg></span><span>GitHub</span></button>
+      <button class="app" data-app="github" aria-label="Open your GitHub page on your laptop"><span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 21.795 24 17.295 24 12c0-6.63-5.37-12-12-12"/></svg></span><span>GitHub</span></button>
+      <button class="app" data-app="mail" aria-label="Open your mail on your laptop"><span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285f4" d="M1.6 20.2h3.8v-9.3L0 6.9v11.7c0 .9.7 1.6 1.6 1.6z"/><path fill="#34a853" d="M18.6 20.2h3.8c.9 0 1.6-.7 1.6-1.6V6.9l-5.4 4z"/><path fill="#fbbc04" d="M18.6 3.9v7L24 6.9V4.7c0-2-2.300-3.200-3.900-2z"/><path fill="#ea4335" d="M5.400 10.900v-7l6.600 4.900 6.600-4.900v7L12 15.800z"/><path fill="#c5221f" d="M0 4.700v2.200l5.400 4v-7L3.900 2.700C2.300 1.500 0 2.700 0 4.700z"/></svg></span><span>Mail</span></button>
     </div>
-    <div id="today" class="panel"><i class="glass"></i><div id="agenda"></div></div>
   </div></section>
   <section class="page shell" id="p-music" aria-label="Music" hidden><div class="in">
     <div class="top"><h1>Music</h1><div class="hint"><span class="two-line"></span></div><div class="clk" aria-hidden="true"></div></div>
@@ -453,8 +451,8 @@ function turnPage(by) { const l = pages(), p = l[l.findIndex(p => nameOf(p) === 
 $('#pager').onclick = e => { const r = $('#pager').getBoundingClientRect(); turnPage(e.detail && e.clientX < r.x + r.width / 2 - 40 ? -1 : 1); };
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { touchedAt = Date.now(); backHome = false; }, true);
 addEventListener('keydown', e => { if (!['INPUT', 'TEXTAREA'].includes(e.target.tagName) && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); turnPage(e.key === 'ArrowLeft' ? -1 : 1); } });
-const openLink = (link, id) => link === 'mail' ? id ? mailPage(id) : openMail() : link === 'todos' ? id ? todoPage(id) : todos() : link === 'body' ? bodyPage() : link === 'mind' ? mindPage() : link && goTo(link);
-$('#date').onclick = () => goTo('today');
+const openLink = (link, id) => link === 'mail' ? id ? mailPage(id) : openMail() : link === 'todos' ? id ? todoPage(id) : todos() : link === 'body' ? bodyPage() : link === 'mind' ? mindPage() : link === 'today' ? calendar() : link && goTo(link);
+$('#date').onclick = () => calendar();
 
 const typing = () => ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName) || [...document.querySelectorAll('#play :is(input, textarea)')].some(i => i.value !== i.defaultValue && !$('#play').hidden);
 // Something is open that a page change or a refresh would spoil.
@@ -519,19 +517,7 @@ function drawClaudePage(all) {
   once('list', rows, () => $('#list').replaceChildren(...(rows.length ? lines(rows) : [el('p', { textContent: 'No Claude sessions right now' })])));
 }
 
-// ---- Today ----
-function drawToday() {
-  const now = Date.now(), d = new Date();
-  const E = online() ? st.events : null, events = (E?.items || []).filter(e => e.allDay || e.start > now - 900e3), todo = byDay(online() && st.life?.todos, now).filter(t => !t.done), max = innerHeight < 500 ? 2 : 3;
-  once('agenda', [events, E?.state, todo, todo.filter(isLate).length, max, st?.paired, d.getDate(), cfg.hours], () => {
-    const when = e => new Date(e.start).toDateString() !== d.toDateString() && e.start > now ? 'Tomorrow' : e.allDay ? 'All day' : timeOf(e.start);
-    const column = (name, list, draw, none) => el('div', {}, el('div', { className: 'label' }, el('span', { textContent: name }), el('span', { textContent: list.length > max ? `${list.length - max} more` : '' })), ...(list.length ? list.slice(0, max).map(draw) : [el('p', { textContent: none })]));
-    const text = t => el('span', { className: 'two-line', textContent: t });
-    $('#agenda').replaceChildren(
-      column('Next', events, e => el('div', { className: 'row' }, el('time', { textContent: when(e) }), text(e.title)), !st?.paired ? 'Set a PIN to see your day' : E?.state === 'on' ? 'Nothing coming up' : 'Connect Google on the laptop'),
-      column('To-dos', todo, t => el('button', { className: 'row', ariaLabel: 'Done: ' + t.text, onclick: () => finish(t) }, el('i'), text(t.text), ...(t.at ? [el('em', { textContent: dueWords(t, true) })] : [])), 'Nothing to do'));
-  });
-}
+// ---- Apps ----
 // The apps on the laptop. The phone names one; the laptop decides what runs (apps.js).
 $('#apps').onclick = async e => {
   const b = e.target.closest('button[data-app]'); if (!b) return;
@@ -632,12 +618,12 @@ function render() {
   for (const h of document.querySelectorAll('.hint span')) if (h.textContent !== say) h.textContent = say;
   $('#unmute').hidden = cfg.sound === 'off' || audio?.state === 'running' || !/iPhone|Android/.test(navigator.userAgent);
   once('date', [online() && st.weather && [st.weather.temp, st.weather.code]], () => drawDate());
-  drawToday(); drawMusic(); drawClaudePage(all); drawLinks(); drawSky();
+  drawMusic(); drawClaudePage(all); drawLinks(); drawSky();
 }
 // Tapping the words opens what they are about, or says why they are there.
 $('#say').onclick = () => { if (scene?.look) return stopPlay(); if (reopenAsk()) return; if (st && !st.paired) return openPin(); if (sayLink) return openLink(sayLink, sayAbout); if (sayWhy) { pokeText = sayWhy; pokeUntil = Date.now() + 6000; render(); } };
 $('#undo').onclick = () => scene?.undo?.();
-$('#claude').onclick = () => goTo($('#claude li').className ? 'claude' : 'today');
+$('#claude').onclick = () => goTo($('#claude li').className ? 'claude' : 'apps');
 // Three rings about you, always in the same place. Everything else has its own page or speaks up when it matters.
 function drawRings() {
   const c = online() ? st.care : null, S = c?.sleep, hours = Math.round((S?.min || 0) / 6) / 10; for (const r of document.querySelectorAll('#stats .ring')) r.hidden = true;

@@ -132,7 +132,7 @@ is('focus time holds back an open mess', dine(createMind(), R([], focus), meal('
 
 // Weather
 const rain = W({ rainAt: T + 2 * HR });
-says('rain soon', play([R([S()], rain)]), 'brief', 'Take an umbrella', { page: 'today' });
+says('rain soon', play([R([S()], rain)]), 'brief', 'Take an umbrella', { page: undefined, link: undefined });
 { const log = run(() => R([], rain), 1200); assert.equal(count(log, d => /umbrella/.test(d.say)), 1); console.log('ok brief      rain is said once'); }
 { const box = {}; run(() => R([], rain), 30, { m: createMind(box) }); assert(!run(() => R([], rain), 30, { m: createMind(box), from: T + 60e3 }).some(d => /umbrella/.test(d.say))); console.log('ok            and not again after the page refreshes'); }
 { const log = run(i => R([], { ...rain, ...(i > 3 && i < 30 ? ask : none) }), 40); says('rain cut short by a request gets another go', log[31], 'brief', 'umbrella'); }

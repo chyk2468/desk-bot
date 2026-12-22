@@ -224,7 +224,7 @@
       const short = busy || food || thirsty || tired || nudge;
       if (chat !== 'off' && popup(newChat, now, short ? 10000 : 40000)) {
         const n = newChat.others.size;
-        return M('chat', `WhatsApp from ${txt(newChat.from, 'someone', 30)}${n ? ` and ${n} more` : chat === 'full' && newChat.text ? ': ' + txt(newChat.text, '', 70) : ''}`, { link: 'today' });
+        return M('chat', `WhatsApp from ${txt(newChat.from, 'someone', 30)}${n ? ` and ${n} more` : chat === 'full' && newChat.text ? ': ' + txt(newChat.text, '', 70) : ''}`);
       }
       if (mail !== 'off' && popup(newMail, now, short ? 8000 : 45000)) {
         // What it says, or the subject, only for people who matter, unless you always want it.
@@ -246,7 +246,7 @@
       if (notes) { notes.shown ||= now; return M(notes.mood, `${txt(notes.from, 'An AI', 24)}: ${txt(notes.text, 'Hello', 120)}`); }
       for (const n of ['relieved', 'dizzy', 'worried', 'trophy', 'helmet', 'welcome', 'charge', 'parcel']) { const e = on(n); if (e && !e.face) return M(n, e.say); }
       const fin = events.find(e => e.finish); if (fin) { if (!busy || now - fin.at < 4000) return M(fin.name, fin.say, { link: 'claude' }); end(fin.name); }
-      const w = here && !call && sky(st.weather, now, hour, nudge === 'brief', rest === 'on' && !c.rest && c.worked >= 30 && !B?.sick); if (w) return M(w[0], w[1], { link: 'today', open: w[2] });
+      const w = here && !call && sky(st.weather, now, hour, nudge === 'brief', rest === 'on' && !c.rest && c.worked >= 30 && !B?.sick); if (w) return M(w[0], w[1]);
       if (here && !call && late >= 0 && late < 30 && tell('coffee', now, 20000, 20 * HOUR)) return M('thirsty', `It's ${clock(now)}. From now on, water instead of coffee`);
       if (sport && !call && tell('ask ' + sport.key, now, 15 * MIN, HOUR)) return sport;
       if (tired) return M('sit', { long: `You've worked ${c.worked || 90} minutes. Take a little rest`, late: "It's really late. Tiny break, then sleep?", rough: 'Rough patch, huh? Tiny break?' }[c.rest] || 'Tiny break?', { card: 'rest', why: 'You have been at the laptop for a while. Being away for 5 minutes counts as a break' });

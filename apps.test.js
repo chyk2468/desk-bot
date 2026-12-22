@@ -7,7 +7,7 @@ const ok = what => console.log('ok', what);
 const rig = (over = {}) => { const launched = []; return { launched, deps: { ...pretend, launch: (f, a) => launched.push([f, a]), ...over } }; };
 (async () => {
   const r0 = rig(); assert.deepEqual(await open('constructor', r0.deps), { status: 400, say: '' }); assert.deepEqual(await open('../../evil', r0.deps), { status: 400, say: '' }); assert.equal(r0.launched.length, 0);
-  ok('only the three known names open anything, never a program named by the phone');
+  ok('only the four known names open anything, never a program named by the phone');
 
   let t = rig({ now: () => 10000 });
   assert.deepEqual(await open('netflix', t.deps), { status: 200, say: 'Opening Netflix on your laptop' }); assert.deepEqual(t.launched, [['explorer.exe', ['shell:AppsFolder\\pretend.Netflix']]]);
@@ -23,6 +23,11 @@ const rig = (over = {}) => { const launched = []; return { launched, deps: { ...
   t = rig({ now: () => 40000, chrome: () => 'C:\\Chrome\\chrome.exe', profile: () => '../../evil' }); await open('github', t.deps); assert.deepEqual(t.launched, [['C:\\Chrome\\chrome.exe', ['https://github.com/']]], 'a profile name that is not a profile is ignored');
   t = rig({ now: () => 50000, chrome: () => '', profile: () => '' }); assert.deepEqual(await open('github', t.deps), { status: 200, say: 'Opening GitHub' }); assert.deepEqual(t.launched, [['explorer.exe', ['https://github.com/']]], 'without Chrome, the default browser');
   ok('GitHub opens in the Chrome profile named in the config, or in the default browser');
+
+  t = rig({ now: () => 52000 + 3000, github: () => 'some-name' }); await open('github', t.deps); assert.deepEqual(t.launched, [['explorer.exe', ['https://github.com/some-name']]]);
+  t = rig({ now: () => 59000, github: () => 'x/../evil?a' }); await open('github', t.deps); assert.deepEqual(t.launched, [['explorer.exe', ['https://github.com/']]]);
+  t = rig({ now: () => 59000, github: () => 'some-name', chrome: () => 'chrome.exe', profile: () => 'Profile 3' }); assert.deepEqual(await open('mail', t.deps), { status: 200, say: 'Opening your mail in Chrome' }); assert.deepEqual(t.launched, [['chrome.exe', ['--profile-directory=Profile 3', 'https://mail.google.com/mail/']]]);
+  ok('GitHub opens your own page when the config names you, and Mail opens Gmail');
 
   t = rig({ now: () => 60000, find: async () => '' }); assert.deepEqual(await open('netflix', t.deps), { status: 404, say: 'Netflix is not installed on this laptop' }); assert.equal(t.launched.length, 0);
   ok('an app that is not installed says so, and nothing starts');

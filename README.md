@@ -143,9 +143,9 @@ A city typed in Menu > About me comes first. With none, `place.ps1` reads the la
 
 `feeds/github.js` asks GitHub one read-only question every 2 minutes through the laptop's `gh` login: your merged pull requests, and the checks on your open pull requests and 10 latest repositories. Merged = trophy, failed = helmet, fixed = relieved. If it needs you, run `gh auth login`. Tests: `node github.test.js`
 
-## Apps on the Today page
+## The Apps page
 
-The Today page has three tiles above the day's events. `apps.js` starts the app for each one: Netflix and YouTube open their installed Windows apps (found by their Start menu names), and GitHub opens in Chrome. For GitHub, put the Chrome profile of your mail in `data/config.json`, for example `{"chrome_profile": "Profile 3"}`; without it, GitHub opens in the default browser. The phone sends only the name, and only a paired phone can start an app. Tests: `node apps.test.js`
+The Apps page has four tiles. `apps.js` starts the app for each one: Netflix and YouTube open their installed Windows apps (found by their Start menu names), and GitHub and Gmail open in Chrome. Put the Chrome profile of your mail and your GitHub name in `data/config.json`, for example `{"chrome_profile": "Profile 3", "github": "your-name"}`; without them, the default browser opens GitHub's front page. The day's events are under Menu > Calendar (or tap the date). The phone sends only the name, and only a paired phone can start an app. Tests: `node apps.test.js`
 
 ## The laptop app
 

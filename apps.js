@@ -1,7 +1,7 @@
-// The laptop apps the phone can open: Netflix and YouTube from the Start menu, GitHub in Chrome.
-// The phone sends only a name (netflix, youtube or github). The command for each is fixed here, so nothing else from the phone is ever run.
+// The laptop apps the phone can open: Netflix and YouTube from the Start menu, GitHub and Gmail in Chrome.
+// The phone sends only a name (netflix, youtube, github or mail). The command for each is fixed here, so nothing else from the phone is ever run.
 const { execFile, spawn } = require('child_process'), fs = require('fs'), path = require('path');
-const APPS = { netflix: { label: 'Netflix', store: 'Netflix' }, youtube: { label: 'YouTube', store: 'YouTube' }, github: { label: 'GitHub', web: 'https://github.com/' } };
+const APPS = { netflix: { label: 'Netflix', store: 'Netflix' }, youtube: { label: 'YouTube', store: 'YouTube' }, github: { label: 'GitHub', web: 'https://github.com/' }, mail: { label: 'your mail', web: 'https://mail.google.com/mail/' } };
 const CONFIG = path.join(__dirname, 'data', 'config.json'), WAIT = 2500; // a second tap within this time does not open a second window
 const CHROME = ['ProgramFiles', 'ProgramFiles(x86)', 'LOCALAPPDATA'].map(k => process.env[k]).filter(Boolean).map(p => path.join(p, 'Google', 'Chrome', 'Application', 'chrome.exe'));
 const last = new Map(), ids = new Map();
@@ -29,6 +29,8 @@ const real = {
   launch: (file, args) => { const c = spawn(file, args, { detached: true, stdio: 'ignore', windowsHide: true }); c.on('error', () => {}); c.unref(); },
   // The Chrome profile of the owner's mail, named in data/config.json as "chrome_profile" (for example "Profile 3").
   profile: () => { try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')).chrome_profile || ''; } catch { return ''; } },
+  // The owner's GitHub name, in data/config.json as "github". Their own page opens then, not GitHub's front page.
+  github: () => { try { return JSON.parse(fs.readFileSync(CONFIG, 'utf8')).github || ''; } catch { return ''; } },
   chrome: () => CHROME.find(p => fs.existsSync(p)) || '',
 };
 
@@ -39,7 +41,8 @@ async function open(key, deps = real) {
   if (last.has(key) && now - last.get(key) < WAIT) return { status: 200, say: `Already opening ${app.label}` };
   if (app.web) {
     const chrome = deps.chrome(), named = String(deps.profile()), profile = /^(Default|Profile \d+)$/.test(named) ? named : '';
-    deps.launch(chrome || 'explorer.exe', chrome ? [...(profile ? [`--profile-directory=${profile}`] : []), app.web] : [app.web]);
+    const who = key === 'github' ? String(deps.github()) : '', url = app.web + (/^[a-z\d](?:[a-z\d-]{0,38})$/i.test(who) ? who : '');
+    deps.launch(chrome || 'explorer.exe', chrome ? [...(profile ? [`--profile-directory=${profile}`] : []), url] : [url]);
     last.set(key, now);
     return { status: 200, say: chrome ? `Opening ${app.label} in Chrome` : `Opening ${app.label}` };
   }
@@ -56,5 +59,5 @@ const COPY = '[Console]::InputEncoding = New-Object System.Text.UTF8Encoding $fa
 const copy = (text, run = execFile) => new Promise(ok => { const p = run('powershell.exe', ['-NoProfile', '-STA', '-Command', COPY], { windowsHide: true, timeout: 15e3 }, e => ok(!e)); p.stdin?.on('error', () => {}); p.stdin?.end(text); });
 
 // For tests and the test copy: nothing starts, and every Windows app counts as installed except one named "Missing".
-const pretend = { find: async name => (name === 'Missing' ? '' : `pretend.${name}`), launch: () => {}, profile: () => '', chrome: () => '' };
+const pretend = { find: async name => (name === 'Missing' ? '' : `pretend.${name}`), launch: () => {}, profile: () => '', github: () => '', chrome: () => '' };
 module.exports = { open, web, copy, APPS, pretend, find, warm };

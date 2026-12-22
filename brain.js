@@ -8,7 +8,7 @@ const fs = require('fs'), { createTools, wrong, schema, text, READ, SAFE, SETTIN
 const MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
 const ROUNDS = 6, CALLS = 8, JOB = 60e3, REPLY = 20e3, CONFIRM = 60e3, REMEMBER = 10 * 60e3, SHORT_WAIT = 16e3, WAITS = 3;
 const PRESS = { play: 'Play or pause pressed', next: 'Next song', back: 'Previous song', louder: 'Louder', quieter: 'Quieter', mute: 'Mute pressed' };
-const APPS = { netflix: 'Netflix', youtube: 'YouTube', github: 'GitHub' };
+const APPS = { netflix: 'Netflix', youtube: 'YouTube', github: 'GitHub', mail: 'your mail' };
 
 const SYSTEM = `You are the brain of Desk Bot, a small friendly robot on its owner's desk. Always answer in plain, simple English, even when the owner writes in Telugu or another language. At most 50 words, no markdown.
 The owner may ask for several things at once, also in Telugu written with English letters (apu = stop, chey = do, pettu = put, teesey = remove). Do what the owner asks by calling tools, one after another. Before you answer, go through the request again: every part must be done with a tool, or you must say which part is not done. Take to-do ids from "Desk now". Use 25 minutes when a focus length is not given.
@@ -22,7 +22,7 @@ If you cannot know something, such as live news, say so.`;
 const COUNT = { a: 1, one: 1, two: 2, three: 3, 1: 1, 2: 2, 3: 3 };
 const RULES = [
   [/^(?:i(?:'ve| have)? )?(?:just )?(?:drank|had|finished) (?:(a|one|two|three|[1-3]) )?(?:(?:more )?glass(?:es)? of )?water$/i, m => ['drank_water', { glasses: COUNT[(m[1] || 'a').toLowerCase()] }]],
-  [/^(?:open|start|launch) (netflix|youtube|github)$/i, m => ['open_app', { app: m[1].toLowerCase() }]],
+  [/^(?:open|start|launch) (netflix|youtube|github|(?:my )?(?:g?mail))$/i, m => ['open_app', { app: /mail/i.test(m[1]) ? 'mail' : m[1].toLowerCase() }]],
   [/^(?:start |begin )?(?:a )?focus(?: timer| time)?(?: for)? (\d{1,2}) ?(?:m|mins?|minutes?)?$/i, m => ['start_focus', { minutes: +m[1] }]],
   [/^(?:start|begin) (?:a |the )?focus(?: timer| time)?$/i, () => ['start_focus', { minutes: 25 }]],
   [/^(?:stop|end|cancel) (?:the |my )?(?:focus|timer|focus timer)$/i, () => ['stop_focus', {}]],
