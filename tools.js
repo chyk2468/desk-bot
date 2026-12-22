@@ -1,8 +1,8 @@
 // What an AI may do with Desk Bot, in one place: the robot's own brain (brain.js) and AI apps (mcp.js) use the same tools.
 const { OPTIONS, allowed } = require('./public/options.js'), { MEALS } = require('./public/meals.js');
 const MOODS = ['hello', 'happy', 'proud', 'worried', 'thinking', 'love'];
-// Only the owner decides who sees the mail, so no AI can change that setting.
-const { brain, ...SETTINGS } = OPTIONS;
+// Only the owner decides who sees the mail, so no AI can change these settings.
+const { brain, reader, ...SETTINGS } = OPTIONS;
 const text = (description, o) => ({ type: 'string', description, ...o }), ids = { id: text('The id of the to-do, from get_desk') }, time = d => text(d, { pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' });
 const READ = { readOnlyHint: true, openWorldHint: false }, SAFE = { readOnlyHint: false, destructiveHint: false, openWorldHint: false }, values = Object.entries(SETTINGS).map(([k, [label, opts]]) => `${k} (${label}): ${opts.map(o => o[0]).join(', ')}`).join('; ');
 // name: [what it is for, inputs, run, hints, inputs that must be there (all when missing)]
@@ -11,7 +11,7 @@ const createTools = (bot, who) => ({
   get_desk: ['See the to-do list with ids, focus timer, water, meal times, weather, settings, and whether the phone is connected.', {}, () => bot(), READ],
   robot_say: ['Make the desk robot say a short message on its phone screen, for example when a long job is done. It waits while the owner is in a focus session or a meeting, and is dropped if it cannot be shown within a minute.', { message: text('What to say, in a few words', { maxLength: 120 }), mood: text('How the robot acts', { enum: MOODS }) },
     a => bot({ to: 'say', text: a.message, mood: a.mood, from: who() }), SAFE, ['message']],
-  add_todo: ['Add a to-do.', { text: text('The to-do', { maxLength: 120 }) }, a => bot({ to: 'life', did: 'todo', text: a.text }), SAFE],
+  add_todo: ['Add a to-do. A day or time in the words, like "tomorrow 5pm" or "on Friday", becomes its date.', { text: text('The to-do', { maxLength: 120 }) }, a => bot({ to: 'life', did: 'todo', text: a.text, quick: true }), SAFE],
   finish_todo: ['Mark a to-do as done. Only when the owner says it is done.', ids, a => bot({ to: 'life', did: 'finish', id: a.id }), SAFE],
   edit_todo: ['Change the words of a to-do.', { ...ids, text: text('The new words', { maxLength: 120 }) }, a => bot({ to: 'life', did: 'rename', id: a.id, text: a.text }), SAFE],
   remove_todo: ['Delete a to-do. This cannot be undone.', ids, a => bot({ to: 'life', did: 'remove', id: a.id }), { ...SAFE, destructiveHint: true }],

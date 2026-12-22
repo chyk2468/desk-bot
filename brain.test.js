@@ -51,6 +51,9 @@ const desk = b => JSON.parse(/Desk now: (.*)\n/.exec(b.messages.findLast(m => m.
     script = [calls(['start_focus', { minutes: 500 }], ['finish_todo', { id: 'nope' }], ['format_disk', {}], ['add_todo', '{bad'], ['constructor', {}], ['change_setting', { name: 'brain', value: 'on' }]), says('Sorry, I could not.')]; const v = await run('do odd things');
     assert.deepEqual(results().map(r => r.ok), Array(6).fill(false)); assert.deepEqual([v.steps, life.view(T).focus, settings.view().cfg.brain], [[], null, 'off']); });
 
+  await it('facts you gave it: said on the laptop, seen by the model; plans become dated to-dos', async () => { fresh(); let v = await run('remember that my roll number is 42'); assert.deepEqual([v.by, v.a], ['laptop', 'I will remember: “my roll number is 42”.']); assert.equal(life.view(T).facts[0].text, 'my roll number is 42');
+    await run('remember to call home tomorrow 5pm'); const t = life.view(T).todos[0]; assert.equal(t.text, 'call home'); assert.equal(new Date(t.at).getHours(), 17); assert.equal(brain.past().length, 2); assert(brain.forget() && !brain.past().length); });
+
   await it('nothing runs twice', async () => { fresh(); script = [calls(['add_todo', { text: 'tea' }]), calls(['add_todo', { text: 'tea' }]), says('Added tea')]; await run('please remember tea'); assert.equal(life.view(T).todos.length, 1); assert.match(results()[1].result, /already done/); });
 
   await it('removing waits for a tap: yes, no, no answer', async () => {

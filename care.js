@@ -73,6 +73,7 @@ module.exports = function createCare(file) {
       if (!isTime(b.from) || !isTime(b.to)) return false; const to = lastTime(b.to, now), from = lastTime(b.from, to - 1), min = Math.round((to - from) / MIN);
       if (min < 60 || min > 16 * 60) return false; d.sleep = { from, to, min, own: true };
     }
+    else if (what === 'forget') { d.past = []; d.sleep = null; }
     else return false;
     save(); view = { ...view, ...self(), drinks: d.drinks, thirsty: !!d.dueAt, rest: d.breakAt ? d.why : '' }; return true;
   }

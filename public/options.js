@@ -8,7 +8,8 @@
     side: ['Robot side', [['left', 'Left'], ['right', 'Right']]],
     hours: ['Clock', [['12', '12-hour'], ['24', '24-hour']]],
     claude: ['Claude sessions and limits', [['on', 'Show'], ['off', 'Hide']]],
-    mail: ['New mail popup', [['name', 'Sender only'], ['full', 'Sender and subject'], ['off', 'Hide mail']]],
+    mail: ['New mail popup', [['name', 'Subject if starred'], ['full', 'Always subject'], ['off', 'Hide mail']]],
+    mailtime: ['When mail from people pops up', [['each', 'As it comes'], ['two', 'At 11 AM and 5 PM']]],
     chat: ['WhatsApp popup', [['name', 'Sender only'], ['full', 'Sender and message'], ['off', 'Hide']]],
     sound: ['Sound effects', [['full', 'All'], ['some', 'Important only'], ['off', 'Off']]],
     voice: ['Robot speaks out loud', [['off', 'Off'], ['on', 'On']]],
@@ -20,9 +21,10 @@
     stats: ['CPU, RAM and battery in Connections', [['on', 'Show'], ['off', 'Hide']]],
     visit: ['Robot visits the laptop screen', [['on', 'On'], ['off', 'Off']]],
     app: ['Name of the app in use', [['on', 'Show'], ['off', 'Hide']]],
+    reader: ['Who may read mail text', [['off', 'Nobody'], ['claude', 'Claude'], ['groq', 'Groq']]],
     brain: ['Groq may see your mail and calendar', [['off', 'Off'], ['on', 'On']]],
   };
-  const NORMAL = { back: 'sky', dusk: 'on', body: 'silver', side: 'left', hours: '12', claude: 'on', mail: 'name', chat: 'name', water: 'on', rest: 'on', mess: 'on', lock: 'off', meals: {}, sound: 'full', voice: 'off', daily: 'on', stats: 'on', app: 'on', visit: 'on', brain: 'off' };
+  const NORMAL = { back: 'sky', dusk: 'on', body: 'silver', side: 'left', hours: '12', claude: 'on', mail: 'name', mailtime: 'each', chat: 'name', water: 'on', rest: 'on', mess: 'on', lock: 'off', meals: {}, sound: 'full', voice: 'off', daily: 'on', stats: 'on', app: 'on', visit: 'on', brain: 'off', reader: 'off' };
   const isTime = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
   // Keeps only settings that exist, with values they may have.
   function allowed(o) {

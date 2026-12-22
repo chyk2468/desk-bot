@@ -49,6 +49,12 @@ async function open(key, deps = real) {
   return { status: 200, say: `Opening ${app.label} on your laptop` };
 }
 
+// Opens one of our own Google pages for the owner, in the Chrome window of their mail. Only the server makes these addresses, never the phone.
+function web(url, deps = real) { const chrome = deps.chrome(), named = String(deps.profile()); deps.launch(chrome || 'explorer.exe', [...(chrome && /^(Default|Profile \d+)$/.test(named) ? [`--profile-directory=${named}`] : []), url]); }
+// Puts words on the laptop's clipboard. They go in through the pipe, so nothing in them can run.
+const COPY = '[Console]::InputEncoding = New-Object System.Text.UTF8Encoding $false; Set-Clipboard -Value ([Console]::In.ReadToEnd())';
+const copy = (text, run = execFile) => new Promise(ok => { const p = run('powershell.exe', ['-NoProfile', '-STA', '-Command', COPY], { windowsHide: true, timeout: 15e3 }, e => ok(!e)); p.stdin?.on('error', () => {}); p.stdin?.end(text); });
+
 // For tests and the test copy: nothing starts, and every Windows app counts as installed except one named "Missing".
 const pretend = { find: async name => (name === 'Missing' ? '' : `pretend.${name}`), launch: () => {}, profile: () => '', chrome: () => '' };
-module.exports = { open, APPS, pretend, find, warm };
+module.exports = { open, web, copy, APPS, pretend, find, warm };

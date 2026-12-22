@@ -27,6 +27,7 @@ const RULES = [
   [/^(?:start|begin) (?:a |the )?focus(?: timer| time)?$/i, () => ['start_focus', { minutes: 25 }]],
   [/^(?:stop|end|cancel) (?:the |my )?(?:focus|timer|focus timer)$/i, () => ['stop_focus', {}]],
   [/^add ((?:(?!\b(?:to-?dos?|list)\b).)+) to (?:my |the )?(?:to-?dos?|to-?do list|list)$/i, m => ['add_todo', { text: m[1] }]],
+  [/^remember to (.{3,120})$/i, m => ['add_todo', { text: m[1] }]], [/^remember (?:that |(?=(?:my|i|i'm|i've)\b))(.{3,140})$/i, m => ['remember', { text: m[1] }]],
   [/^(?:play|resume)(?: the| some)? (?:music|song)$/i, () => ['music', { do: 'play' }]],
   [/^(?:pause|stop)(?: the)? (?:music|song)$/i, () => ['music', { do: 'pause' }]],
   [/^(?:play )?(?:the )?next song$|^skip(?: this| the)? song$/i, () => ['music', { do: 'next' }]],
@@ -45,9 +46,9 @@ function plan(q) {
 }
 
 // file: where the key is kept. bot(change): changes the desk and gives it back, or fails. look(): mail, calendar and music right now. ask(q, signal): Claude.
-module.exports = function createBrain({ file, url = 'https://api.groq.com/openai/v1', bot, look, open, press, ask, confirmFor = CONFIRM }) {
+module.exports = function createBrain({ file, url = 'https://api.groq.com/openai/v1', bot, look, facts = () => [], open, press, ask, confirmFor = CONFIRM }) {
   let key = ''; try { key = JSON.parse(fs.readFileSync(file, 'utf8')).key || ''; } catch {}
-  let job = null, lastId = 0, turns = [], refused = false, last = null;
+  let job = null, lastId = 0, turns = [], past = [], refused = false, last = null;
   const models = new Map(MODELS.map(id => [id, { until: 0, left: null, limit: null }]));
 
   // ---- Tools ----
@@ -66,14 +67,16 @@ module.exports = function createBrain({ file, url = 'https://api.groq.com/openai
     lock_laptop: ['Lock the laptop screen.', {}, () => press1('lock'), SAFE],
     see_calendar: ['See the calendar of today and tomorrow.', {}, () => { const E = look().events; if (E?.state !== 'on') return 'The calendar is not connected.';
       const soon = E.items.filter(e => e.end > Date.now()).slice(0, 8); return soon.length ? soon.map(e => `${clean(e.title, 80)}, ${when(e)}`).join('; ') : 'Nothing is coming up.'; }, READ],
-    see_mail: ['See who wrote and the subject of unread mail and mail that needs a reply. The text of a mail cannot be read.', {}, () => { const M = look().mail; if (M?.state !== 'on') return 'Gmail is not connected.';
-      return M.items.length ? M.items.slice(0, 8).map(m => `${clean(m.from, 40)}: ${clean(m.subject, 90)}${m.reply ? ' (needs a reply)' : ''}`).join('; ') : 'No new mail, and nobody is waiting for a reply.'; }, READ],
+    remember: ['Keep a fact about the owner for good. Only when they ask you to remember it. A thing they have to do is a to-do instead.', { text: text('The fact, short', { maxLength: 140 }) }, a => bot({ to: 'life', did: 'fact', text: a.text }), SAFE],
+    see_mail: ['See who wrote, the subject, and what it says when that is known, for unread mail and mail that needs a reply.', {}, () => { const M = look().mail; if (M?.state !== 'on') return 'Gmail is not connected.';
+      return M.items.length ? M.items.slice(0, 8).map(m => `${clean(m.from, 40)}: ${clean(m.subject, 90)}${m.line && look().shareText ? `. It says: ${clean(m.line, 140)}` : ''}${m.vip ? ' (matters to the owner)' : ''}${m.reply ? ' (needs a reply)' : ''}`).join('; ') : 'No new mail, and nobody is waiting for a reply.'; }, READ],
   };
   // Only for plain commands: the model already gets the list in "Desk now".
   const LOCAL = { ...TOOLS, see_todos: ['', {}, async () => { const t = (await bot()).life.todos.filter(x => !x.done); return t.length ? `You have ${t.length} left: ${t.slice(0, 6).map(x => x.text).join('; ')}` : 'Nothing is left on your list.'; }, READ] };
   // What is asked before a step, and what is said after it.
   const WORDS = {
     add_todo: a => [`Add “${a.text}” to your to-dos`, `Added “${a.text}”`], finish_todo: (a, d) => [`Mark “${named(a.id, d)}” as done`, `“${named(a.id, d)}” is done`],
+    remember: a => [`Remember “${a.text}”`, `I will remember: “${a.text}”`],
     edit_todo: (a, d) => [`Change “${named(a.id, d)}” to “${a.text}”`, `Changed to “${a.text}”`], remove_todo: (a, d) => [`Remove “${named(a.id, d)}”`, `Removed “${named(a.id, d)}”`],
     start_focus: a => [`Start ${a.minutes} minutes of focus`, `Focus started for ${a.minutes} minutes`], stop_focus: () => ['Stop the focus timer', 'Focus stopped'],
     drank_water: (a, d, now) => [`Count ${a.glasses} glass${a.glasses > 1 ? 'es' : ''} of water`, `Water counted: ${now?.care.drinks || 0} of ${now?.care.goal || 6} glasses`],
@@ -115,7 +118,7 @@ module.exports = function createBrain({ file, url = 'https://api.groq.com/openai
     try {
       j.calls++;
       r = await fetch(`${url}/chat/completions`, { method: 'POST', signal: AbortSignal.any([j.stop.signal, AbortSignal.timeout(REPLY)]), headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({ model: id, messages, tools, tool_choice: 'auto', temperature, max_completion_tokens: 1000, ...(id.startsWith('openai/') && { reasoning_effort: 'low', include_reasoning: false }) }) });
+        body: JSON.stringify({ model: id, messages, ...(tools && { tools, tool_choice: 'auto' }), temperature, max_completion_tokens: 1000, ...(id.startsWith('openai/') && { reasoning_effort: 'low', include_reasoning: false }) }) });
       b = await r.json().catch(() => ({}));
     } catch (e) { return j.stop.signal.aborted ? { next: true } : rest(30e3, e.name === 'TimeoutError' ? 'too slow' : 'no connection'); }
     const h = k => { const v = r.headers.get(k); return v === null || !Number.isFinite(+v) ? null : +v; };
@@ -145,16 +148,16 @@ module.exports = function createBrain({ file, url = 'https://api.groq.com/openai
   // Names, city and birthday are left out: the model does not need them.
   function deskNow(d, mayRead) {
     const open = d.life.todos.filter(t => !t.done), f = d.life.focus;
-    return JSON.stringify({ time: new Date().toLocaleString('en-US', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }), todos: open.slice(0, 20).map(t => ({ id: t.id, text: t.text })), ...(open.length > 20 && { more_todos: open.length - 20 }), done_today: d.life.done,
+    return JSON.stringify({ time: new Date().toLocaleString('en-US', { weekday: 'long', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' }), todos: open.slice(0, 20).map(t => ({ id: t.id, text: t.text, ...(t.at && { due: new Date(t.at).toLocaleString('en-US', { weekday: 'long', day: 'numeric', month: 'long', ...(!t.allDay && { hour: 'numeric', minute: '2-digit' }) }) }) })), ...(facts().length && { the_owner_told_you: facts() }), ...(open.length > 20 && { more_todos: open.length - 20 }), done_today: d.life.done,
       focus: f ? `${f.kind === 'work' ? 'focus' : 'rest'}, ${Math.ceil(f.left / 60)} minutes left` : 'off', water: `${d.care.drinks || 0} of ${d.care.goal || 6} glasses`, minutes_worked_without_a_break: d.care.worked || 0, meals: mealTimes(d.settings.cfg.meals), bedtime: d.life.me.bed,
       ...(d.weather && { weather: `${d.weather.temp} degrees, ${d.weather.code}` }), music: look().music?.playing ? 'playing' : 'off', ...(!mayRead && { mail_and_calendar: 'You cannot see them. The owner can allow it in the Desk Bot app on the laptop, under Brain.' }) });
   }
   async function groq(j) {
     const d = await bot(), mayRead = d.settings.cfg.brain === 'on', mine = Object.fromEntries(Object.entries(TOOLS).filter(([n]) => mayRead || !OUTSIDE.has(n)));
     const tools = Object.entries(mine).map(([name, t]) => ({ type: 'function', function: { name, description: t[0], parameters: schema(t) } }));
-    const past = turns.filter(t => Date.now() - t.at < REMEMBER && (mayRead || !t.outside)).slice(-3); if (past.some(t => t.outside)) j.outside = true;
+    const before = turns.filter(t => Date.now() - t.at < REMEMBER && (mayRead || !t.outside)).slice(-3); if (before.some(t => t.outside)) j.outside = true;
     // What never changes comes first, so Groq can reuse it. Reused text does not count against the limit.
-    const messages = [{ role: 'system', content: SYSTEM }, ...past.flatMap(t => [{ role: 'user', content: t.q }, { role: 'assistant', content: t.a }]), { role: 'user', content: `Desk now: ${deskNow(d, mayRead)}\n\nThe owner says: ${j.q}` }];
+    const messages = [{ role: 'system', content: SYSTEM }, ...before.flatMap(t => [{ role: 'user', content: t.q }, { role: 'assistant', content: t.a }]), { role: 'user', content: `Desk now: ${deskNow(d, mayRead)}\n\nThe owner says: ${j.q}` }];
     for (let round = 0, used = 0; round < ROUNDS; round++) {
       const msg = await think(j, messages, tools); if (!msg) break;
       const calls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [], words = spoken(msg);
@@ -186,7 +189,7 @@ module.exports = function createBrain({ file, url = 'https://api.groq.com/openai
     if (j.stop.signal.aborted) return;
     j.a = a.slice(0, 900); j.state = ok ? 'done' : 'error';
     if (ok) turns = [...turns, { q: j.q, a: j.a, at: Date.now(), outside: j.outside }].slice(-3);
-    last = { by: j.by, steps: j.steps.length, calls: j.calls, tokens: j.tokens, ms: Date.now() - j.id, at: Date.now() };
+    past = [...past, { q: j.q, a: j.a, at: Date.now() }].slice(-10); last = { by: j.by, steps: j.steps.length, calls: j.calls, tokens: j.tokens, ms: Date.now() - j.id, at: Date.now() };
     console.log(`brain: ${j.by} ${j.state}, ${j.steps.length} steps, ${j.calls} calls, ${j.tokens} tokens, ${last.ms}ms`); // never the words
   }
   const clear = () => { const j = job; job = null; if (j) { j.stop.abort(); j.ask?.end(false); } return true; };
@@ -201,6 +204,13 @@ module.exports = function createBrain({ file, url = 'https://api.groq.com/openai
     answer(id, yes) { if (!job?.ask || job.ask.id !== id) return false; job.ask.end(yes === true); return true; },
     // Takes the answer off the screen, or stops the job when it is still running.
     clear,
+    // Your last questions and answers, only for the phone and only until the laptop restarts.
+    past: () => past, forget() { past = []; turns = []; return true; },
+    // Reads or writes text without any tool. Gives the words, or '' when it did not work.
+    async write(system, words) {
+      if (!key || refused) return ''; const j = { end: Date.now() + JOB, stop: new AbortController(), calls: 0, tokens: 0 };
+      return spoken(await think(j, [{ role: 'system', content: system }, { role: 'user', content: words }]));
+    },
     view: () => job ? { state: job.ask ? 'confirm' : job.state, id: job.id, q: job.q, a: job.a, by: job.by, steps: job.steps, ask: job.ask && { id: job.ask.id, text: job.ask.text, why: job.ask.why } } : { state: 'idle' },
     // For the laptop app: how it is doing, never the key and never what was said.
     status: () => ({ key: !!key, state: !key ? 'off' : refused ? 'refused' : 'on', models: MODELS.map(id => { const m = models.get(id); return { id, left: m.left, limit: m.limit, rests: Math.max(0, Math.ceil((m.until - Date.now()) / 1000)) }; }), last }),

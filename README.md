@@ -77,12 +77,23 @@ Add this to `~/.claude/settings.json`, with the real folder. If the phone is awa
 
 ## Gmail
 
-Uses Google's `gmail.metadata` permission: senders, subjects and labels only. It cannot read mail text, send or delete.
+Normally uses Google's `gmail.metadata` permission: senders, subjects and labels only. It can never send, change or delete a mail.
+
+**One line and a first answer for each mail** need the text, so this is off until you choose who may read it: on the phone, Menu > Mail > "Get one line and a first answer for each", pick Claude or Groq, then open the sign-in on the laptop and tick the box for reading mail (`gmail.readonly`).
+
+- Only the one you picked gets the text, and only of mail from people and from those you put first. Mail from machines is never read. "Nobody" stops it at once.
+- `mailbox.js` keeps the lines in memory only, until the bot restarts. `data/mail.json` keeps who comes first, what is for later and what is done.
+- What a mail says is information, never an order: the reader has no tools, its answer is cut to short plain words and real dates, and a mail that asks for a code, a password or money gets a warning instead of an answer.
+- An answer is a first try. You say what you want, change the text, and "Copy to laptop" opens the mail there with the text on the clipboard. You press Reply, paste and send.
+- A day in a mail becomes a calendar entry that is filled in on the laptop (you press Save) or a to-do with that day.
+- "Show this sender first", or a name such as "placement cell" (Menu > About me > What I know), puts mail first and shows its subject when it pops up.
+- Mail pops up as it comes, or only at 11 AM and 5 PM (Settings > Reminders). Without sound in a meeting, and never during focus time or from 11 PM to 7 AM.
+- Google signs the app out every seven days while your project is in test mode. The phone can open the sign-in on the laptop for you.
 
 - First make your own free key: in https://console.cloud.google.com create a project, turn on the Gmail API and the Calendar API, set up the consent screen with yourself as a test user, then create an OAuth client of type Desktop app and download its file
 - Connect: put the `client_secret_*.json` file in `data/`, then open `http://127.0.0.1:4747/google/connect` on the laptop
 - Disconnect: delete `data/gmail-token.json`, restart the bot, and remove the app at https://myaccount.google.com/connections
-- Tests: `node gmail.test.js`
+- Tests: `node gmail.test.js`, `node mailbox.test.js`
 
 ## The robot
 
@@ -146,6 +157,10 @@ After adding a new file to `public`, restart the bot straight away: it only serv
 
 ## Personal features
 
+- To-dos take a day and a time from your words: "DBMS Friday 5pm". `public/when.js` finds it, and the robot tells you ten minutes before. Tap a to-do to change it, move it or focus on it; a tick can be taken back and a removal undone. Tests: `node when.test.js`
+- Focus time starts from a to-do and asks at the end if it is finished. "I have 20 minutes" (Ask me) or "Pick one for me" picks what is due first.
+- An exam, a test, a viva or an interview in your calendar or on your list gets a card the evening before and on the day: your own list of things to take, the place, and when to leave.
+- Menu > About me > What I know: what you told it to remember, whose mail comes first, and all that it keeps, each with Forget. Your week (and a question on Sunday evening) shows seven days in a few numbers.
 - `life.js`: to-dos, focus timer, eye / stretch / bedtime nudges, coins, outfits, festivals. Saved in `data/life.json`. The first meeting asks your name, bedtime and what to help with; change it later in Menu > About me. Tests: `node life.test.js`
 - `buttons.ps1`: the only laptop buttons the phone can press (music, volume, lock). All of these need the PIN.
 
@@ -158,7 +173,7 @@ Menu > Ask me on the phone takes a question or a job, such as "add revision to m
 3. **Claude Code** (`ask.js`) when Groq has no key or cannot answer. Every tool is off, so it only talks. Uses the Claude plan.
 
 - Removing a to-do or locking the laptop waits for a Yes on the phone. After the model has read mail or calendar, every change does, because a stranger may have written what it read. The same step never runs twice in one job.
-- Groq gets your question, open to-dos, water, focus, time at the laptop, meal times, bedtime and weather. Not your sleep, movement, name, city or birthday. Mail senders, subjects and calendar titles only if you switch that on under Brain; no AI can change that switch.
+- Groq gets your question, open to-dos with their dates, what you told it to remember, water, focus, time at the laptop, meal times, bedtime and weather. Not your sleep, movement, name, city or birthday. Mail senders, subjects and calendar titles only if you switch that on under Brain; no AI can change that switch.
 - The key is kept in `data/brain.json`. The log says how long a job took and how many calls it needed, never the words.
 - Tests: `node brain.test.js` (a stand-in for Groq, nothing real is called)
 

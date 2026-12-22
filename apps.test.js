@@ -2,7 +2,7 @@
 // A saved Start menu id is read from a file of its own, so the test never asks Windows.
 const idsFile = require('path').join(require('os').tmpdir(), `deskbot-ids-${process.pid}.json`);
 require('fs').writeFileSync(idsFile, JSON.stringify({ Netflix: 'test.netflix' })); process.env.DESK_BOT_APP_IDS = idsFile;
-const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process'), { open, pretend, find } = require('./apps.js');
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process'), { open, web, copy, pretend, find } = require('./apps.js');
 const ok = what => console.log('ok', what);
 const rig = (over = {}) => { const launched = []; return { launched, deps: { ...pretend, launch: (f, a) => launched.push([f, a]), ...over } }; };
 (async () => {
@@ -29,6 +29,10 @@ const rig = (over = {}) => { const launched = []; return { launched, deps: { ...
 
   const t0 = Date.now(); assert.equal(await find('Netflix'), 'test.netflix'); assert(Date.now() - t0 < 500, 'a saved id is used at once, without asking Windows');
   ok('a Start menu id saved earlier is used at once');
+
+  t = rig({ chrome: () => 'chrome.exe', profile: () => 'Profile 3' }); web('https://mail.google.com/mail/#all/1', t.deps); assert.deepEqual(t.launched[0][1], ['--profile-directory=Profile 3', 'https://mail.google.com/mail/#all/1']); t = rig({ chrome: () => '', profile: () => '" --x' }); web('https://a.example/', t.deps); assert.deepEqual(t.launched, [['explorer.exe', ['https://a.example/']]]);
+  { let piped = '', args; const run = (f, a, o, done) => { args = a; return { stdin: { on() {}, end(s) { piped = s; done(null); } } }; }; assert.equal(await copy('Hi"; rm -rf $(x)', run), true); assert.equal(piped, 'Hi"; rm -rf $(x)'); assert(!args.join(' ').includes('rm -rf')); assert.equal(await copy('x', (f, a, o, done) => ({ stdin: { on() {}, end() { done(new Error('no')); } } })), false); }
+  ok('our own web pages open in the right Chrome, and copied words never become a command');
 
   const P = 4765, B = `http://127.0.0.1:${P}`, dir = fs.mkdtempSync(path.join(os.tmpdir(), 'deskbot-apps-')), pinFile = path.join(dir, 'pin.json');
   const srv = spawn('node', [path.join(__dirname, 'server.js')], { stdio: 'ignore', env: { ...process.env, DESK_BOT_TEST: '1', DESK_BOT_PORT: String(P), DESK_BOT_DATA: pinFile, DESK_BOT_GMAIL_DIR: dir, DESK_BOT_CLAUDE_DIR: path.join(dir, 'projects') } });

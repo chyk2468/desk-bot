@@ -11,20 +11,22 @@ Decided in `public/mind.js`, checked in `mind.test.js`. Rows marked *page* are d
 6. Meeting card: 10 minutes before to 2 minutes after the start, until "Got it". Sport: from 15 minutes before you must leave until you answer
 7. Claude's question, after the first minute
 8. Battery: first 30 seconds of 20% and of 10%, then short reminders; all the time at 5%
-9. **Focus time. Everything below waits.**
-10. WhatsApp, then mail
-11. Medicine card, then the meal card, then the water card
-12. Fixed, errors, welcome back, Claude finished
-13. Weather: storm, rain soon, very hot; fresh air once a day after 30 minutes of sitting
-14. No more coffee (once), how the gym was (at most once an hour); break card; after the daily nudges, how was today, a worry from another day, the first meeting
-15. Meals, eyes, stretch, morning brief, end of day, bedtime
-16. Short asides: past midnight, laptop hot, Claude limit
-17. What Claude is doing; Claude went quiet
-18. In a meeting; PIN missing
-19. The best next step (`bestStep()`): the words are about you, even while Claude works or music plays
-20. Music
-21. You are away
-22. Calm: limit used up, or the app you are in
+9. Focus time is over and it was for a to-do: is it finished?
+10. **Focus time. Everything below waits.**
+11. A to-do with a time, from 10 minutes before to 30 after; an exam or interview: the evening before, on the day, and when to leave
+12. WhatsApp, then mail; at 11 AM and 5 PM who waits for an answer
+13. Medicine card, then the meal card, then the water card
+14. Fixed, errors, welcome back, Claude finished
+15. Weather: storm, rain soon, very hot; fresh air once a day after 30 minutes of sitting
+16. No more coffee (once), how the gym was (at most once an hour); break card; after the daily nudges, how was today, a worry from another day, the first meeting
+17. Meals, eyes, stretch, morning brief, end of day, bedtime
+18. Short asides: past midnight, laptop hot, Claude limit
+19. What Claude is doing; Claude went quiet
+20. In a meeting; PIN missing
+21. The best next step (`bestStep()`): the words are about you, even while Claude works or music plays
+22. Music
+23. You are away
+24. Calm: limit used up, or the app you are in
 
 ## What `decide()` returns
 `mood` and `say` always; the rest only when needed.
@@ -75,7 +77,7 @@ Use `createMind(localStorage)`, so a refresh does not repeat what was said. `got
 | Meal ends within 30 minutes | hurry | Lunch ends in 30 mins — hurry up! | Going now, I ate, Skip, 20m later | hurry, also in focus time | any |
 | Eating | eat | Enjoy your lunch. Tap when back | I'm back, then: Ate well, Something small, Skipped | eat | any |
 | Eyes | eyes | Close your eyes for 20 seconds | none | its own | any |
-| Morning brief | brief | Good morning! 31° and cloudy, rain around 5 PM. Today: 2 meetings, 1 to-do | Okay, My to-dos | brief | today |
+| Morning brief | brief | Good morning! 31° and cloudy, rain around 5 PM. Today: Project review at 12:00 PM, DBMS, answer Ravi and 1 more | Okay, My to-dos | brief | today |
 | End of day | diary | Today: 3 to-dos and 2 Claude jobs done, 5 glasses of water | Okay | its own | any |
 | Bedtime | bedtime | Asleep by 11:45 PM, you get 6½ hours (an early event or your usual mornings; without them: Shall we slow down together?) | Wind down with me, 15 more minutes | its own | any |
 | Wind down (*page*) | breathe; keep; bedtime; sleep | One minute of breathing; Anything on your mind for tomorrow?; Tomorrow starts with...; Good night | Leave it with me, Nothing; Good night | soft | a dim clock until a touch, medicine, or the morning |
@@ -86,13 +88,19 @@ Use `createMind(localStorage)`, so a refresh does not repeat what was said. `got
 | A worry from another day, 9 AM to 8 PM | keep, 10 min, again after 4 hours | You left something with me. Look at it now? (never its words) | Look now, Keep until tomorrow | keep | any |
 | I need a minute; Stay with me (*page*, *server*) | stay | 8 quiet minutes left; I'm here | none; a tap on the words ends it | none | a meeting in 2 minutes or a battery at 5% still comes. Claude asks on the laptop |
 | Slow breathing: in 4 seconds, out 6 | breathe | Breathe in; Breathe out | none; a tap on the words stops it | two soft tones | stays |
-| Focus time | focus | Focus time: 12 min left | none | none | stays |
+| Focus time | focus | DBMS assignment. 12 min left | none | none | stays |
+| Focus time for a to-do is over | question | Is “DBMS assignment” finished? | Yes, done; Not yet | question | any |
+| A to-do with a time, 10 minutes before | meeting | Call the bank at 3:05 PM | Done, In an hour | meeting | any |
+| Exam or interview tomorrow, from 5 PM; again after 90 minutes | keep, 10 min | DBMS exam is tomorrow at 10:00 AM. Shall we get everything ready? | Get ready, Later | keep | any |
+| Exam or interview today, when not all set; 20 minutes before you must leave | meeting | DBMS exam at 10:00 AM. Leave by 9:20 AM | On my way, My list | meeting | any |
+| Sunday from 5 PM, once | diary | Sunday, Asha. Shall we look at your week? | Look at it, Not now | its own | any |
 | Focus ended | proud | Focus done! Plus 5 coins. Rest 5 minutes | none | proud | stays |
 | WhatsApp | chat | WhatsApp from Ravi and 1 more | none | chat | tap: today |
-| Mail | surprised, then mail | New mail from Asha | none | surprised, mail | tap: mail |
+| Mail, not from 11 PM to 7 AM | surprised, then mail | New mail from Asha; for people who come first: Asha: what it says, or the subject | Open it, Later | surprised, mail | any |
+| 11 AM and 5 PM, only if somebody waits | mail | Mail time. Ravi and Kiran wait for your answer | Look now, Not now | mail | any |
 | Reply over a day late | calm | Reply to Asha. It has waited 2 days | none | none | tap: mail |
 | First time, or before you said what to help with | welcome, 10 minutes, once a day | Hi! We have not met properly. What's your name? | Let's start, Later | welcome | any |
-| Nothing urgent | calm | the best next step | none | none | tap: what it is about, or why |
+| Nothing urgent | calm | the best next step; with none, now and then one true thing it remembers | none | none | tap: what it is about, or why |
 | Mail, WhatsApp, meals, water or breaks switched off | none | none | none | none | none |
 
 ## Weather and music

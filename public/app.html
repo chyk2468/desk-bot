@@ -38,7 +38,7 @@ input { font: inherit; color: var(--ink); background: var(--fill); border: 0; bo
 .seg { display: flex; background: var(--fill); border-radius: 99px; padding: 3px; } .seg button { min-height: 32px; padding: 0 14px; border-radius: 99px; font-size: 14px; font-weight: 500; } .seg [aria-pressed=true] { background: #fff; color: #10141f; }
 .sws { display: flex; gap: 4px; } .sws button { width: 38px; height: 38px; border-radius: 50%; background: var(--s) content-box; padding: 6px; } .sws [aria-pressed=true] { box-shadow: inset 0 0 0 2.5px #fff; }
 .tip { color: var(--dim); font-size: 14px; margin: 0 4px; } .tip a { color: #8cc8ff; } .row > span { color: var(--dim); font-size: 14px; font-variant-numeric: tabular-nums; }
-.empty { padding: 44px 20px; text-align: center; color: var(--dim); } .wrong { color: #ffb1ab; font-size: 14px; margin: 8px 4px; }
+.row .late { color: var(--amber, #ffb340); } .empty { padding: 44px 20px; text-align: center; color: var(--dim); } .wrong { color: #ffb1ab; font-size: 14px; margin: 8px 4px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; } .cards button { background: var(--well); border-radius: 18px; min-height: 112px; padding: 16px 10px; display: grid; justify-items: center; align-content: center; gap: 8px; font-weight: 600; } .cards button:hover { background: rgb(0 0 0 / .34); } .cards .i { width: 28px; height: 28px; } .cards small { color: var(--dim); font-weight: 500; font-size: 13px; } .cards [aria-pressed=true] { box-shadow: inset 0 0 0 2px #fff; }
 #left { font: 600 76px/1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.04em; font-variant-numeric: tabular-nums; text-align: center; padding: 40px 0 8px; } .mid { text-align: center; color: var(--dim); margin-bottom: 26px; } .mid + .btn { display: block; margin: 0 auto; }
 .steps { counter-reset: n; list-style: none; } .steps .row { counter-increment: n; } .steps .row::before { content: counter(n); width: 26px; height: 26px; border-radius: 50%; background: var(--fill); display: grid; place-items: center; font-size: 13px; font-weight: 600; flex: none; } .steps b { display: block; font-size: 20px; margin-top: 4px; -webkit-user-select: text; user-select: text; }
@@ -68,7 +68,7 @@ select { font: inherit; color: var(--ink); background: var(--fill); border: 0; b
   <section id="place" class="glass"><h1></h1><p id="sub"></p><div id="body"></div><div id="undo" class="glass" role="status" hidden><span></span><button class="btn" id="undo-b">Undo</button></div></section>
   <aside><button id="bot" aria-label="Say hi to the robot"></button><div id="say" class="glass" role="status"></div></aside>
 </main>
-<script src="icons.js"></script><script src="meals.js"></script><script src="options.js"></script>
+<script src="icons.js"></script><script src="meals.js"></script><script src="options.js"></script><script src="when.js"></script>
 <script>
 // The first time, the window takes a good size. After that Windows remembers yours.
 try { if (!localStorage.sized) { localStorage.sized = 1; resizeTo(1180, 780); } } catch {}
@@ -140,8 +140,8 @@ function option(k) {
 const openTodos = () => (d?.life.todos || []).filter(t => !t.done);
 
 // ---- Places ----
-const add = el('input', { placeholder: 'Add a to-do, then press Enter', maxLength: 120, ariaLabel: 'New to-do' });
-async function addTodo() { const text = add.value.trim(); if (!text) return add.focus(); if (d.life.todos.length >= 50) return say('The list is full. Remove one first', 'guilty'); if (await life('todo', { text }, 'Added', 'idle', 'nod')) { add.value = ''; } add.focus(); }
+const add = el('input', { placeholder: 'Add a to-do, like DBMS Friday 5pm, then press Enter', maxLength: 160, ariaLabel: 'New to-do' });
+async function addTodo() { const text = add.value.trim(); if (!text) return add.focus(); if (d.life.todos.length >= 50) return say('The list is full. Remove one first', 'guilty'); if (await life('todo', { text, quick: true }, 'Added', 'idle', 'nod')) { add.value = ''; } add.focus(); }
 add.onkeydown = e => { if (e.key === 'Enter') addTodo(); };
 function todo(t) {
   const tick = el('button', { className: 'tick', title: t.done ? 'Click to reopen' : 'Done', ariaLabel: t.done ? 'Reopen: ' + t.text : 'Done: ' + t.text, innerHTML: t.done ? icon('check') : '', onclick: () => t.done ? life('reopen', { id: t.id }, 'Back on the list', 'idle') : life('finish', { id: t.id }, 'Done! Plus 3 coins', 'tick') });
@@ -152,14 +152,22 @@ function todo(t) {
     const end = async keep => { if (over) return; over = true; editing = null; const text = name.value.trim(); if (keep && text && text !== t.text) await life('rename', { id: t.id, text }, 'Changed', 'idle', 'nod'); else draw(true); };
     name.onkeydown = e => { if (e.key === 'Enter') end(true); if (e.key === 'Escape') end(false); }; name.onblur = () => end(true); requestAnimationFrame(() => { name.focus(); name.select(); });
   } else name = t.done ? el('div', { className: 'name', textContent: t.text }) : el('button', { className: 'name text', title: 'Click to change', textContent: t.text, onclick: () => { editing = t.id; draw(true); } });
-  return el('div', { className: 'row' + (t.done ? ' done' : '') }, tick, name, bin);
+  return el('div', { className: 'row' + (t.done ? ' done' : '') }, tick, name, t.at && !t.done ? el('span', { className: t.at < Date.now() ? 'late' : '', textContent: due(t) }) : '', bin);
 }
+// "Today, 5:00 PM", "Friday" or "30 December". Another day is chosen on the phone.
+function due(t) {
+  const d = new Date(t.at), z = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()), n = Math.round((z(d) - z(new Date())) / 864e5), day = n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n > 1 && n < 7 ? d.toLocaleDateString('en-IN', { weekday: 'long' }) : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long' });
+  return (t.at < Date.now() ? 'Late: ' : '') + day + (t.allDay ? '' : `, ${timeOf(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`)}`);
+}
+const fact = el('input', { placeholder: 'Tell it something to remember, then press Enter', maxLength: 140, ariaLabel: 'Something to remember' });
+async function addFact() { const text = fact.value.trim(); if (text && await life('fact', { text }, "I'll remember that", 'shy')) fact.value = ''; fact.focus(); }
+fact.onkeydown = e => { if (e.key === 'Enter') addFact(); };
 const VIEWS = {
   // The first thing a new owner sees: how to get the robot onto a phone.
   'Phone': () => [d.phone ? 'Your phone is connected' : 'Put the robot on a phone. Keep this window open while you do it',
     el('ol', { className: 'list steps' }, ...[["Put the phone on the same Wi-Fi as this laptop, or on this laptop's hotspot"], ["Open this in the phone's browser", ...(d.links.length ? d.links : ['Waiting for a network'])], [d.pin ? 'Enter your PIN' : 'Choose a PIN, 4 to 8 digits'], ['Share, then Add to Home Screen, makes it fill the whole screen']]
       .map(([words, ...links]) => el('li', { className: 'row' }, el('div', { className: 'name' }, words, ...links.map(a => el('b', { textContent: a }))))))],
-  'To-dos': () => { const all = d.life.todos, open = openTodos(), done = all.filter(t => t.done); return [all.length ? `${open.length} left, ${done.length} done today` : 'They show on your phone too, on Today',
+  'To-dos': () => { const all = d.life.todos, open = byDay(openTodos(), Date.now()), done = all.filter(t => t.done); return [all.length ? `${open.length} left, ${done.length} done today` : 'They show on your phone too, on Today',
     el('div', { className: 'line' }, add, btn('Add', addTodo, 'go')), all.length && el('div', { className: 'bar', role: 'progressbar', ariaLabel: 'To-dos done today', ariaValueMin: 0, ariaValueMax: all.length, ariaValueNow: done.length }, el('i', { style: `width:${Math.round(100 * done.length / all.length)}%` })), open.length || done.length ? null : el('p', { className: 'empty', textContent: 'Nothing to do. Add your first one above.' }), open.length && list(...open.map(todo)), done.length && title('Done today'), done.length && list(...done.map(todo))]; },
   'Focus': () => { const f = d.life.focus; return f ? [f.kind === 'work' ? 'Only Claude and meetings can interrupt you' : 'Your short rest', el('div', { id: 'left' }), el('p', { className: 'mid', textContent: f.kind === 'work' ? 'left to focus' : 'left to rest' }), btn('Stop the timer', () => life('unfocus', {}, 'Stopped', 'idle'))]
     : ['The robot holds back popups until the time is up', el('div', { className: 'cards' }, ...[15, 25, 45, 60].map(m => el('button', { onclick: () => life('focus', { minutes: m }, `${m} minutes. Let's go!`, 'focus') }, el('span', { style: 'font-size:30px;line-height:1', textContent: m }), el('small', { textContent: 'minutes' }))))]; },
@@ -170,13 +178,14 @@ const VIEWS = {
   'Outfits': () => { const L = d.life; return [`${L.coins} coins. Finish to-dos and focus time to earn more`, el('div', { className: 'cards' }, ...Object.entries({ glasses: 'Glasses', cap: 'Cap', bow: 'Bow tie', headphones: 'Headphones', crown: 'Crown' }).map(([k, t]) => {
     const has = L.owned.includes(k), on = L.worn === k, b = el('button', { innerHTML: icon(k), onclick: () => on ? life('wear', { item: '' }, 'Back to plain me', 'idle') : !has && L.coins < L.shop[k] ? say(`${L.shop[k] - L.coins} more coins needed`, 'guilty') : life('wear', { item: k }, 'How do I look?', 'proud', 'spin') }, el('span', { textContent: t }), el('small', { textContent: on ? 'Wearing' : has ? 'Yours' : `${L.shop[k]} coins` })); b.ariaPressed = String(on); return b; }))]; },
   'On screen': () => ['What your phone shows', list(...['claude', 'stats', 'app', 'visit'].map(option))],
-  'Popups and sound': () => ['How much popups tell, and how loud it is', title('Popups'), list(option('mail'), option('chat')), title('Sound'), list(option('sound'), option('voice'))],
+  'Popups and sound': () => ['How much popups tell, and how loud it is', title('Popups'), list(option('mail'), option('mailtime'), option('chat')), title('Mail text'), list(option('reader'), row('What it does', null, 'It says in one line what a mail wants, and writes a first answer you send yourself. Only the one you choose gets the text')), title('Sound'), list(option('sound'), option('voice'))],
   'About me': () => { const m = d.life.me, f = {}, error = el('p', { className: 'wrong', textContent: 'Not saved. Try again', hidden: true }); error.setAttribute('role', 'alert');
     const field = (k, label, o, small) => row(label, f[k] = el('input', { value: m[k] || '', ariaLabel: label, ...o }), small);
     const [bm, bd] = (m.birthday || '').split('-'), pick = (label, items, v) => { const s = el('select', { ariaLabel: label }, el('option', { value: '', textContent: label }), ...items.map((t, i) => el('option', { value: i + 1, textContent: t }))); s.value = v || ''; return s; };
     const month = pick('Month', Array.from({ length: 12 }, (_, i) => new Date(2024, i, 1).toLocaleDateString('en-IN', { month: 'long' })), bm), day = pick('Day', Array.from({ length: 31 }, (_, i) => i + 1), bd);
     return ['The robot uses this to greet you', list(field('name', 'Your name', { maxLength: 40 }), field('city', 'City for the weather', { maxLength: 40, placeholder: 'Where the laptop is' }), row('Birthday', el('div', { className: 'times' }, day, month)), row('Bedtime', timeBox(f.bed = el('input', { type: 'time', value: m.bed, ariaLabel: 'Bedtime' })))), error,
-      el('div', { className: 'line', style: 'margin-top:16px' }, btn('Save', async () => { error.hidden = true; if (!await life('me', { birthday: month.value && day.value ? `${month.value}-${day.value}` : '', ...Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value.trim()])) }, "Got it. I'll remember that", 'shy')) error.hidden = false; }, 'go'))]; },
+      el('div', { className: 'line', style: 'margin-top:16px' }, btn('Save', async () => { error.hidden = true; if (!await life('me', { birthday: month.value && day.value ? `${month.value}-${day.value}` : '', ...Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value.trim()])) }, "Got it. I'll remember that", 'shy')) error.hidden = false; }, 'go')),
+      title('What it remembers'), el('div', { className: 'line' }, fact, btn('Keep', addFact, 'go')), (d.life.facts || []).length && list(...d.life.facts.map(f => row(f.text, el('button', { className: 'bin', title: 'Forget', ariaLabel: `Forget: ${f.text}`, innerHTML: icon('trash'), onclick: () => life('unfact', { id: f.id }, 'Forgotten', 'idle') }))))]; },
 };
 // The key stays on this laptop. It is typed here once and never shown again.
 const keyBox = el('input', { type: 'password', placeholder: 'Paste your Groq key, then press Enter', maxLength: 200, autocomplete: 'off', spellcheck: false, ariaLabel: 'Groq key' });
@@ -192,7 +201,7 @@ VIEWS.Brain = () => { const B = d.brain, on = B.state === 'on', L = B.last, WHO 
     title('Groq key'), !on && el('div', { className: 'line' }, keyBox, btn('Save', () => saveKey(), 'go')), keyNote && el('p', { className: 'wrong', role: 'alert', textContent: keyNote }), B.state === 'refused' && !keyNote && el('p', { className: 'wrong', textContent: 'Groq no longer accepts the saved key. Paste a new one.' }),
     on ? list(row('Saved on this laptop', btn('Remove', () => saveKey('')), 'It is never shown again and never sent to your phone')) : el('p', { className: 'tip' }, 'Make a free key at ', el('a', { href: 'https://console.groq.com/keys', target: '_blank', rel: 'noopener', textContent: 'console.groq.com/keys' }), '. It is tried first, then kept only on this laptop.'),
     title('Who answers'), list(row('Plain commands', el('span', { textContent: 'Always on' }), 'Water, focus, to-dos, music, apps. No AI, works at once'), ...B.models.map(m => row(MODEL[m.id]?.[0] || m.id, el('span', { textContent: !on ? 'Needs the key' : m.rests ? 'Resting' : m.left === null ? 'Ready' : `${m.left} of ${m.limit} left today` }), MODEL[m.id]?.[1])), row('Claude', el('span', { textContent: 'Backup' }), 'Talks when Groq cannot. It does not use tools')),
-    title('What Groq gets'), list(option('brain'), row('Always', null, 'Your question, open to-dos, water, focus, time at the laptop, meal times, bedtime and weather. Not your sleep, movement, workouts, meals, medicine, name, city or birthday')),
+    title('What Groq gets'), list(option('brain'), row('Always', null, 'Your question, open to-dos with their dates, what you told it to remember, water, focus, time at the laptop, meal times, bedtime and weather. Not your sleep, movement, workouts, meals, medicine, name, city or birthday')),
     L && title('Last job'), L && list(row(WHO[L.by] || MODEL[L.by]?.[0] || 'Groq', el('span', { textContent: `${(L.ms / 1000).toFixed(1)} s` }), `${L.steps} step${L.steps === 1 ? '' : 's'}, ${L.calls} question${L.calls === 1 ? '' : 's'} to Groq`))]; };
 const timeOf = v => { const [h, m] = v.split(':'); return cfg().hours === '24' ? v : `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`; };
 const timeBox = i => { const s = el('span', { textContent: i.value && timeOf(i.value) }); i.addEventListener('blur', () => { s.textContent = i.value && timeOf(i.value); }); return el('label', { className: 'time' }, i, s); };

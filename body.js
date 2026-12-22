@@ -6,8 +6,9 @@ const MEALS = ['breakfast', 'lunch', 'snacks', 'dinner'], ATE = ['well', 'small'
 const whole = (v, from, to) => Number.isInteger(v) && v >= from && v <= to, trim = (o, n) => Object.fromEntries(Object.entries(o).slice(-n));
 
 module.exports = function createBody(file) {
+  const START = { goal: 0, coffee: '', travel: 15, meds: [], sick: '', log: [], meals: {}, events: {} };
   let d = {}; try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch {}
-  d = { goal: 0, coffee: '', travel: 15, meds: [], sick: '', log: [], meals: {}, events: {}, ...d };
+  d = { ...structuredClone(START), ...d };
   const save = () => { if (file) try { fs.writeFileSync(file, JSON.stringify(d)); } catch (e) { console.error('body:', e.message); } };
   const add = (now, kind, more) => { d.log = [...d.log, { at: Math.max(now, (d.log.at(-1)?.at || 0) + 1), day: dayOf(now), kind, ...more }].slice(-1500); };
   const med = b => d.meds.find(m => m.id === b.id);
@@ -24,6 +25,7 @@ module.exports = function createBody(file) {
     set: (b, now) => { const name = clean(String(b.name ?? ''), 30); if (!name || !whole(b.sets, 1, 20) || !whole(b.reps, 1, 100) || !(b.kg >= 0 && b.kg <= 500)) return false; add(now, 'set', { name, sets: b.sets, reps: b.reps, kg: Math.round(b.kg * 10) / 10 }); },
     unset: b => { const n = d.log.length; d.log = d.log.filter(x => x.at !== b.id); return n !== d.log.length; },
     ate: (b, now) => { if (!MEALS.includes(b.meal) || !ATE.includes(b.how)) return false; const day = dayOf(now); d.meals = trim({ ...d.meals, [day]: { ...d.meals[day], [b.meal]: b.how } }, 60); },
+    forget: () => { d = structuredClone(START); },
     event: (b, now) => { if (typeof b.id !== 'string' || !b.id || b.id.length > 200 || !EVENT.includes(b.how)) return false; const k = '#' + b.id, was = d.events[k]; d.events = trim({ ...d.events, [k]: b.how }, 60); if (['done', 'short'].includes(b.how) && !['done', 'short'].includes(was)) add(now, 'gym', b.how === 'short' ? { short: true } : {}); },
   };
   return {
