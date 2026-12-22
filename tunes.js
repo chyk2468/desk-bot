@@ -1,4 +1,4 @@
-// Gets one song from your list onto this laptop with yt-dlp, with its picture, and listens to it once: how high each bar stands, where the beat is, and how hard it hits.
+// Gets one song from your list onto this laptop with yt-dlp, with its picture, and listens to it once: how high each bar stands, where the beat is, and what it feels like.
 // yt-dlp and ffmpeg are not part of Desk Bot. Without them the list still works, only nothing is downloaded.
 const fs = require('fs'), path = require('path'), { execFile, spawn } = require('child_process'), clean = require('./feeds/clean.js'), { hear, beat } = require('./beat.js');
 const RATE = 11025, SIZE = 512, HOP = 551, FPS = RATE / HOP, EDGES = [40, 100, 200, 400, 800, 1500, 2600, 4000, 5500], BARS = EDGES.length - 1, LONGEST = 900, YOUTUBE = /^https:\/\/((www|m|music)\.)?(youtube\.com|youtu\.be)\//;
@@ -24,15 +24,23 @@ async function listen(pcm) {
   const full = Array.from({ length: BARS }, (_, b) => top(frames.map(f => f[b]), .97) || 1);
   const bars = frames.map(f => f.map((v, b) => Math.min(35, Math.round(35 * (v / full[b]) ** .65)).toString(36)).join('')).join('');
   const beats = []; for (let t = 5; t * 50 <= loud.length + 249; t += 5) { const b = beat(hear(null, loud.slice(Math.max(0, t * 50 - 400), t * 50), t * 1000), t * 1000); beats.push(b ? [b.bpm, b.ago] : null); await breath(); }
-  return { bars, beats, ...feelOf(frames, loud) };
+  return { bars, beats, sound: feelOf(frames, loud, beats) };
 }
-// Loud, bright and with many sudden hits is hard; quiet, dark and smooth is soft.
-function feelOf(frames, loud) {
-  const level = 20 * Math.log10(mean(loud) + 1e-6), bright = mean(frames.map(f => { const all = f.reduce((a, b) => a + b, 0); return all > .01 ? (f[5] + f[6] + f[7]) / all : 0; }));
+// Numbers that describe one song. They only mean something next to the other songs of the same list: see vibes().
+function feelOf(frames, loud, beats) {
+  const level = 20 * Math.log10(mean(loud) + 1e-6), sum = f => f.reduce((a, b) => a + b, 0), part = pick => mean(frames.map(f => sum(f) > .01 ? sum(pick(f)) / sum(f) : 0));
   const hits = mean(loud.map((v, i) => i < 3 ? 0 : Math.max(0, v - Math.max(loud[i - 1], loud[i - 2], loud[i - 3])))) / (mean(loud) + 1e-6);
-  return { level, bright, hits };
+  // Half and double speed are the same beat to a dancer, so every speed is brought between 80 and 160.
+  const speeds = beats.filter(Boolean).map(b => { let v = b[0]; while (v < 80) v *= 2; while (v >= 160) v /= 2; return v; }), bpm = Math.round(top(speeds, .5)), steady = speeds.filter(v => Math.abs(v - bpm) < 3).length / (beats.length || 1);
+  return Object.fromEntries(Object.entries({ level, bright: part(f => f.slice(5)), bass: part(f => f.slice(0, 2)), hits, bpm, steady }).map(([k, v]) => [k, Math.round(v * 1000) / 1000]));
 }
-
+const VIBES = ['chill', 'groove', 'bass', 'hype'];
+// Which vibe each song has, by its place among your own songs: modern songs are all loud, so fixed limits would call every one of them the same.
+function vibes(list) {
+  const rank = k => { const all = list.map(s => s[k]); return list.map(s => all.length < 2 ? .5 : (all.filter(v => v < s[k]).length + (all.filter(v => v === s[k]).length - 1) / 2) / (all.length - 1)); }, R = Object.fromEntries(['level', 'bright', 'bass', 'hits', 'bpm', 'steady'].map(k => [k, rank(k)]));
+  const push = list.map((_, i) => .35 * R.level[i] + .25 * R.bright[i] + .2 * R.bpm[i] + .2 * R.hits[i]), order = push.map(v => list.length < 2 ? .5 : push.filter(x => x < v).length / (list.length - 1));
+  return list.map((_, i) => { const score = { hype: order[i], groove: .7 * R.steady[i] + .3 * R.hits[i], bass: R.bass[i], chill: 1 - order[i] }; return { kind: Object.keys(score).reduce((a, b) => score[b] > score[a] + 1e-9 ? b : a), energy: Math.round(order[i] * 100) }; });
+}
 
 const run = (file, args, timeout) => new Promise(done => execFile(file, args, { windowsHide: true, timeout, maxBuffer: 4e6, env: { ...process.env, PYTHONIOENCODING: 'utf-8' } }, (e, out, err) => done({ e, out: String(out), err: String(err) })));
 const read = file => new Promise((ok, no) => {
@@ -61,14 +69,12 @@ async function fromFile(file, out) {
   const tags = (await run('ffmpeg', ['-v', 'error', '-i', file, '-f', 'ffmetadata', '-'], 15e3)).out, tag = k => new RegExp(`^${k}=(.*)$`, 'im').exec(tags)?.[1].replace(/\\(.)/g, '$1') || '';
   return { title: tidy(tag('title') || path.parse(file).name), artist: clean(tag('artist'), 60) };
 }
+async function keep(pcm, out) { const { sound, ...look } = await listen(pcm); fs.writeFileSync(out + '.json', JSON.stringify({ fps: FPS, ...look })); return sound; }
+// Listens again to a song that is here already.
+const again = async out => keep(await read(out + '.m4a'), out);
 // Makes out.m4a, out.json and, when there is a picture, out.jpg.
 async function get(song, out, file) {
   const about = await (file ? fromFile(file, out) : fromWeb(song, out)); let pcm; try { pcm = await read(out + '.m4a'); } catch (e) { throw new Trouble(e.code === 'ENOENT' ? 'tools' : 'file'); }
-  const { bars, beats, ...feel } = await listen(pcm); fs.writeFileSync(out + '.json', JSON.stringify({ fps: FPS, bars, beats }));
-  return { ...about, dur: Math.round(pcm.length / RATE * 1000), kind: kindOf(feel), art: fs.existsSync(out + '.jpg') };
+  return { ...about, dur: Math.round(pcm.length / RATE * 1000), sound: await keep(pcm, out), art: fs.existsSync(out + '.jpg') };
 }
-const KINDS = ['soft', 'medium', 'hard'];
-function kindOf({ level, bright, hits }) { const n = scoreOf({ level, bright, hits }); return n < .3 ? 'soft' : n < .58 ? 'medium' : 'hard'; }
-const share = (v, from, to) => Math.max(0, Math.min(1, (v - from) / (to - from)));
-const scoreOf = f => .45 * share(f.level, -30, -11) + .3 * share(f.bright, .03, .3) + .25 * share(f.hits, .02, .12);
-module.exports = { get, listen, read, tidy, kindOf, scoreOf, KINDS, RATE, BARS };
+module.exports = { get, again, listen, read, tidy, vibes, VIBES, RATE, BARS };

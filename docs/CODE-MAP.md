@@ -49,7 +49,8 @@ The port is 4747. If it is taken at the first start, it is 4757, 4767 or 4777, a
 | `gmail.js` | Google sign-in; reads mail and calendar, can never send |
 | `mailbox.js` | Which mail to show, what is for later, one line and a first answer for each |
 | `songs.js` | Your list of songs, your own files, and what to play now |
-| `tunes.js` | Gets one song ready: sound, picture, bars, beat, and soft, medium or hard |
+| `tunes.js` | Gets one song ready: sound, picture, bars, beat, and what it feels like (chill, groove, bass or hype) |
+| `jukebox.js` | Plays your songs through the laptop's speakers; the phone is the remote |
 
 ## The laptop
 

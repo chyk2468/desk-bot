@@ -132,7 +132,7 @@ body:has(.sheet:not([hidden])) :is(#ui, #pager, #unmute, #play) { visibility: hi
 #track { flex: 1; min-width: 0; text-shadow: 0 1px 14px var(--shade); } #track h2 { font-size: 27px; line-height: 1.14; font-weight: 700; letter-spacing: -.026em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; padding-bottom: .12em; } #track p { margin-top: 2px; font-size: 18px; color: var(--dim); }
 #bar { height: 6px; border-radius: 9px; background: rgb(255 255 255 / .26); overflow: hidden; margin-top: 16px; } #bar i { display: block; height: 100%; background: var(--ink); transform-origin: 0 0; transform: scaleX(0); }
 #times { display: flex; justify-content: space-between; margin-top: 6px; font-size: 13px; font-weight: 500; color: var(--dim); font-variant-numeric: tabular-nums; }
-#keys { display: flex; justify-content: space-between; align-items: center; margin: 6px -8px 0; } #keys button { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; } #keys .i { width: 34px; height: 34px; fill: currentColor; } #keys .mid .i { width: 46px; height: 46px; }
+#keys { display: flex; justify-content: space-between; align-items: center; margin: 6px -8px 0; } #keys button { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; } #keys .i { width: 34px; height: 34px; fill: currentColor; } #keys .mid .i { width: 46px; height: 46px; } #keys [hidden] { display: none; } #keys .vol .i { width: 26px; height: 26px; fill: none; opacity: .8; }
 
 #beat { display: flex; align-items: flex-end; gap: 5px; height: 44px; margin-top: 10px; } #beat[hidden] { display: none; } #beat i { flex: 1; height: 100%; border-radius: 4px; background: var(--ink); transform-origin: 50% 100%; transform: scaleY(.06); }
 .mine #cover { width: 176px; height: 176px; } .mine #track h2 { font-size: 23px; -webkit-line-clamp: 2; } .mine #track p { font-size: 16px; } .mine #bar { margin-top: 10px; } .mine #times { margin-top: 3px; } .mine #keys { margin-top: 0; justify-content: space-around; } .mine #keys button { width: 52px; height: 52px; }
@@ -243,6 +243,7 @@ textarea { width: 100%; min-height: 150px; border-radius: 18px; border: 0; backg
   #play-b.many button { width: calc((100% - 18px) / var(--up)); } .count { grid-template-columns: 112px 1fr; gap: 16px; } .count .ring, .count .ring svg { width: 112px; } .count .ring b { line-height: 112px; font-size: 46px; } .count h3 { font-size: 23px; } .week { gap: 4px; flex-wrap: wrap; } .week p { flex: 1 0 100%; text-align: left; } .one .btns, .med { flex-wrap: wrap; } .one .btns button { flex: 1 0 auto; } .med input:not([type=time]) { flex: 1 0 100%; } .med input[type=time] { flex: 1; } .med .go { flex: 0 0 110px; }
   .three { grid-template-columns: 1fr; } .three > div { display: grid; grid-template-columns: 1fr 170px; align-items: center; padding: 6px 8px 6px 16px; text-align: left; font-size: 17px; } .three span { font-size: 17px; } .three div div { margin: 0; text-align: center; }
   .shell, .flip .shell { flex-direction: column; gap: 0; } .page::before, #bot { flex: 0 0 47%; } .in, #side { margin-top: 0; min-height: 0; } #now { grid-template-columns: 1fr; gap: 14px; } #stats { justify-content: space-around; } .shell .top { flex-wrap: wrap; gap: 2px 12px; } .shell .top h1 { flex: 1; } .shell .top .hint { order: 3; flex: 1 0 100%; justify-content: flex-start; } #date span + span { display: none; }
+  .mine #cover { width: 112px; height: 112px; } .mine #track h2 { font-size: 20px; } .mine #track p { font-size: 14px; } .mine #keys button { width: 44px; } .mine #keys .i { width: 28px; } .mine #keys .mid .i { width: 38px; } #mix { gap: 5px; } #mix button { font-size: 14px; padding: 0; white-space: nowrap; }
   #cover { width: 130px; height: 130px; } #dial { width: 130px; } #song, #limits { gap: 18px; } #legend b { font-size: 32px; } #sources { grid-template-columns: 1fr; }
   #apps { gap: 16px 0; } .app { width: 33%; } .app .tile { width: 92px; height: 92px; }
   #sheet { grid-template: auto auto 1fr / 1fr; gap: 10px; } #tabs { flex-direction: row; overflow: auto hidden; }
@@ -302,8 +303,8 @@ textarea { width: 100%; min-height: 150px; border-radius: 18px; border: 0; backg
   <section class="page shell" id="p-music" aria-label="Music" hidden><div class="in">
     <div class="top"><h1>Music</h1><div class="hint"><span class="two-line"></span></div><div class="clk" aria-hidden="true"></div></div>
     <div id="song"><div id="cover"></div><div id="track"><h2></h2><p class="one-line"></p><div id="beat" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div id="bar"><i></i></div><div id="times"><span></span><span></span></div>
-      <div id="keys"><button aria-label="Previous song" data-k="back" data-i="Previous song"></button><button class="mid" aria-label="Play or pause" data-k="play"></button><button aria-label="Next song" data-k="next" data-i="Next song"></button></div></div></div>
-    <div id="mix" role="group" aria-label="Play your songs"><button data-m="">For now</button><button data-m="soft">Soft</button><button data-m="medium">Medium</button><button data-m="hard">Hard</button><button class="round" id="mine" aria-label="My songs" data-i="menu"></button></div>
+      <div id="keys"><button class="vol" aria-label="Quieter" data-k="quieter" data-i="Quieter" hidden></button><button aria-label="Previous song" data-k="back" data-i="Previous song"></button><button class="mid" aria-label="Play or pause" data-k="play"></button><button aria-label="Next song" data-k="next" data-i="Next song"></button><button class="vol" aria-label="Louder" data-k="louder" data-i="Louder" hidden></button></div></div></div>
+    <div id="mix" role="group" aria-label="Play your songs"><button data-m="">For you</button><button data-m="chill">Chill</button><button data-m="groove">Groove</button><button data-m="bass">Bass</button><button data-m="hype">Hype</button><button class="round" id="mine" aria-label="My songs" data-i="menu"></button></div>
   </div></section>
 </main>
 <div id="shell" class="shell"><button id="bot" aria-label="Say hi to the robot"></button><div id="side">
@@ -562,16 +563,16 @@ const clockOf = ms => `${Math.floor(ms / 60e3)}:${String(Math.floor(ms / 1000 % 
 function drawMusic() {
   const m = online() ? st.music : null, page = $('#p-music'), show = !!m || !!st?.paired || (!page.hidden && here === 'music'); // Never vanishes while you look at it.
   if (page.hidden === show) { const at = here; page.hidden = !show; goTo(at, 'instant'); }
-  once('song', m && [m.id, m.title, m.artist, m.album, m.playing, !!m.dur, m.own, m.loading] || [songList.length > 0], () => {
-    page.classList.toggle('paused', !m?.playing); $('#track h2').textContent = m ? m.title : songList.length ? 'What do you want to hear?' : 'Your songs go here'; $('#track p').textContent = m ? m.loading ? 'One moment…' : [m.artist, m.album].filter(Boolean).join(' · ') : songList.length ? 'Pick one below' : 'Add some on the laptop';
-    page.classList.toggle('mine', !!m?.own); $('#beat').hidden = !m?.own;
+  once('song', m && [m.id, m.title, m.artist, m.album, m.playing, !!m.dur, m.own, m.loading, m.kind, m.problem] || [songList.length > 0], () => {
+    page.classList.toggle('paused', !m?.playing); $('#track h2').textContent = m ? m.title : songList.length ? 'What do you want to hear?' : 'Your songs go here'; $('#track p').textContent = m ? m.problem ? 'The laptop needs ffmpeg to play this' : m.loading ? 'One moment…' : [m.artist, m.album, VIBE[m.kind], m.bpm && m.bpm + ' BPM'].filter(Boolean).join(' · ') : songList.length ? 'Pick one below' : 'Add some on the laptop';
+    page.classList.toggle('mine', !!m?.own); $('#beat').hidden = !m?.own; for (const b of document.querySelectorAll('#keys .vol')) b.hidden = !m?.own;
     $('#keys').hidden = !m; $('#times').hidden = $('#bar').hidden = !m?.dur; // Some players don't tell the position.
     $('#keys .mid').innerHTML = icon(m?.playing ? 'pause' : 'Play / pause');
   });
-  drawCover(m); drawMusicTime(); drawMix(); if (own) moveBars();
+  drawCover(m); drawMusicTime(); drawMix(); if (st?.tune?.id) moveBars();
 }
 function drawMusicTime() {
-  const m = st?.music; if (!m?.dur || here !== 'music') return; const at = Math.min(m.dur, m.own ? player.currentTime * 1000 : (m.pos || 0) + (m.playing ? Date.now() - gotAt : 0)), [a, b] = $('#times').children;
+  const m = st?.music; if (!m?.dur || here !== 'music') return; const at = Math.min(m.dur, (m.pos || 0) + (m.playing && !m.loading ? Date.now() - gotAt : 0)), [a, b] = $('#times').children;
   $('#bar i').style.transform = `scaleX(${at / m.dur})`; a.textContent = clockOf(at); b.textContent = '-' + clockOf(m.dur - at);
 }
 // The picture needs the phone's token, so it can't be a plain <img src>. The old one is freed when the song changes.
@@ -594,49 +595,34 @@ async function drawCover(m) {
 }
 
 // ---- Your songs ----
-// They are kept on the laptop and this phone plays them. The same player is used all the time, because an iPhone only lets a player go on by itself after you tapped once.
-const player = new Audio(), SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='; let own = null, songList = [], songsAt = null, played = [], mix = '', shape = null, tuneNo = 0, counted = false, songUrl = '', woken = false, onSongs = null, dancing = 0;
-const wake = () => { if (woken) return; woken = true; player.src = SILENCE; player.play().catch(() => {}); }, singing = () => !!own && (own.loading || !player.paused);
-const songAsk = async b => { const r = await send('/api/songs', b); if (!r.ok) throw 0; return r.json(); };
+// The laptop plays them through its own speakers (jukebox.js). This phone is the remote: st.tune says what is on.
+let songList = [], songsAt = null, shape = null, shapeFor = '', onSongs = null, dancing = 0;
+const VIBE = { chill: 'Chill', groove: 'Groove', bass: 'Bass', hype: 'Hype' }, singing = () => !!st?.tune?.playing;
+const songAsk = async b => { const r = await send('/api/songs', b); if (!r.ok) throw r.status; return r.json(); };
 async function readSongs() { if (!st?.paired || st.songs === songsAt) return; const at = songsAt = st.songs; try { songList = await songAsk({ did: 'list' }); onSongs?.(); render(); } catch { if (songsAt === at) songsAt = null; } }
-// The song looks like any other music to the rest of the page, so the robot dances to it too.
+const tunePos = () => { const t = st?.tune; return t?.id ? Math.min(t.dur, t.pos + (t.playing && !t.loading ? Date.now() - gotAt : 0)) : 0; };
+// Your song looks like any other music to the rest of the page, so the robot dances to it too.
 function tuneIn() {
-  if (!st || !own || !singing() && st.music?.playing && !st.music.own) return; // Yours is paused and the laptop plays: show the laptop.
-  const at = player.currentTime * 1000, k = Math.max(1, Math.floor(at / 5000)), b = shape?.beats?.[k - 1], gap = b && 60000 / b[0]; // The k-th beat was measured at second 5 * k.
-  st.music = { id: own.id, title: own.name, artist: own.artist, art: own.art, dur: own.dur, pos: at, playing: singing(), own: true, loading: own.loading }; st.beat = b && !player.paused ? { bpm: b[0], ago: ((b[1] + at - k * 5000) % gap + gap) % gap, size: .6 } : null;
+  const t = st?.tune; if (!t?.id || !t.playing && st.music?.playing && !st.music.own) return; // Yours is paused and something else plays: show that.
+  if (shapeFor !== t.id) { shapeFor = t.id; shape = null; send0('/api/song?part=bars&id=' + encodeURIComponent(t.id)).then(async r => { if (!r.ok) throw 0; const look = await r.json(); if (shapeFor === t.id) { shape = look; tuneIn(); render(); } }).catch(() => { if (shapeFor === t.id) shapeFor = ''; }); }
+  const at = tunePos(), k = Math.max(1, Math.floor(at / 5000)), b = shape?.beats?.[k - 1], gap = b && 60000 / b[0]; // The k-th beat was measured at second 5 * k.
+  st.music = { ...t, own: true }; if (b && t.playing && !t.loading) st.beat = { bpm: b[0], ago: ((b[1] + at - k * 5000) % gap + gap) % gap, size: .6 };
 }
-const redraw = () => { tuneIn(); render(); bot?.tempo?.(st?.beat && !scene ? st.beat.bpm : 0, performance.now() - (st?.beat?.ago || 0), st?.beat?.size); moveBars(); };
-async function playSong(id) {
-  wake(); const s = songList.find(s => s.id === id), me = ++tuneNo; if (!s) return; player.pause(); own = { ...s, loading: true }; shape = null; counted = false; if (played.at(-1) !== id) played = [...played, id].slice(-40); redraw();
-  try {
-    const [sound, look] = await Promise.all(['audio', 'bars'].map(async p => { const r = await send0(`/api/song?part=${p}&id=${encodeURIComponent(id)}`); if (!r.ok) throw 0; return p === 'bars' ? r.json() : r.blob(); })); if (me !== tuneNo) return;
-    URL.revokeObjectURL(songUrl); player.src = songUrl = URL.createObjectURL(sound); shape = look; own.loading = false; await player.play();
-  } catch (e) { if (me !== tuneNo) return; if (e?.name !== 'NotAllowedError') { own = null; if (st) st.music = null; perform('worried', 'That song did not start. Try again', 4000); } else own.loading = false; }
-  redraw();
-}
-// kind: soft, medium, hard, or '' for what fits this time of the day. Gives back whether there is something to play.
-async function playMix(kind = '') {
-  wake(); mix = kind; drawMix(); let id = null; try { id = (await songAsk({ did: 'pick', kind, avoid: played })).id; } catch { return perform('worried', "I can't reach your songs", 4000), false; }
-  if (id) { playSong(id); return true; } perform('shy', kind ? `No ${kind} songs yet` : songList.length ? 'Your songs are not ready yet' : 'Add songs in the laptop window first', 4500); return false;
-}
+// Tells the laptop's player something. Gives back whether it could.
+async function remote(b) { try { songList = await songAsk(b); return true; } catch (e) { if (e !== 400) perform('worried', "I can't reach the laptop", 4000); return e === 400 ? false : null; } }
+// kind: a vibe, or '' for what fits you at this time of the day.
+async function playMix(kind = '') { if (await remote({ did: 'mix', kind }) === false) perform('shy', !hasSongs() ? songList.length ? 'Your songs are not ready yet' : 'Add songs in the laptop window first' : kind ? `No ${VIBE[kind]} songs yet` : 'This laptop cannot play them', 4500); }
 const hasSongs = () => songList.some(s => s.state === 'ready'), music = () => { stopPlay(); goTo('music'); playMix(); };
-function tuneKey(k) {
-  if (k === 'next') return playMix(mix); if (k === 'back') { if (player.currentTime > 4 || played.length < 2) { player.currentTime = 0; return redraw(); } played.pop(); return playSong(played.at(-1)); }
-  if (own.loading) return; player.paused ? player.play().catch(() => {}) : player.pause();
-}
-for (const e of ['play', 'pause', 'seeked']) player.addEventListener(e, () => { if (own && !own.loading) redraw(); });
-player.addEventListener('ended', () => { if (own && !own.loading) playMix(mix); });
-player.addEventListener('timeupdate', () => { if (own && !own.loading && !counted && player.currentTime > Math.min(30, own.dur / 2000)) { counted = true; songAsk({ did: 'heard', id: own.id }).catch(() => {}); } });
 // The bars show the real low to high sounds of this moment, from the laptop's one look at the song. They are small and you asked for them, so they also move with "reduce motion".
 function moveBars() {
   if (dancing) return; const bars = [...$('#beat').children], now = bars.map(() => .06);
   (function step() {
-    const on = own && shape && !player.paused && here === 'music' && !document.hidden, n = bars.length, f = on ? Math.floor(player.currentTime * shape.fps) * n : 0; let still = true;
+    const on = shape && singing() && !st.tune.loading && here === 'music' && !document.hidden, n = bars.length, f = on ? Math.floor(tunePos() / 1000 * shape.fps) * n : 0; let still = true;
     bars.forEach((b, i) => { const to = on ? Math.max(.06, (parseInt(shape.bars[f + i], 36) || 0) / 35) : .06, v = now[i] + (to - now[i]) * (to > now[i] ? .55 : .16); if (Math.abs(v - now[i]) > .002) { still = false; b.style.transform = `scaleY(${v.toFixed(3)})`; } now[i] = v; });
     dancing = on || !still ? requestAnimationFrame(step) : 0;
   })();
 }
-const drawMix = () => { for (const b of document.querySelectorAll('#mix [data-m]')) b.ariaPressed = String(!!own && b.dataset.m === mix); };
+const drawMix = () => { for (const b of document.querySelectorAll('#mix [data-m]')) b.ariaPressed = String(!!st?.tune?.id && b.dataset.m === st.tune.mix); };
 $('#mix').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'mine') return songsPage(); playMix(b.dataset.m); };
 
 // ---- Connections ----
@@ -843,7 +829,7 @@ async function poll() {
     st = await r.json(); misses = 0; gotAt = Date.now(); tuneIn(); readSongs();
     if (version && st.v !== version) {
       // Refresh only once the laptop has settled (a refresh during a restart leaves the phone on a dead page) and nothing is open.
-      version = st.v; setTimeout(async function again() { try { if (occupied() || singing() || !(await fetch('/?check')).ok || !(await fetch('/bot.js')).ok || !(await fetch('/sfx.js')).ok || !(await fetch('/icons.js')).ok || !(await fetch('/mind.js')).ok || !(await fetch('/meals.js')).ok || !(await fetch('/options.js')).ok || !(await fetch('/moves.js')).ok || !(await fetch('/when.js')).ok || !(await fetch('/sky.js')).ok || occupied()) throw 0; location.reload(); } catch { setTimeout(again, 4000); } }, 6000);
+      version = st.v; setTimeout(async function again() { try { if (occupied() || !(await fetch('/?check')).ok || !(await fetch('/bot.js')).ok || !(await fetch('/sfx.js')).ok || !(await fetch('/icons.js')).ok || !(await fetch('/mind.js')).ok || !(await fetch('/meals.js')).ok || !(await fetch('/options.js')).ok || !(await fetch('/moves.js')).ok || !(await fetch('/when.js')).ok || !(await fetch('/sky.js')).ok || occupied()) throw 0; location.reload(); } catch { setTimeout(again, 4000); } }, 6000);
     }
     bot?.tempo?.(st.beat && !scene ? st.beat.bpm : 0, performance.now() - (st.beat?.ago || 0), st.beat?.size);
     version = st.v; sync(); flushBody(); if (mind.notice(st, Date.now(), cfg.mail !== 'off', cfg.chat !== 'off', cfg.mailtime !== 'two')) chime(); greet();
@@ -1193,12 +1179,12 @@ function mindPage() {
 const breathePage = back => panel('Breathe for how long?', [1, 3, 5].map(m => [`${m} min`, solo(() => breathe(m)), 'big']), back);
 const faces = () => [1, 2, 3, 4, 5].map(n => [FEEL[n], () => rate(n), '', 'mood-' + n]);
 async function rate(n) {
-  const music = n < 3 && hasSongs() && !singing(); if (music) playMix(); // Your own music, right away. It starts from this tap.
+  const music = n < 3 && hasSongs() && !singing(); if (music) playMix(); // Your own music, right away, on the laptop.
   const F = await felt({ did: 'mood', n }) || {}, undo = () => { felt({ did: 'mood', n: 0 }); perform('idle', 'Okay, taken back', 2500); };
   if (n > 2) { const words = ['', '', '', 'Okay is fine too', "I'm glad", 'Wonderful!'][n]; return F.good ? perform('relieved', words, 5000, undo) : perform(n === 5 ? 'laugh' : 'relieved', `${words}. One good thing from today?`, 60000, null, [['Write it down', goodPage, 'go'], ['Not now', () => perform('shy', 'Okay. See you tomorrow', 3500)]]); }
   // A hard day: something good you wrote before, or a person when many days were hard.
   const old = (F.goods || []).filter(g => g.day !== F.today).at(-1), words = F.heavy ? 'It has been hard for some days. Talking to someone can really help' : `${n === 1 ? "I'm sorry it was so hard" : 'Some days are heavy'}. ${old ? `You wrote ${dayName(old.day)}: “${short(old.text, 46)}”` : "I'm here with you"}`;
-  perform('hug', words, 120000, null, [...(music ? [['Pause music', () => { player.pause(); perform('hug', "I'm here with you", 6000); }]] : []), ['Breathe', () => breathe(1), F.heavy ? '' : 'go'], ...(music ? [] : [['Stay with me', () => still(30)]]), ['Talk to someone', () => talkPage(), F.heavy ? 'go' : '']]);
+  perform('hug', words, 120000, null, [...(music ? [['Pause music', () => { remote({ did: 'pause' }); perform('hug', "I'm here with you", 6000); }]] : []), ['Breathe', () => breathe(1), F.heavy ? '' : 'go'], ...(music ? [] : [['Stay with me', () => still(30)]]), ['Talk to someone', () => talkPage(), F.heavy ? 'go' : '']]);
 }
 // Quiet: 10 minutes for you, or it just sits here. Claude asks on the laptop instead, and no reminder comes. A tap on the words ends it.
 async function still(min) {
@@ -1281,7 +1267,7 @@ function askPage() {
   // The page stays open and only its words change, so the steps don't jump.
   const show = (title, back, ...kids) => { if ($('#play').hidden) return page(title, back, ...kids); $('#play-t').textContent = title; $('#play-back').hidden = !back; $('#play-back').onclick = back; $('#play-b').className = 'one'; $('#play-b').replaceChildren(...kids); };
   const go = async words => {
-    const q = (words || box.value).trim(), free = /^i(?: have|'ve got|’ve got) (\d{1,2}) ?min/i.exec(q); if (!q) return; const tune = /^play(?: some| my| me)*(?: (soft|medium|hard))? (?:music|songs?)$/i.exec(q);
+    const q = (words || box.value).trim(), free = /^i(?: have|'ve got|’ve got) (\d{1,2}) ?min/i.exec(q); if (!q) return; const tune = /^play(?: some| my| me)*(?: (chill|groove|bass|hype))? (?:music|songs?)$/i.exec(q);
     if (hasSongs() && tune) { stopPlay(); goTo('music'); return void playMix((tune[1] || '').toLowerCase()); } if (LOW.test(q) && !URGENT.test(q)) { stopPlay(); return void rate(2); } if (free) { box.value = ''; return freePage(+free[1]); } error.hidden = true; box.blur();
     let id = 0; try { const r = await send('/api/ask', { q }); if (r.ok) id = (await r.json()).id; } catch {}
     if (me !== asking || $('#play').hidden) return; if (!id) { error.textContent = 'I could not send that. Try again'; error.hidden = false; return; }
@@ -1312,8 +1298,8 @@ function laptop() {
   const start = () => { stop(); held = setTimeout(press, 800, 'lock', 'Locked'); }; b.onpointerdown = start; b.onpointerup = b.onpointerleave = b.onpointercancel = stop;
   $('#play-b').append(b);
 }
-// The same list as Songs in the laptop window. A tap plays it here.
-const KINDS = ['soft', 'medium', 'hard'], WHY = { tools: 'The laptop needs yt-dlp and ffmpeg', link: 'Only YouTube links work. Write the name', youtube: 'YouTube says no. Use your own file', file: 'I could not read this file', failed: 'Not found. Tap to try again' };
+// The same list as Songs in the laptop window. A tap plays it on the laptop.
+const KINDS = Object.keys(VIBE), WHY = { tools: 'The laptop needs yt-dlp and ffmpeg', link: 'Only YouTube links work. Write the name', youtube: 'YouTube says no. Use your own file', file: 'I could not read this file', failed: 'Not found. Tap to try again' };
 const songWords = s => s.state === 'ready' ? s.artist || clockOf(s.dur) : s.state === 'getting' ? 'Getting it now…' : WHY[s.why] || 'Waiting its turn';
 function songsPage(back) {
   const box = el('input', { placeholder: 'A song, or its YouTube link', maxLength: 200, enterKeyHint: 'done', ariaLabel: 'New song' }), out = el('div', { className: 'list' }), none = tell('No songs yet. Write the first one, or paste many at once in the laptop window.', 'who');
@@ -1321,13 +1307,15 @@ function songsPage(back) {
   const add = async () => { if (box.value.trim() && await go({ did: 'add', text: box.value })) box.value = ''; }; box.onkeydown = e => { if (e.key === 'Enter') add(); };
   const draw = onSongs = () => {
     if (!out.isConnected) return void (onSongs = null); none.hidden = !!songList.length; out.hidden = !songList.length;
-    out.replaceChildren(...songList.map((s, i) => el('div', {}, el('button', { className: 'item', onclick: () => { if (s.state !== 'ready') return go({ did: 'retry', id: s.id }); stopPlay(); goTo('music'); mix = ''; playSong(s.id); } }, el('span', {}, s.name, el('small', { textContent: songWords(s) }))),
-      ...(s.state === 'ready' ? [el('button', { className: 'pill kind', ariaLabel: `${s.name} is ${s.kind}. Tap to change`, textContent: s.kind[0].toUpperCase() + s.kind.slice(1), onclick: () => go({ did: 'kind', id: s.id, kind: KINDS[(KINDS.indexOf(s.kind) + 1) % 3] }) })] : []),
+    out.replaceChildren(...songList.map((s, i) => el('div', {}, el('button', { className: 'item', onclick: () => { if (s.state !== 'ready') return go({ did: 'retry', id: s.id }); stopPlay(); goTo('music'); if (st?.tune?.id !== s.id) remote({ did: 'play', id: s.id }); else if (!singing()) remote({ did: 'resume' }); } }, el('span', {}, s.name, el('small', { textContent: songWords(s) }))),
+      ...(s.kind ? [el('button', { className: 'pill kind', ariaLabel: `${s.name} is ${VIBE[s.kind]}. Tap to change`, textContent: VIBE[s.kind], onclick: () => go({ did: 'kind', id: s.id, kind: KINDS[(KINDS.indexOf(s.kind) + 1) % KINDS.length] }) })] : []),
       el('button', { className: 'round', ariaLabel: `Remove: ${s.name}`, innerHTML: icon('trash'), onclick: async () => { if (await go({ did: 'remove', id: s.id })) perform('idle', 'Removed', 5000, () => go({ did: 'restore', song: s, at: i })); } }))));
   };
   page('My songs', typeof back === 'function' ? back : null, el('div', { className: 'line' }, box, btn('Add', add, 'go')), none, out); draw();
 }
-$('#keys').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k) st?.music?.own ? tuneKey(k) : press(k); };
+$('#keys').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return; if (k === 'quieter' || k === 'louder') return void send('/api/press', { key: k }).catch(() => {}); st?.music?.own ? remote({ did: k === 'play' ? singing() ? 'pause' : 'resume' : k }) : press(k); };
+// A tap on the line jumps to that place in your song. The line is thin, so near it counts too.
+$('#track').onclick = e => { const m = st?.music, r = $('#bar').getBoundingClientRect(); if (m?.own && m.dur && Math.abs(e.clientY - r.top) < 18 && e.target.closest('button') === null) remote({ did: 'seek', to: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * m.dur / 1000 }); };
 const WEAR = { glasses: 'Glasses', cap: 'Cap', bow: 'Bow tie', headphones: 'Headphones', crown: 'Crown' };
 function shop() {
   const L = st.life; if (!L) return;
