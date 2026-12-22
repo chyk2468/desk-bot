@@ -117,6 +117,7 @@ const AUDIT = `(() => { const W = innerWidth, HH = innerHeight, vis = e => { con
       await c('Network.setCookie', { name: 'job', value: name, url: `http://127.0.0.1:${PORT}` });
       await c('Page.addScriptToEvaluateOnNewDocument', { source: `{ const D = Date, off = ${t} - D.now(); globalThis.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(D.now() + off); } static now() { return D.now() + off; } }; try { localStorage.token = 'x'; localStorage.greeted = '2026-12-22'; localStorage.sized = 1; localStorage.deskbot = ${JSON.stringify(JSON.stringify({ mess: 'off', ...cfg }))}; } catch {} }` });
       await c('Page.navigate', { url: `http://127.0.0.1:${PORT}/${page}` }); await wait(s.OFF ? 11000 : first);
+      for (let i = 0; i < 60 && !(await ev(page === 'app.html' ? '!!d' : '!!st')).result?.value; i++) await wait(i ? 500 : 1500); // a slow computer needs longer to load the page
       if (script === 'NEWMAIL') { s.mail.items.unshift({ id: 'new', from: 'Placement Cell', subject: 'Interview slot confirmed', at: t, unread: true, reply: true, ...s.NEW }); await wait(3800); }
       else if (script) { const r = await ev((page ? '' : 'touchedAt = Date.now();') + script + ';0'); // as if you had just tapped it
         if (r.exceptionDetails) wrong.push(`${name}: ${r.exceptionDetails.exception?.description?.slice(0, 160)}`); await wait(1600 + extra); }
