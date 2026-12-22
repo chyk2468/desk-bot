@@ -1,7 +1,7 @@
 // Run: node mind.test.js   Checks that each feeling has its cause, and that the important one wins.
 const assert = require('assert'), fs = require('fs'), path = require('path');
 const { createMind } = require(fs.existsSync(path.join(__dirname, 'next')) ? './next/mind.js' : './public/mind.js');
-const T = 1e12 + 100e3, S = (o = {}) => ({ id: 'a', state: 'working', kind: 'work', errs: 0, hard: 0, took: 60, fixedAgo: null, errAgo: null, ...o });
+const T = +new Date(2001, 8, 9, 10, 48, 20), S = (o = {}) => ({ id: 'a', state: 'working', kind: 'work', errs: 0, hard: 0, took: 60, fixedAgo: null, errAgo: null, ...o });
 const R = (claude, o = {}) => ({ claude, cpu: 10, battery: 80, plugged: true, idle: 0, app: 'Code', asks: [], waiting: 0, paired: true, pin: true, mail: { state: 'on', items: [] }, ...o });
 // Plays reports one second apart and returns the mood after the last one, plus `later` ms.
 function play(reports, { later = 0, hour = 14, touch } = {}) {
@@ -200,7 +200,7 @@ is('everything missing', play([{ claude: [], weather: null, music: null, news: n
   const pop = (item, t = at(15), o = {}, onTime = true) => { const m = createMind(); m.notice(day(), t, true, true, onTime); m.notice(day(box(item)), t + 1000, true, true, onTime); const g = s => m.decide({ st: day(box(item)), online: true, list: [], now: t + s, hour: new Date(t + s).getHours(), ...o }); g(1000); return g(5000); }, step = (st, t, m = createMind()) => { m.notice(st, t); return m.decide({ st, online: true, list: [], now: t, hour: new Date(t).getHours() }); };
   says('a mail pops up without its words', pop(who('1', { subject: 'Secret' })), 'mail', 'New mail from Asha', { card: 'mail', key: '1' }); assert(!/Secret/.test(pop(who('1', { subject: 'Secret', line: 'Secret' })).say));
   says('somebody who matters: what it says', pop(who('1', { vip: true, line: 'The interview is on Thursday' })), 'mail', 'Asha: The interview is on Thursday'); says('or the subject', pop(who('1', { vip: true })), 'mail', 'Asha: Hi');
-  is('at 3 AM it waits', pop(who('1'), at(3)), 'idle'); is('two moments a day: others wait', pop(who('1'), at(15), {}, false), 'idle'); is('who matters does not', pop(who('1', { vip: true }), at(15), {}, false), 'mail');
+  is('at 3 AM it waits', pop(who('1'), at(3) + 30e3), 'idle'); is('two moments a day: others wait', pop(who('1'), at(15), {}, false), 'idle'); is('who matters does not', pop(who('1', { vip: true }), at(15), {}, false), 'mail');
   { const m = createMind(), st = day(box(mail('1', { from: 'Ravi', unread: false }), mail('2', { from: 'Kiran', unread: false }))), d = step(st, at(11, 5), m); says('mail time at 11', d, 'mail', 'Mail time. Ravi and Kiran wait for your answer', { card: 'mailtime' }); m.later(at(11, 5) + 1000, d.key); is('"Not now" is enough', step(st, at(11, 6), m), 'idle'); says('again at 5 PM', step(st, at(17, 1), m), 'mail', 'Mail time'); is('never in between', step(st, at(14)), 'idle'); }
   // To-dos with a day or a time.
   const T1 = (text, t, o) => ({ id: text, text, done: false, at: t, ...o });
