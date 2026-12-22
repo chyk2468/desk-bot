@@ -26,12 +26,16 @@ module.exports = function createCare(file) {
     } else d.moves = Math.min(20, (d.moves || 0) + 1);
   }
 
+  // Starts when you first touch the laptop, or first tell the phone something, whichever comes first.
+  function newDay(now) {
+    const past = [...d.past || [], ...(d.day ? [{ day: d.day, drinks: d.drinks || 0, moves: d.moves || 0, sat: Math.round((d.sat || 0) / MIN), sleep: d.sleep?.min ? d.sleep : null }] : [])].slice(-35);
+    d = { past, day: day(now), drinks: 0, first: now, workSince: now, seen: d.seen, used: d.used, ...(d.sleep && now - d.sleep.to < 3 * HOUR && { sleep: d.sleep }) }; save();
+  }
   // o.bed: your bedtime. o.sick: unwell today, so water comes every hour. o.guess: this laptop cannot tell whether you are there, so nothing is worked out from pauses.
   function tick(now, idle, errs = 0, o = {}) {
     if (idle == null) return view;
     const here = idle < AWAY, hour = new Date(now).getHours();
-    if (d.day !== day(now)) { if (!here) return view; const past = [...d.past || [], ...(d.day ? [{ day: d.day, drinks: d.drinks || 0, moves: d.moves || 0, sat: Math.round((d.sat || 0) / MIN), sleep: d.sleep?.min ? d.sleep : null }] : [])].slice(-35);
-      d = { past, day: day(now), drinks: 0, first: now, workSince: now, seen: d.seen, used: d.used, ...(d.sleep && now - d.sleep.to < 3 * HOUR && { sleep: d.sleep }) }; save(); }
+    if (d.day !== day(now)) { if (!here) return view; newDay(now); }
     if (here) { const used = now - idle * 1000; if (d.used && used - d.used >= AWAY * 1000 && !o.guess) { away(d.used, used, o.bed || '23:30'); save(); } d.used = used; }
     // A five-minute gap, or the laptop being off, counts as a break.
     if (!here || now - (d.seen || 0) > AWAY * 1000) { d.workSince = null; d.breakAt = null; d.dueAt = null; }
@@ -61,6 +65,7 @@ module.exports = function createCare(file) {
     return view;
   }
   function act(what, now, b = {}) {
+    if (d.day !== day(now) && ['drank', 'moved', 'slept'].includes(what)) newDay(now);
     if (what === 'drank') { d.drinks = Math.min(GOAL, (d.drinks || 0) + 1); d.last = now; d.snooze = null; d.laters = 0; d.dueAt = d.wantAt = null; }
     // Said "Later" three times: it takes the hint.
     else if (what === 'later') { d.laters = (d.laters || 0) + 1; d.snooze = now + (d.laters < 3 ? 20 : 120) * MIN; d.dueAt = d.wantAt = null; }
@@ -75,7 +80,7 @@ module.exports = function createCare(file) {
     }
     else if (what === 'forget') { d.past = []; d.sleep = null; }
     else return false;
-    save(); view = { ...view, ...self(), drinks: d.drinks, thirsty: !!d.dueAt, rest: d.breakAt ? d.why : '' }; return true;
+    save(); view = { ...view, ...self(), day: d.day, drinks: d.drinks || 0, thirsty: !!d.dueAt, rest: d.breakAt ? d.why : '' }; return true;
   }
   return { tick, act, view: () => view, save, past: () => d.past || [] };
 };

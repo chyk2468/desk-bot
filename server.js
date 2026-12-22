@@ -153,6 +153,13 @@ function change(b) {
 }
 const brain = createBrain({ file: TEST ? process.env.DESK_BOT_BRAIN : path.join(__dirname, 'data', 'brain.json'), url: TEST ? process.env.DESK_BOT_GROQ : undefined, ask: asker.ask, press, open: app => apps.open(app, TEST ? apps.pretend : undefined),
   bot: async b => { if (b && !change(b)) throw new Error('Desk Bot did not accept that.'); return appView(); }, look: () => ({ events: gmail.events(), mail: mailbox.view(Date.now()), shareText: settings.view().cfg.reader === 'groq', music: feeds.music.view(Date.now()) }), facts: () => life.view(Date.now()).facts.map(f => f.text) });
+const appTime = require('./apptime.js')(TEST ? '' : path.join(__dirname, 'data', 'apptime.json')), songs = require('./songs.js')(TEST ? '' : path.join(__dirname, 'data', 'songs.json')), { dayOf } = require('./care.js');
+setInterval(() => { if (REAL && Date.now() - deskAt < 15000) appTime.tick(Date.now(), desk.app, desk.idle); }, 2000);
+// The last seven days for the window on this laptop. AI apps use /api/app and never get this. Moods come only when you click Show.
+const week = mood => { const now = Date.now(), c = care.view(), L = life.view(now), old = new Map([...care.past(), c].map(d => [d.day || dayOf(now), d])), done = new Map([...L.past, { ...L }].map(d => [d.day, d])), days = Array.from({ length: 7 }, (_, i) => dayOf(now - (6 - i) * 864e5)), moods = mood ? feel.view(now).moods : {}, t = appTime.view(now);
+  return { days: days.map((day, i) => ({ day, sleep: old.get(day)?.sleep?.min || 0, moves: old.get(day)?.moves || 0, drinks: old.get(day)?.drinks || 0, focus: done.get(day)?.mins || 0, laptop: t.days[i], ...(mood && { mood: moods[day] || 0 }) })), moveGoal: c.moveGoal || 8, goal: c.goal || 6, apps: t.apps, since: t.since }; };
+const changeSongs = b => { const now = Date.now(), s = songs.view(); return b.did === 'list' || (b.did === 'add' ? songs.add(b.text, now) : b.did === 'rename' ? songs.rename(b.id, b.text) : b.did === 'remove' ? songs.remove(b.id) : b.did === 'restore' ? songs.restore(b.song, b.at) : b.did === 'play' && !!songs.url(b.id) && (show(songs.url(b.id)), true)); };
+const fromWindow = req => fromApp(req) && req.headers['x-desk-window'] === '1';
 const show = url => apps.web(url, TEST ? { ...apps.pretend, launch: (f, a) => console.log('would open', a.at(-1)) } : undefined), copy = text => TEST ? Promise.resolve(true) : WINDOWS ? apps.copy(text) : Promise.resolve(false);
 // The calendar page opens filled in, and nothing is saved until you press Save on it.
 const stamp = (ms, day) => { const t = new Date(ms), p = n => String(n).padStart(2, '0'), d = `${t.getFullYear()}${p(t.getMonth() + 1)}${p(t.getDate())}`; return day ? d : `${d}T${p(t.getHours())}${p(t.getMinutes())}00`; };
@@ -175,6 +182,10 @@ function post(req, res, url) {
       if (b.to === 'brain') { const problem = await brain.setKey(b.key); return json(res, problem ? 400 : 200, { ...appView(), problem }); }
       json(res, change(b) ? 200 : 400, appView());
     });
+  }
+  if (url === '/api/week' || url === '/api/songs' && fromWindow(req)) {
+    if (!fromWindow(req) || req.headers.origin !== `http://127.0.0.1:${PORT}`) return json(res, 403, {});
+    return readBody(req, res, b => { if (url === '/api/songs') return json(res, changeSongs(b) ? 200 : 400, songs.view()); if (b.did === 'forgetapps') appTime.forget(); json(res, 200, week(b.mood === true)); });
   }
   // Only a phone may set the PIN or answer, so nothing running on the laptop (Claude included) can approve itself.
   if (laptop && !TEST) return console.log('refused: answer sent from the laptop'), json(res, 403, { error: 'Do this on your phone.' });
@@ -226,6 +237,10 @@ function post(req, res, url) {
       } catch (e) { console.error('mailbox:', e.message); return done(false); }
       done(mailbox.act(b, now));
     });
+  }
+  if (url === '/api/songs') {
+    if (!approvals.isPaired(req.headers['x-token'])) return json(res, 401, {});
+    return readBody(req, res, b => json(res, changeSongs(b) ? 200 : 400, songs.view()));
   }
   if (url === '/api/ask') {
     if (!approvals.isPaired(req.headers['x-token'])) return json(res, 401, {});

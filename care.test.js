@@ -47,4 +47,5 @@ const D = (h, m, d = 18) => at(h, m, d), hm = t => clock(t);
   assert.equal(asked(D(10, 41), D(11, 5)), 1); c.act('later', D(11, 5)); c.act('later', D(11, 6)); assert.equal(asked(D(11, 7), D(13)), 0); assert.equal(asked(D(13, 1), D(13, 10)), 1); ok('three times "Later": water waits two hours');
   c.act('drank', D(13, 11)); c.act('later', D(14, 50)); assert.equal(asked(D(14, 51), D(15, 15)), 1); ok('a glass starts the count again'); }
 { const c = createCare(); let n = 0; for (let t = D(9); t < D(20); t += 30e3) if (c.tick(t, 6).rest) { n++; c.act('notnow', t); } assert.equal(n, 3); ok('three times "Not now": no more break ideas today'); }
+{ const c = createCare(); c.act('moved', D(9)); c.tick(D(9, 1), 1); assert.equal(c.view().moves, 1); c.act('drank', D(9, 2)); c.act('drank', D(7, 0, 19)); c.act('moved', D(7, 0, 19)); const v = c.tick(D(7, 1, 19), 1); assert.equal(v.drinks, 1); assert.equal(v.moves, 1); assert.equal(v.past.at(-1).drinks, 1); assert.equal(v.past.at(-1).moves, 1); ok('a glass or a walk before you touch the laptop counts for today, not yesterday'); }
 console.log('ALL PASSED');

@@ -1237,11 +1237,19 @@ function askPage() {
 const PRESS = { play: 'Play / pause', back: 'Previous song', next: 'Next song', quieter: 'Quieter', louder: 'Louder', mute: 'Mute' };
 const press = (k, t = PRESS[k]) => { send('/api/press', { key: k }).then(r => { if (!r.ok) throw 0; }).catch(() => perform('worried', 'That did not work', 3000)); perform('press', t + '!', 1800); };
 function laptop() {
-  panel('Laptop', Object.entries(PRESS).map(([k, t]) => [t, () => press(k)]), things);
+  panel('Laptop', Object.entries(PRESS).map(([k, t]) => [t, () => press(k)]).concat([['My songs', songsPage, '', 'headphones']]), things);
   // Locking needs a long press, so a slip next to Mute can't do it.
   let held = 0; const b = btn('Hold to lock the laptop', null, 'hold'), stop = () => clearTimeout(held); b.insertAdjacentHTML('afterbegin', icon('Lock laptop'));
   const start = () => { stop(); held = setTimeout(press, 800, 'lock', 'Locked'); }; b.onpointerdown = start; b.onpointerup = b.onpointerleave = b.onpointercancel = stop;
   $('#play-b').append(b);
+}
+// The same list as Songs in the laptop window. A tap plays it on the laptop.
+async function songsPage() {
+  page('My songs', laptop, el('p', { className: 'who', textContent: 'One moment…' })); const box = el('input', { placeholder: 'A song, or its link', maxLength: 200, enterKeyHint: 'done', ariaLabel: 'New song' }), out = el('div', { className: 'list' }), none = el('p', { className: 'who', textContent: 'No songs yet. Write the first one, or paste many at once in the laptop window.' }); let open = $('#play-b').firstChild;
+  const go = async b => { try { const r = await send('/api/songs', b); if (r.status === 400) return false; if (!r.ok) throw 0; draw(await r.json()); return true; } catch { perform('worried', 'That did not work', 3000); return false; } };
+  const add = async () => { if (box.value.trim() && await go({ did: 'add', text: box.value })) box.value = ''; }; box.onkeydown = e => { if (e.key === 'Enter') add(); };
+  const draw = list => { if (!open.isConnected) return; none.hidden = !!list.length; out.hidden = !list.length; out.replaceChildren(...list.map((s, i) => el('div', {}, el('button', { className: 'item', onclick: async () => { if (await go({ did: 'play', id: s.id })) perform('dance', 'It opens on the laptop', 4000); } }, el('span', { textContent: s.name })), el('button', { className: 'round', ariaLabel: `Remove: ${s.name}`, innerHTML: icon('trash'), onclick: async () => { if (await go({ did: 'remove', id: s.id })) perform('idle', 'Removed', 5000, () => go({ did: 'restore', song: s, at: i })); } })))); };
+  open.replaceWith(open = el('div', { className: 'line' }, box, btn('Add', add, 'go')), none, out); none.hidden = out.hidden = true; go({ did: 'list' });
 }
 $('#keys').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k) press(k); };
 const WEAR = { glasses: 'Glasses', cap: 'Cap', bow: 'Bow tie', headphones: 'Headphones', crown: 'Crown' };

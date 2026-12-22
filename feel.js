@@ -1,5 +1,5 @@
 // How your days felt, worries kept until tomorrow, good things, and who to talk to. All of it stays in data/feel.json,
-// goes only to a phone with the PIN, and is never sent to an AI, to the laptop window or to anyone else.
+// goes only to a phone with the PIN (the moods of one week also to the laptop window, when you click Show there), and is never sent to an AI or to anyone else.
 const fs = require('fs'), clean = require('./feeds/clean.js'), { dayOf } = require('./care.js');
 const MIN = 60e3, DAY = 864e5, whole = (v, from, to) => Number.isInteger(v) && v >= from && v <= to, text = (v, n) => clean(typeof v === 'string' ? v : '', n);
 const mean = list => list.reduce((n, x) => n + x, 0) / list.length;
