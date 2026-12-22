@@ -69,7 +69,7 @@ const J = [
 const states = new Map(), clock = j => at(Math.floor(j[2]), Math.round(j[2] % 1 * 60));
 async function shoot({ pages = path.join(ROOT, 'public'), out = path.join(ROOT, 'old-look', 'shots'), only = '' } = {}) {
 const PUB = path.resolve(pages), OUT = path.resolve(out), jobs = J.filter(j => new RegExp(only).test(j[0])); fs.mkdirSync(OUT, { recursive: true });
-const T = { '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png' };
+const T = { '.css': 'text/css', '.html': 'text/html', '.js': 'text/javascript', '.png': 'image/png' };
 const server = http.createServer((q, r) => {
   const u = new URL(q.url, 'http://x'), id = /job=(\w[\w-]*)/.exec(q.headers.cookie || '')?.[1] || q.headers['x-job'], s = states.get(id);
   const json = o => { r.setHeader('Content-Type', 'application/json'); r.end(JSON.stringify(o)); };

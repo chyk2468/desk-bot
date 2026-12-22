@@ -60,6 +60,7 @@ select { font: inherit; color: var(--ink); background: var(--fill); border: 0; b
 .bar { height: 6px; border-radius: 99px; background: var(--fill); overflow: hidden; margin: 0 4px 22px; } .bar i { display: block; height: 100%; border-radius: 99px; background: var(--green); transition: width .5s var(--spring); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } main > * { animation: none !important; } }
 </style>
+<link rel="stylesheet" href="glass.css">
 </head>
 <body>
 <div id="sky"></div><canvas id="scene" aria-hidden="true"></canvas>
@@ -68,7 +69,7 @@ select { font: inherit; color: var(--ink); background: var(--fill); border: 0; b
   <section id="place" class="glass"><h1></h1><p id="sub"></p><div id="body"></div><div id="undo" class="glass" role="status" hidden><span></span><button class="btn" id="undo-b">Undo</button></div></section>
   <aside><button id="bot" aria-label="Say hi to the robot"></button><div id="say" class="glass" role="status"></div></aside>
 </main>
-<script src="icons.js"></script><script src="meals.js"></script><script src="options.js"></script><script src="when.js"></script>
+<script src="glass.js"></script><script src="icons.js"></script><script src="meals.js"></script><script src="options.js"></script><script src="when.js"></script>
 <script>
 // The first time, the window takes a good size. After that Windows remembers yours.
 try { if (!localStorage.sized) { localStorage.sized = 1; resizeTo(1180, 780); } } catch {}

@@ -244,6 +244,7 @@ textarea { width: 100%; min-height: 150px; border-radius: 18px; border: 0; backg
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 </style>
+<link rel="stylesheet" href="glass.css">
 </head>
 <body>
 <div id="sky" aria-hidden="true"></div>
@@ -251,7 +252,7 @@ textarea { width: 100%; min-height: 150px; border-radius: 18px; border: 0; backg
 <canvas id="scene" aria-hidden="true"></canvas>
 <main id="ui">
   <section class="page shell" id="p-home" aria-label="Home"><div class="in">
-    <div class="top" id="home-top"><button id="date"></button><button class="round" id="menu" aria-label="Menu" data-i="menu"></button><button class="round" id="toy" aria-label="Play with the robot" data-i="play"></button><button class="round" id="gear" aria-label="Settings" data-i="settings"></button></div>
+    <div class="top" id="home-top"><button id="date"></button><div id="group"><button class="round" id="menu" aria-label="Menu" data-i="menu"></button><button class="round" id="toy" aria-label="Play with the robot" data-i="play"></button><button class="round" id="gear" aria-label="Settings" data-i="settings"></button></div></div>
     <div id="middle"><div id="clock" role="img"></div><button id="unmute" data-i="Mute" hidden>Tap for sound</button></div>
     <section id="now" class="panel"><i class="glass"></i>
       <div class="tell"><button id="say" role="status"><span></span><small></small></button><button id="undo" class="pill" hidden>Undo</button><ul id="claude" class="rows" hidden></ul></div>
@@ -303,6 +304,7 @@ textarea { width: 100%; min-height: 150px; border-radius: 18px; border: 0; backg
   <nav id="tabs"></nav><div id="rows"></div>
 </div>
 
+<script src="glass.js"></script>
 <script src="icons.js"></script>
 <script src="when.js"></script>
 <script src="mind.js"></script>

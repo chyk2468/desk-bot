@@ -19,7 +19,7 @@ function goodHost(host, port) { const [name, p] = String(host).toLowerCase().spl
 const onLaptop = req => DOCKER ? req.socket.localPort === PORT : req.socket.remoteAddress === '127.0.0.1' || Object.values(os.networkInterfaces()).flat().some(a => a.address === req.socket.remoteAddress);
 const local = req => DOCKER ? onLaptop(req) : req.socket.remoteAddress === '127.0.0.1';
 const PUBLIC = path.join(__dirname, TEST && process.env.DESK_BOT_PUBLIC || 'public');
-const TYPES = { '.png': 'image/png', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2' };
+const TYPES = { '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2' };
 // Only files found in the public folder at startup can ever be served.
 const FILES = new Map(fs.readdirSync(PUBLIC, { recursive: true }).filter(f => TYPES[path.extname(f)]).map(f => ['/' + f.replace(/\\/g, '/'), path.join(PUBLIC, f)]));
 FILES.set('/', FILES.get('/index.html'));
@@ -250,7 +250,7 @@ function post(req, res, url) {
 const careFor = paired => { const { sleep, moves, moveGoal, sat, past, ...rest } = care.view(); return paired ? care.view() : rest; };
 function sendStatus(req, res) {
   res.setHeader('Content-Type', 'application/json');
-  let v = 0; try { v = Math.max(...['/', '/bot.js', '/sky.js', '/mind.js', '/icons.js', '/sfx.js', '/meals.js', '/options.js', '/moves.js', '/when.js'].filter(f => FILES.has(f)).map(f => fs.statSync(FILES.get(f)).mtimeMs)); } catch {}
+  let v = 0; try { v = Math.max(...['/', '/bot.js', '/sky.js', '/mind.js', '/icons.js', '/sfx.js', '/meals.js', '/options.js', '/moves.js', '/when.js', '/glass.css', '/glass.js'].filter(f => FILES.has(f)).map(f => fs.statSync(FILES.get(f)).mtimeMs)); } catch {}
   const paired = approvals.isPaired(req.headers['x-token']), waiting = approvals.sessionIds();
   const fresh = Date.now() - deskAt < 15000;
   return res.end(JSON.stringify({ v, k: moment(paired), cpu, pin: approvals.hasPin(), waiting: approvals.count(), paired, asks: paired ? approvals.list() : [], mail: paired ? mailbox.view(Date.now()) : null, chats: paired ? feeds.chats.view() : [], events: paired ? gmail.events() : null, care: careFor(paired), life: paired ? life.view(Date.now()) : null, body: paired ? body.view(Date.now()) : null, feel: paired ? feelView() : null, talk: paired ? brain.view() : null, download: paired ? downloads.latest() : null, settings: paired ? settings.view() : null, note: paired ? latestNote() : null, usage: paired ? usage.view() : null, ...(paired ? feeds.view(Date.now()) : { weather: null, music: null, beat: null, news: null, github: null, sources: null }),
