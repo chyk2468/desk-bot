@@ -89,7 +89,8 @@ const server = http.createServer((q, r) => {
   if (u.pathname === '/api/week') return json({ days: [410, 385, 330, 0, 465, 420, 390].map((sleep, i) => ({ day: `2026-12-${16 + i}`, sleep, moves: [5, 6, 3, 2, 8, 6, 4][i], drinks: [6, 4, 5, 2, 6, 5, 3][i], focus: [50, 75, 0, 25, 100, 90, 35][i], laptop: 200, mood: [4, 3, 2, 0, 5, 4, 0][i] })), moveGoal: 8, goal: 6, since: '2026-12-16', apps: [['Chrome', 742, 96], ['VS Code', 505, 41], ['Claude', 388, 52], ['Brave', 214, 0], ['WhatsApp', 96, 12], ['File Explorer', 41, 3]].map(([name, mins, today]) => ({ name, mins, today })) });
   if (u.pathname === '/api/ask') return json({ past: [['What is next?', 'The project review with Prof. Mehta is next, at 12:04 PM in Lab 3.'], ['Who needs a reply?', 'Placement Cell and Ravi Kumar wait for your answer.'], ['Remind me to call the bank tomorrow at 11', 'It is on your list for tomorrow, 11:00 AM.']].map(([q, a], i) => ({ q, a, at: at(9, 10 + 14 * i) })) });
   if (u.pathname.startsWith('/api/')) return json({});
-  const f = path.join(PUB, u.pathname === '/' ? 'index.html' : u.pathname); if (!f.startsWith(PUB) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
+  const f = path.join(PUB, u.pathname === '/' ? 'index.html' : u.pathname); if (!f.startsWith(PUB) || !fs.existsSync(f) || process.env.CI && u.pathname === '/bot.js') { // GitHub's computers have no graphics card: there only the words and buttons are checked, without the robot
+    r.writeHead(404); return r.end(); }
   r.setHeader('Content-Type', T[path.extname(f)] || 'application/octet-stream'); fs.createReadStream(f).pipe(r);
 }).listen(PORT, '127.0.0.1');
 const AUDIT = `(() => { const W = innerWidth, HH = innerHeight, vis = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && r.left < W && r.right > 0 && r.top < HH && r.bottom > 0 && s.visibility !== 'hidden' && s.display !== 'none' && +s.opacity > .05 && !e.closest('[hidden]'); };
@@ -115,7 +116,7 @@ const AUDIT = `(() => { const W = innerWidth, HH = innerHeight, vis = e => { con
       const { browserContextId } = await cdp('Target.createBrowserContext'), { targetId } = await cdp('Target.createTarget', { url: 'about:blank', browserContextId }), { sessionId } = await cdp('Target.attachToTarget', { targetId, flatten: true }), c = (m, p) => cdp(m, p, sessionId), ev = x => c('Runtime.evaluate', { expression: x, awaitPromise: true, returnByValue: true });
       await c('Page.enable'); await c('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 2, mobile: page ? false : true }); await c('Emulation.setFocusEmulationEnabled', { enabled: true });
       await c('Network.setCookie', { name: 'job', value: name, url: `http://127.0.0.1:${PORT}` });
-      await c('Page.addScriptToEvaluateOnNewDocument', { source: `{ const D = Date, off = ${t} - D.now(); globalThis.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(D.now() + off); } static now() { return D.now() + off; } }; try { localStorage.token = 'x'; localStorage.greeted = '2026-12-22'; localStorage.sized = 1; localStorage.deskbot = ${JSON.stringify(JSON.stringify({ mess: 'off', ...cfg }))}; } catch {} }` });
+      await c('Page.addScriptToEvaluateOnNewDocument', { source: `{ const D = Date, off = ${t} - D.now(); globalThis.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(D.now() + off); } static now() { return D.now() + off; } }; try { localStorage.token = 'x'; sessionStorage.retry = 5; localStorage.greeted = '2026-12-22'; localStorage.sized = 1; localStorage.deskbot = ${JSON.stringify(JSON.stringify({ mess: 'off', ...cfg }))}; } catch {} }` });
       await c('Page.navigate', { url: `http://127.0.0.1:${PORT}/${page}` }); await wait(s.OFF ? 11000 : first);
       for (let i = 0; i < 60 && !(await ev(page === 'app.html' ? '!!d' : '!!st')).result?.value; i++) await wait(i ? 500 : 1500); // a slow computer needs longer to load the page
       if (script === 'NEWMAIL') { s.mail.items.unshift({ id: 'new', from: 'Placement Cell', subject: 'Interview slot confirmed', at: t, unread: true, reply: true, ...s.NEW }); await wait(3800); }
@@ -127,7 +128,7 @@ const AUDIT = `(() => { const W = innerWidth, HH = innerHeight, vis = e => { con
       await cdp('Target.closeTarget', { targetId }); await cdp('Target.disposeBrowserContext', { browserContextId });
     }
   }
-  await Promise.all(Array.from({ length: Math.min(6, Math.ceil(os.cpus().length / 2)) }, worker));
+  await Promise.all(Array.from({ length: process.env.CI ? 6 : Math.min(6, Math.ceil(os.cpus().length / 2)) }, worker));
   await cdp('Browser.close'); await new Promise(ok => { edge.exitCode !== null ? ok() : edge.once('exit', ok); setTimeout(ok, 5000); }); server.close(); server.closeAllConnections();
   try { fs.rmSync(prof, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } catch {} // the browser may still hold a file; Windows clears its temp folder itself
   fs.writeFileSync(path.join(OUT, 'audit.json'), JSON.stringify(audit, null, 1)); return { count: jobs.length, wrong, audit };

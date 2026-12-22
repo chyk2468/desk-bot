@@ -10,6 +10,19 @@ defaults:
   run:
     shell: powershell # what every Windows has; pwsh would hand its own modules to the installer's scripts
 jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+      - run: npm test
   build:
     runs-on: windows-2025
     timeout-minutes: 40
@@ -27,8 +40,6 @@ jobs:
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
           if ($env:GITHUB_REF_NAME -cne "v$version") { throw "The tag is $env:GITHUB_REF_NAME but package.json says $version." }
-      - name: Tests
-        run: npm test
       - name: Build
         run: powershell -NoProfile -ExecutionPolicy Bypass -File installer\build.ps1 -Out "$env:RUNNER_TEMP\out"
       - name: Install, open, update, uninstall
@@ -73,7 +84,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
   draft:
-    needs: build
+    needs: [test, build]
     if: github.ref_type == 'tag'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
