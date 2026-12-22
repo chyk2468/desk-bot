@@ -65,7 +65,7 @@ jobs:
           Install 'install'; Answers
           Check ((Get-ScheduledTask 'Desk Bot').Actions[0].WorkingDirectory -eq $dir) 'auto-start is on'
           Check (Test-Path $icon) 'the icon is on the Desktop'
-          Check ((Rule).Count -eq 1) 'the phone rule is there'
+          Check (@(Rule).Count -eq 1) 'the phone rule is there'
           Set-Content "$dir\data\keep.txt" 'mine'
           Install 'update'; Answers; Check ((Get-Content "$dir\data\keep.txt") -eq 'mine') 'an update keeps the data'
           $p = Start-Process "$dir\unins000.exe" '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART' -PassThru; $p.WaitForExit(120000) | Out-Null
@@ -73,7 +73,7 @@ jobs:
           Check (-not (Test-Path "$dir\server.js")) 'the program is gone'
           Check (-not (Get-ScheduledTask 'Desk Bot' -ErrorAction SilentlyContinue)) 'auto-start is gone'
           Check (-not (Test-Path $icon)) 'the icon is gone'
-          Check ((Rule).Count -eq 0) 'the phone rule is gone'
+          Check (@(Rule).Count -eq 0) 'the phone rule is gone'
           Check (Test-Path "$dir\data\keep.txt") 'a silent uninstall keeps the data'
       - name: What the installer said
         if: failure()
