@@ -112,7 +112,7 @@ catch (e) { console.error('watch:', e.message); }
 // What the robot reacts to. A phone that already has this is answered as soon as it changes.
 const HOLD = 1500;
 const lifeKey = () => { const v = life.view(Date.now()); return [v.nudge, v.focus?.kind, v.focusEnded, v.coins, v.todos.map(t => t.id + t.done + (t.at || '')).join(), v.worn, v.ask?.id, v.facts.length, (gmail.events().items || []).map(e => e.id + e.start).join(), (t => [t.state, t.id, t.steps?.length, t.ask?.id])(brain.view())].join(); };
-const moment = paired => [claude.map(s => s.id + s.state + s.kind + s.errs).join(), approvals.count(), paired ? approvals.list().map(a => a.id).join() : '', paired ? mailbox.key() + feeds.chats.view().map(c => c.id).join() : '', care.view().thirsty, care.view().rest, care.view().drinks, desk.plugged, paired ? `${care.view().moves} ${care.view().sleep?.min} ` + lifeKey() + (downloads.latest()?.id || '') + settings.view().at + '.' + tiles.key() + (latestNote()?.id || '') : '', paired ? feeds.key(Date.now()) : ''].join('|');
+const moment = paired => [claude.map(s => s.id + s.state + s.kind + s.errs).join(), approvals.count(), paired ? approvals.list().map(a => a.id).join() : '', paired ? mailbox.key() + feeds.chats.view().map(c => c.id).join() : '', care.view().thirsty, care.view().rest, care.view().drinks, desk.plugged, paired ? `${care.view().moves} ${care.view().sleep?.min} ` + lifeKey() + (downloads.latest()?.id || '') + settings.view().at + '.' + tiles.key() + 's' + songs.key() + (latestNote()?.id || '') : '', paired ? feeds.key(Date.now()) : ''].join('|');
 function whenChanged(req, known, paired, done) {
   const until = Date.now() + HOLD;
   (function check() {
@@ -165,12 +165,15 @@ function change(b) {
 }
 const brain = createBrain({ file: TEST ? process.env.DESK_BOT_BRAIN : path.join(__dirname, 'data', 'brain.json'), url: TEST ? process.env.DESK_BOT_GROQ : undefined, ask: asker.ask, press, open: words => { const t = tiles.match(words); return t && !DOCKER ? apps.open(t, appDeps) : { status: 404, say: 'That app is not on the Apps page. The owner can add it in the laptop window: Settings, then Apps.' }; }, appName: words => tiles.match(words)?.name || '',
   bot: async b => { if (b && !change(b)) throw new Error('Desk Bot did not accept that.'); return appView(); }, look: () => ({ events: gmail.events(), mail: mailbox.view(Date.now()), shareText: settings.view().cfg.reader === 'groq', music: feeds.music.view(Date.now()) }), facts: () => life.view(Date.now()).facts.map(f => f.text) });
-const appTime = require('./apptime.js')(TEST ? '' : path.join(__dirname, 'data', 'apptime.json')), songs = require('./songs.js')(TEST ? '' : path.join(__dirname, 'data', 'songs.json')), { dayOf } = require('./care.js');
+const appTime = require('./apptime.js')(TEST ? '' : path.join(__dirname, 'data', 'apptime.json')), MUSIC = TEST ? process.env.DESK_BOT_MUSIC || '' : path.join(os.homedir(), 'Music', 'Desk Bot'), KEPT = TEST ? process.env.DESK_BOT_KEPT || '' : path.join(DATA, 'music'), songs = require('./songs.js')(TEST ? '' : path.join(__dirname, 'data', 'songs.json'), { dir: KEPT, folder: MUSIC }), { dayOf } = require('./care.js');
+setInterval(() => songs.tick(Date.now()), 4000);
 setInterval(() => { if (REAL && Date.now() - deskAt < 15000) appTime.tick(Date.now(), desk.app, desk.idle); }, 2000);
 // The last seven days for the window on this laptop. AI apps use /api/app and never get this. Moods come only when you click Show.
 const week = mood => { const now = Date.now(), c = care.view(), L = life.view(now), old = new Map([...care.past(), c].map(d => [d.day || dayOf(now), d])), done = new Map([...L.past, { ...L }].map(d => [d.day, d])), days = Array.from({ length: 7 }, (_, i) => dayOf(now - (6 - i) * 864e5)), moods = mood ? feel.view(now).moods : {}, t = appTime.view(now);
   return { days: days.map((day, i) => ({ day, sleep: old.get(day)?.sleep?.min || 0, moves: old.get(day)?.moves || 0, drinks: old.get(day)?.drinks || 0, focus: done.get(day)?.mins || 0, laptop: t.days[i], ...(mood && { mood: moods[day] || 0 }) })), moveGoal: c.moveGoal || 8, goal: c.goal || 6, apps: t.apps, since: t.since }; };
-const changeSongs = b => { const now = Date.now(), s = songs.view(); return b.did === 'list' || (b.did === 'add' ? songs.add(b.text, now) : b.did === 'rename' ? songs.rename(b.id, b.text) : b.did === 'remove' ? songs.remove(b.id) : b.did === 'restore' ? songs.restore(b.song, b.at) : b.did === 'play' && !!songs.url(b.id) && show(songs.url(b.id))); };
+const changeSongs = b => { const now = Date.now(), s = songs.view(); return b.did === 'list' || (b.did === 'add' ? songs.add(b.text, now) : b.did === 'rename' ? songs.rename(b.id, b.text) : b.did === 'remove' ? songs.remove(b.id) : b.did === 'restore' ? songs.restore(b.song, b.at) : b.did === 'kind' ? songs.kind(b.id, b.kind) : b.did === 'retry' ? songs.retry(b.id) : b.did === 'heard' ? songs.heard(b.id, now) : b.did === 'play' && !!songs.url(b.id) && show(songs.url(b.id))); };
+// Your own song files go here. The folder is made the first time you ask for it.
+function openMusic() { if (DOCKER || !MUSIC) return false; fs.mkdirSync(MUSIC, { recursive: true }); if (!TEST) execFile(WINDOWS ? 'explorer.exe' : process.platform === 'darwin' ? 'open' : 'xdg-open', [MUSIC], () => {}); return true; }
 async function changeTiles(b) {
   if (b.did === 'list') return {};
   if (b.did === 'search') try { return { found: (await apps.search(b.text, appDeps)).map(a => ({ name: a.name, id: a.id })) }; } catch (e) { console.error('apps:', e.message.split('\n')[0]); return { problem: 'Windows did not give its list of apps. Paste a web address instead.' }; }
@@ -210,7 +213,7 @@ function post(req, res, url) {
   }
   if (url === '/api/week' || url === '/api/songs' && fromWindow(req)) {
     if (!fromWindow(req) || req.headers.origin !== SELF) return json(res, 403, {});
-    return readBody(req, res, b => { if (url === '/api/songs') return json(res, changeSongs(b) ? 200 : 400, songs.view()); if (b.did === 'forgetapps') appTime.forget(); json(res, 200, week(b.mood === true)); });
+    return readBody(req, res, b => { if (url === '/api/songs') return json(res, (b.did === 'folder' ? openMusic() : changeSongs(b)) ? 200 : 400, songs.view()); if (b.did === 'forgetapps') appTime.forget(); json(res, 200, week(b.mood === true)); });
   }
   // The laptop window edits the Apps page. AI apps and phones never reach this.
   if (url === '/api/apps') {
@@ -268,7 +271,7 @@ function post(req, res, url) {
   }
   if (url === '/api/songs') {
     if (!approvals.isPaired(req.headers['x-token'])) return json(res, 401, {});
-    return readBody(req, res, b => json(res, changeSongs(b) ? 200 : 400, songs.view()));
+    return readBody(req, res, b => b.did === 'pick' ? json(res, 200, { id: songs.pick(b, Date.now()) }) : json(res, changeSongs(b) ? 200 : 400, songs.view()));
   }
   if (url === '/api/ask') {
     if (!approvals.isPaired(req.headers['x-token'])) return json(res, 401, {});
@@ -296,7 +299,7 @@ function sendStatus(req, res) {
   let v = 0; try { v = Math.max(...['/', '/bot.js', '/sky.js', '/mind.js', '/icons.js', '/sfx.js', '/meals.js', '/options.js', '/moves.js', '/when.js', '/glass.css', '/glass.js'].filter(f => FILES.has(f)).map(f => fs.statSync(FILES.get(f)).mtimeMs)); } catch {}
   const paired = approvals.isPaired(req.headers['x-token']), waiting = approvals.sessionIds();
   const fresh = Date.now() - deskAt < 15000;
-  return res.end(JSON.stringify({ v, k: moment(paired), cpu, pin: approvals.hasPin(), waiting: approvals.count(), paired, asks: paired ? approvals.list() : [], mail: paired ? mailbox.view(Date.now()) : null, chats: paired ? feeds.chats.view() : [], events: paired ? gmail.events() : null, care: careFor(paired), life: paired ? life.view(Date.now()) : null, body: paired ? body.view(Date.now()) : null, feel: paired ? feelView() : null, talk: paired ? brain.view() : null, download: paired ? downloads.latest() : null, settings: paired ? settings.view() : null, note: paired ? latestNote() : null, tiles: paired && !DOCKER ? tiles.names() : null, needCode: !!approvals.code(), usage: paired ? usage.view() : null, ...(paired ? feeds.view(Date.now()) : { weather: null, music: null, beat: null, news: null, github: null, sources: null }),
+  return res.end(JSON.stringify({ v, k: moment(paired), cpu, pin: approvals.hasPin(), waiting: approvals.count(), paired, asks: paired ? approvals.list() : [], mail: paired ? mailbox.view(Date.now()) : null, chats: paired ? feeds.chats.view() : [], events: paired ? gmail.events() : null, care: careFor(paired), life: paired ? life.view(Date.now()) : null, body: paired ? body.view(Date.now()) : null, feel: paired ? feelView() : null, talk: paired ? brain.view() : null, download: paired ? downloads.latest() : null, settings: paired ? settings.view() : null, note: paired ? latestNote() : null, songs: paired ? songs.key() : null, tiles: paired && !DOCKER ? tiles.names() : null, needCode: !!approvals.code(), usage: paired ? usage.view() : null, ...(paired ? feeds.view(Date.now()) : { weather: null, music: null, beat: null, news: null, github: null, sources: null }),
     claude: claude.map(s => ({ ...s, ...(waiting.has(s.id) && { state: 'asking' }), ...(!paired && { title: 'Claude' }) })), ram: Math.round(100 * (1 - os.freemem() / os.totalmem())), ...(fresh ? desk : {}), ...(!paired && { app: '' }) }));
 }
 
@@ -327,6 +330,12 @@ function handle(req, res) {
     const art = feeds.music.art(new URLSearchParams(query).get('id'));
     if (!art) return json(res, 404, {});
     res.writeHead(200, { 'Content-Type': art.type, 'Content-Length': art.body.length, 'X-Content-Type-Options': 'nosniff' }); return res.end(art.body);
+  }
+  // A song for the phone: its sound, its picture, or how its bars move.
+  if (url === '/api/song') {
+    if (!approvals.isPaired(req.headers['x-token'])) return json(res, 401, {});
+    const q = new URLSearchParams(query), part = songs.part(q.get('id'), q.get('part')); if (!part) return json(res, 404, {});
+    return fs.readFile(part.file, (e, body) => { if (e) return json(res, 404, {}); res.writeHead(200, { 'Content-Type': part.type, 'Content-Length': body.length, 'X-Content-Type-Options': 'nosniff' }); res.end(body); });
   }
   const file = FILES.get(url);
   if (url === '/' && !onLaptop(req)) console.log(`phone ${req.socket.remoteAddress} opened the page`);

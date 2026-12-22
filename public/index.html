@@ -134,6 +134,11 @@ body:has(.sheet:not([hidden])) :is(#ui, #pager, #unmute, #play) { visibility: hi
 #times { display: flex; justify-content: space-between; margin-top: 6px; font-size: 13px; font-weight: 500; color: var(--dim); font-variant-numeric: tabular-nums; }
 #keys { display: flex; justify-content: space-between; align-items: center; margin: 6px -8px 0; } #keys button { width: 60px; height: 60px; border-radius: 50%; display: grid; place-items: center; } #keys .i { width: 34px; height: 34px; fill: currentColor; } #keys .mid .i { width: 46px; height: 46px; }
 
+#beat { display: flex; align-items: flex-end; gap: 5px; height: 44px; margin-top: 10px; } #beat[hidden] { display: none; } #beat i { flex: 1; height: 100%; border-radius: 4px; background: var(--ink); transform-origin: 50% 100%; transform: scaleY(.06); }
+.mine #cover { width: 176px; height: 176px; } .mine #track h2 { font-size: 23px; -webkit-line-clamp: 2; } .mine #track p { font-size: 16px; } .mine #bar { margin-top: 10px; } .mine #times { margin-top: 3px; } .mine #keys { margin-top: 0; justify-content: space-around; } .mine #keys button { width: 52px; height: 52px; }
+#mix { flex: none; display: flex; gap: 8px; padding: 6px 0 8px 20px; } #mix button { flex: 1; min-height: 44px; border-radius: 22px; background: rgb(255 255 255 / .16); font-size: 16px; font-weight: 600; } #mix .round { flex: 0 0 44px; } #mix [aria-pressed=true] { background: var(--ink); color: #14181f; }
+.list .kind { flex: none; min-width: 84px; }
+
 /* Claude */
 #limits { display: flex; align-items: center; gap: 30px; flex: 1; min-height: 0; }
 #dial { width: 186px; flex: none; transform: rotate(-90deg); fill: none; stroke-width: 19; stroke-linecap: round; } #dial circle { stroke: var(--c); transition: stroke-dasharray 1.1s var(--spring); } #dial .bg { stroke: rgb(255 255 255 / .2); }
@@ -289,15 +294,16 @@ textarea { width: 100%; min-height: 150px; border-radius: 18px; border: 0; backg
     <div id="apps" role="group" aria-label="Open on your laptop">
     </div>
   </div></section>
-  <section class="page shell" id="p-music" aria-label="Music" hidden><div class="in">
-    <div class="top"><h1>Music</h1><div class="hint"><span class="two-line"></span></div><div class="clk" aria-hidden="true"></div></div>
-    <div id="song"><div id="cover"></div><div id="track"><h2></h2><p class="one-line"></p><div id="bar"><i></i></div><div id="times"><span></span><span></span></div>
-      <div id="keys"><button aria-label="Previous song" data-k="back" data-i="Previous song"></button><button class="mid" aria-label="Play or pause" data-k="play"></button><button aria-label="Next song" data-k="next" data-i="Next song"></button></div></div></div>
-  </div></section>
   <section class="page shell" id="p-claude" aria-label="Claude"><div class="in">
     <div class="top"><h1>Claude</h1><div class="hint"><span class="two-line"></span></div><div class="clk" aria-hidden="true"></div></div>
     <div id="limits"></div>
     <div id="work" class="panel"><i class="glass"></i><ul id="list" class="rows"></ul></div>
+  </div></section>
+  <section class="page shell" id="p-music" aria-label="Music" hidden><div class="in">
+    <div class="top"><h1>Music</h1><div class="hint"><span class="two-line"></span></div><div class="clk" aria-hidden="true"></div></div>
+    <div id="song"><div id="cover"></div><div id="track"><h2></h2><p class="one-line"></p><div id="beat" aria-hidden="true" hidden><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div id="bar"><i></i></div><div id="times"><span></span><span></span></div>
+      <div id="keys"><button aria-label="Previous song" data-k="back" data-i="Previous song"></button><button class="mid" aria-label="Play or pause" data-k="play"></button><button aria-label="Next song" data-k="next" data-i="Next song"></button></div></div></div>
+    <div id="mix" role="group" aria-label="Play your songs"><button data-m="">For now</button><button data-m="soft">Soft</button><button data-m="medium">Medium</button><button data-m="hard">Hard</button><button class="round" id="mine" aria-label="My songs" data-i="menu"></button></div>
   </div></section>
 </main>
 <div id="shell" class="shell"><button id="bot" aria-label="Say hi to the robot"></button><div id="side">
@@ -554,24 +560,25 @@ async function finish(t) { if (!await life({ did: 'finish', id: t.id })) return 
 let cover = '', coverFor = null;
 const clockOf = ms => `${Math.floor(ms / 60e3)}:${String(Math.floor(ms / 1000 % 60)).padStart(2, '0')}`;
 function drawMusic() {
-  const m = online() ? st.music : null, page = $('#p-music'), show = !!m || (!page.hidden && here === 'music'); // Never vanishes while you look at it.
+  const m = online() ? st.music : null, page = $('#p-music'), show = !!m || !!st?.paired || (!page.hidden && here === 'music'); // Never vanishes while you look at it.
   if (page.hidden === show) { const at = here; page.hidden = !show; goTo(at, 'instant'); }
-  once('song', m && [m.id, m.title, m.artist, m.album, m.playing, !!m.dur], () => {
-    page.classList.toggle('paused', !m?.playing); $('#track h2').textContent = m ? m.title : 'Nothing is playing'; $('#track p').textContent = m ? [m.artist, m.album].filter(Boolean).join(' · ') : '';
+  once('song', m && [m.id, m.title, m.artist, m.album, m.playing, !!m.dur, m.own, m.loading] || [songList.length > 0], () => {
+    page.classList.toggle('paused', !m?.playing); $('#track h2').textContent = m ? m.title : songList.length ? 'What do you want to hear?' : 'Your songs go here'; $('#track p').textContent = m ? m.loading ? 'One moment…' : [m.artist, m.album].filter(Boolean).join(' · ') : songList.length ? 'Pick one below' : 'Add some on the laptop';
+    page.classList.toggle('mine', !!m?.own); $('#beat').hidden = !m?.own;
     $('#keys').hidden = !m; $('#times').hidden = $('#bar').hidden = !m?.dur; // Some players don't tell the position.
     $('#keys .mid').innerHTML = icon(m?.playing ? 'pause' : 'Play / pause');
   });
-  drawCover(m); drawMusicTime();
+  drawCover(m); drawMusicTime(); drawMix(); if (own) moveBars();
 }
 function drawMusicTime() {
-  const m = st?.music; if (!m?.dur || here !== 'music') return; const at = Math.min(m.dur, (m.pos || 0) + (m.playing ? Date.now() - gotAt : 0)), [a, b] = $('#times').children;
+  const m = st?.music; if (!m?.dur || here !== 'music') return; const at = Math.min(m.dur, m.own ? player.currentTime * 1000 : (m.pos || 0) + (m.playing ? Date.now() - gotAt : 0)), [a, b] = $('#times').children;
   $('#bar i').style.transform = `scaleX(${at / m.dur})`; a.textContent = clockOf(at); b.textContent = '-' + clockOf(m.dur - at);
 }
 // The picture needs the phone's token, so it can't be a plain <img src>. The old one is freed when the song changes.
 async function drawCover(m) {
   const want = !m ? '' : m.art ? 'id ' + m.id : 'title ' + m.title; if (want === coverFor) return; coverFor = want;
   let url = ''; const img = new Image(); img.alt = '';
-  if (m?.art) try { const r = await fetch('/api/art?id=' + encodeURIComponent(m.id), { headers: { 'X-Token': token } }); if (r.ok) { img.src = url = URL.createObjectURL(await r.blob()); await img.decode(); } } catch { URL.revokeObjectURL(url); url = ''; }
+  if (m?.art) try { const r = await send0((m.own ? '/api/song?part=art&id=' : '/api/art?id=') + encodeURIComponent(m.id)); if (r.ok) { img.src = url = URL.createObjectURL(await r.blob()); await img.decode(); } } catch { URL.revokeObjectURL(url); url = ''; }
   if (coverFor !== want) return URL.revokeObjectURL(url);
   URL.revokeObjectURL(cover); cover = url;
   const box = $('#cover'), g = $('#wash').getContext('2d'); g.imageSmoothingQuality = 'high'; box.style.background = '';
@@ -585,6 +592,52 @@ async function drawCover(m) {
   g.fillStyle = 'rgb(0 0 0 / .46)'; g.fillRect(0, 0, 32, 16);
   onScroll();
 }
+
+// ---- Your songs ----
+// They are kept on the laptop and this phone plays them. The same player is used all the time, because an iPhone only lets a player go on by itself after you tapped once.
+const player = new Audio(), SILENCE = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA='; let own = null, songList = [], songsAt = null, played = [], mix = '', shape = null, tuneNo = 0, counted = false, songUrl = '', woken = false, onSongs = null, dancing = 0;
+const wake = () => { if (woken) return; woken = true; player.src = SILENCE; player.play().catch(() => {}); }, singing = () => !!own && (own.loading || !player.paused);
+const songAsk = async b => { const r = await send('/api/songs', b); if (!r.ok) throw 0; return r.json(); };
+async function readSongs() { if (!st?.paired || st.songs === songsAt) return; const at = songsAt = st.songs; try { songList = await songAsk({ did: 'list' }); onSongs?.(); render(); } catch { if (songsAt === at) songsAt = null; } }
+// The song looks like any other music to the rest of the page, so the robot dances to it too.
+function tuneIn() {
+  if (!st || !own || !singing() && st.music?.playing && !st.music.own) return; // Yours is paused and the laptop plays: show the laptop.
+  const at = player.currentTime * 1000, k = Math.max(1, Math.floor(at / 5000)), b = shape?.beats?.[k - 1], gap = b && 60000 / b[0]; // The k-th beat was measured at second 5 * k.
+  st.music = { id: own.id, title: own.name, artist: own.artist, art: own.art, dur: own.dur, pos: at, playing: singing(), own: true, loading: own.loading }; st.beat = b && !player.paused ? { bpm: b[0], ago: ((b[1] + at - k * 5000) % gap + gap) % gap, size: .6 } : null;
+}
+const redraw = () => { tuneIn(); render(); bot?.tempo?.(st?.beat && !scene ? st.beat.bpm : 0, performance.now() - (st?.beat?.ago || 0), st?.beat?.size); moveBars(); };
+async function playSong(id) {
+  wake(); const s = songList.find(s => s.id === id), me = ++tuneNo; if (!s) return; player.pause(); own = { ...s, loading: true }; shape = null; counted = false; if (played.at(-1) !== id) played = [...played, id].slice(-40); redraw();
+  try {
+    const [sound, look] = await Promise.all(['audio', 'bars'].map(async p => { const r = await send0(`/api/song?part=${p}&id=${encodeURIComponent(id)}`); if (!r.ok) throw 0; return p === 'bars' ? r.json() : r.blob(); })); if (me !== tuneNo) return;
+    URL.revokeObjectURL(songUrl); player.src = songUrl = URL.createObjectURL(sound); shape = look; own.loading = false; await player.play();
+  } catch (e) { if (me !== tuneNo) return; if (e?.name !== 'NotAllowedError') { own = null; if (st) st.music = null; perform('worried', 'That song did not start. Try again', 4000); } else own.loading = false; }
+  redraw();
+}
+// kind: soft, medium, hard, or '' for what fits this time of the day. Gives back whether there is something to play.
+async function playMix(kind = '') {
+  wake(); mix = kind; drawMix(); let id = null; try { id = (await songAsk({ did: 'pick', kind, avoid: played })).id; } catch { return perform('worried', "I can't reach your songs", 4000), false; }
+  if (id) { playSong(id); return true; } perform('shy', kind ? `No ${kind} songs yet` : songList.length ? 'Your songs are not ready yet' : 'Add songs in the laptop window first', 4500); return false;
+}
+const hasSongs = () => songList.some(s => s.state === 'ready'), music = () => { stopPlay(); goTo('music'); playMix(); };
+function tuneKey(k) {
+  if (k === 'next') return playMix(mix); if (k === 'back') { if (player.currentTime > 4 || played.length < 2) { player.currentTime = 0; return redraw(); } played.pop(); return playSong(played.at(-1)); }
+  if (own.loading) return; player.paused ? player.play().catch(() => {}) : player.pause();
+}
+for (const e of ['play', 'pause', 'seeked']) player.addEventListener(e, () => { if (own && !own.loading) redraw(); });
+player.addEventListener('ended', () => { if (own && !own.loading) playMix(mix); });
+player.addEventListener('timeupdate', () => { if (own && !own.loading && !counted && player.currentTime > Math.min(30, own.dur / 2000)) { counted = true; songAsk({ did: 'heard', id: own.id }).catch(() => {}); } });
+// The bars show the real low to high sounds of this moment, from the laptop's one look at the song. They are small and you asked for them, so they also move with "reduce motion".
+function moveBars() {
+  if (dancing) return; const bars = [...$('#beat').children], now = bars.map(() => .06);
+  (function step() {
+    const on = own && shape && !player.paused && here === 'music' && !document.hidden, n = bars.length, f = on ? Math.floor(player.currentTime * shape.fps) * n : 0; let still = true;
+    bars.forEach((b, i) => { const to = on ? Math.max(.06, (parseInt(shape.bars[f + i], 36) || 0) / 35) : .06, v = now[i] + (to - now[i]) * (to > now[i] ? .55 : .16); if (Math.abs(v - now[i]) > .002) { still = false; b.style.transform = `scaleY(${v.toFixed(3)})`; } now[i] = v; });
+    dancing = on || !still ? requestAnimationFrame(step) : 0;
+  })();
+}
+const drawMix = () => { for (const b of document.querySelectorAll('#mix [data-m]')) b.ariaPressed = String(!!own && b.dataset.m === mix); };
+$('#mix').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'mine') return songsPage(); playMix(b.dataset.m); };
 
 // ---- Connections ----
 const SOURCE_WORDS = { on: s => s.note || (s.via ? `Working, from ${s.via}` : 'Working'), backup: s => `On backup${s.via ? `: ${s.via}` : ''}${/^The first choice/.test(s.note) ? '' : '. ' + s.note}`, stale: s => s.at ? `Showing the last one, from ${timeOf(s.at)}` : s.note || 'Showing the last one', off: s => s.note || 'Off', setup: s => s.note || 'Needs you to set it up' };
@@ -787,10 +840,10 @@ async function poll() {
   try {
     const r = await fetch('/api/status?r=' + selfReport() + (st ? '&k=' + encodeURIComponent(st.k) : ''), { headers: { 'X-Token': token }, signal: stop.signal });
     if (!r.ok) throw 0;
-    st = await r.json(); misses = 0; gotAt = Date.now();
+    st = await r.json(); misses = 0; gotAt = Date.now(); tuneIn(); readSongs();
     if (version && st.v !== version) {
       // Refresh only once the laptop has settled (a refresh during a restart leaves the phone on a dead page) and nothing is open.
-      version = st.v; setTimeout(async function again() { try { if (occupied() || !(await fetch('/?check')).ok || !(await fetch('/bot.js')).ok || !(await fetch('/sfx.js')).ok || !(await fetch('/icons.js')).ok || !(await fetch('/mind.js')).ok || !(await fetch('/meals.js')).ok || !(await fetch('/options.js')).ok || !(await fetch('/moves.js')).ok || !(await fetch('/when.js')).ok || !(await fetch('/sky.js')).ok || occupied()) throw 0; location.reload(); } catch { setTimeout(again, 4000); } }, 6000);
+      version = st.v; setTimeout(async function again() { try { if (occupied() || singing() || !(await fetch('/?check')).ok || !(await fetch('/bot.js')).ok || !(await fetch('/sfx.js')).ok || !(await fetch('/icons.js')).ok || !(await fetch('/mind.js')).ok || !(await fetch('/meals.js')).ok || !(await fetch('/options.js')).ok || !(await fetch('/moves.js')).ok || !(await fetch('/when.js')).ok || !(await fetch('/sky.js')).ok || occupied()) throw 0; location.reload(); } catch { setTimeout(again, 4000); } }, 6000);
     }
     bot?.tempo?.(st.beat && !scene ? st.beat.bpm : 0, performance.now() - (st.beat?.ago || 0), st.beat?.size);
     version = st.v; sync(); flushBody(); if (mind.notice(st, Date.now(), cfg.mail !== 'off', cfg.chat !== 'off', cfg.mailtime !== 'two')) chime(); greet();
@@ -845,7 +898,7 @@ function snack() {
 }
 function openPanel(title, back) { $('#play-t').textContent = title; $('#play-back').hidden = !back; $('#play-back').onclick = back; swap(() => { $('#play').hidden = false; document.body.classList.add('playing'); }); }
 function panel(title, buttons, back) {
-  openPanel(title, back); const n = buttons.length; $('#play-b').className = n > 8 ? 'grid many' : 'grid'; $('#play-b').style.setProperty('--up', n > 9 ? 4 : 3); $('#play-b').style.setProperty('--cols', n === 4 ? 2 : n < 7 ? 3 : n < 9 ? 4 : 5); $('#play-b').replaceChildren(...buttons.map(([text, run, cls, pic]) => { const b = document.createElement('button'); b.textContent = text; b.insertAdjacentHTML('afterbegin', icon(pic || text)); b.className = cls || ''; b.onclick = run; return b; }));
+  openPanel(title, back); const n = buttons.length; $('#play-b').className = n > 8 ? 'grid many' : 'grid'; $('#play-b').style.setProperty('--up', n > 9 ? 4 : 3); $('#play-b').style.setProperty('--cols', n === 4 ? 2 : n < 7 ? 3 : n < 9 ? 4 : n < 11 ? 5 : 6); $('#play-b').replaceChildren(...buttons.map(([text, run, cls, pic]) => { const b = document.createElement('button'); b.textContent = text; b.insertAdjacentHTML('afterbegin', icon(pic || text)); b.className = cls || ''; b.onclick = run; return b; }));
 }
 $('#play-x').onclick = stopPlay;
 const solo = f => () => { stopPlay(); f(); };
@@ -884,7 +937,7 @@ function page(title, back, ...kids) { openPanel(title, back); $('#play-b').class
 function things() {
   if (!st?.paired) return openPin();
   perform('welcome', 'What do you need?', 2500);
-  panel('Menu', [['To-dos', todos], ['Body', bodyPage], ['Mind', mindPage], ['Focus timer', focusPage], ['Ask me', askPage], ['Calendar', calendar], ['Mail', openMail, '', 'mail'], ['Laptop', laptop], ['Outfits', shop], ['About me', aboutMenu]]);
+  panel('Menu', [['To-dos', todos], ['Body', bodyPage], ['Mind', mindPage], ['Focus timer', focusPage], ['Ask me', askPage], ['Calendar', calendar], ['Mail', openMail, '', 'mail'], ['Laptop', laptop], ['Outfits', shop], ['About me', aboutMenu], ['Music', music, '', 'headphones']]);
 }
 $('#menu').onclick = things;
 // When something is due, in words: "Today, 5:00 PM", "Friday", "30 December". small: only what you need on Home.
@@ -1140,11 +1193,12 @@ function mindPage() {
 const breathePage = back => panel('Breathe for how long?', [1, 3, 5].map(m => [`${m} min`, solo(() => breathe(m)), 'big']), back);
 const faces = () => [1, 2, 3, 4, 5].map(n => [FEEL[n], () => rate(n), '', 'mood-' + n]);
 async function rate(n) {
+  const music = n < 3 && hasSongs() && !singing(); if (music) playMix(); // Your own music, right away. It starts from this tap.
   const F = await felt({ did: 'mood', n }) || {}, undo = () => { felt({ did: 'mood', n: 0 }); perform('idle', 'Okay, taken back', 2500); };
   if (n > 2) { const words = ['', '', '', 'Okay is fine too', "I'm glad", 'Wonderful!'][n]; return F.good ? perform('relieved', words, 5000, undo) : perform(n === 5 ? 'laugh' : 'relieved', `${words}. One good thing from today?`, 60000, null, [['Write it down', goodPage, 'go'], ['Not now', () => perform('shy', 'Okay. See you tomorrow', 3500)]]); }
   // A hard day: something good you wrote before, or a person when many days were hard.
   const old = (F.goods || []).filter(g => g.day !== F.today).at(-1), words = F.heavy ? 'It has been hard for some days. Talking to someone can really help' : `${n === 1 ? "I'm sorry it was so hard" : 'Some days are heavy'}. ${old ? `You wrote ${dayName(old.day)}: “${short(old.text, 46)}”` : "I'm here with you"}`;
-  perform('hug', words, 120000, null, [['Breathe', () => breathe(1), F.heavy ? '' : 'go'], ['Stay with me', () => still(30)], ['Talk to someone', () => talkPage(), F.heavy ? 'go' : '']]);
+  perform('hug', words, 120000, null, [...(music ? [['Pause music', () => { player.pause(); perform('hug', "I'm here with you", 6000); }]] : []), ['Breathe', () => breathe(1), F.heavy ? '' : 'go'], ...(music ? [] : [['Stay with me', () => still(30)]]), ['Talk to someone', () => talkPage(), F.heavy ? 'go' : '']]);
 }
 // Quiet: 10 minutes for you, or it just sits here. Claude asks on the laptop instead, and no reminder comes. A tap on the words ends it.
 async function still(min) {
@@ -1221,12 +1275,14 @@ addEventListener('pointerdown', () => { if (scene?.look === 'goodnight') setTime
 let asking = 0;
 const BY = { laptop: 'Done on your laptop, no AI needed', claude: 'Answered by Claude' };
 const steps = t => t.steps.length ? [el('div', { className: 'list did' }, ...t.steps.map(s => el('div', { className: s.ok ? '' : 'no' }, el('i', { className: 'round', innerHTML: icon(s.ok ? 'check' : 'close') }), el('span', { textContent: s.say }))))] : [];
+const LOW = /\b(mood|feel\w*)\b.{0,24}\b(bad|sad|low|down|off|upset|awful|terrible|baledu|bagaledu|not (so |very |that )?(good|ok|okay|great|well|fine))\b|^i(?:'|’)?(?: a)?m (?:so |very |really )?(?:sad|upset)\b|మూడ్.{0,12}(బాలేదు|బాగాలేదు|బాగోలేదు)/i;
 function askPage() {
   const me = ++asking, old = el('div'), box = el('input', { placeholder: 'Ask me, or tell me what to do', maxLength: 600, enterKeyHint: 'send' }), error = wrong('');
   // The page stays open and only its words change, so the steps don't jump.
   const show = (title, back, ...kids) => { if ($('#play').hidden) return page(title, back, ...kids); $('#play-t').textContent = title; $('#play-back').hidden = !back; $('#play-back').onclick = back; $('#play-b').className = 'one'; $('#play-b').replaceChildren(...kids); };
   const go = async words => {
-    const q = (words || box.value).trim(), free = /^i(?: have|'ve got|’ve got) (\d{1,2}) ?min/i.exec(q); if (!q) return; if (free) { box.value = ''; return freePage(+free[1]); } error.hidden = true; box.blur();
+    const q = (words || box.value).trim(), free = /^i(?: have|'ve got|’ve got) (\d{1,2}) ?min/i.exec(q); if (!q) return; const tune = /^play(?: some| my| me)*(?: (soft|medium|hard))? (?:music|songs?)$/i.exec(q);
+    if (hasSongs() && tune) { stopPlay(); goTo('music'); return void playMix((tune[1] || '').toLowerCase()); } if (LOW.test(q) && !URGENT.test(q)) { stopPlay(); return void rate(2); } if (free) { box.value = ''; return freePage(+free[1]); } error.hidden = true; box.blur();
     let id = 0; try { const r = await send('/api/ask', { q }); if (r.ok) id = (await r.json()).id; } catch {}
     if (me !== asking || $('#play').hidden) return; if (!id) { error.textContent = 'I could not send that. Try again'; error.hidden = false; return; }
     const you = () => el('p', { className: 'who', textContent: `“${q}”` }), tap = (yes, ask) => async e => { for (const b of e.target.parentNode.children) b.disabled = true; try { await send('/api/ask', { yes, id: ask }); } catch {} };
@@ -1250,21 +1306,28 @@ function askPage() {
 const PRESS = { play: 'Play / pause', back: 'Previous song', next: 'Next song', quieter: 'Quieter', louder: 'Louder', mute: 'Mute' };
 const press = (k, t = PRESS[k]) => { send('/api/press', { key: k }).then(r => { if (!r.ok) throw 0; }).catch(() => perform('worried', 'That did not work', 3000)); perform('press', t + '!', 1800); };
 function laptop() {
-  panel('Laptop', Object.entries(PRESS).map(([k, t]) => [t, () => press(k)]).concat([['My songs', songsPage, '', 'headphones']]), things);
+  panel('Laptop', Object.entries(PRESS).map(([k, t]) => [t, () => press(k)]).concat([['My songs', () => songsPage(laptop), '', 'headphones']]), things);
   // Locking needs a long press, so a slip next to Mute can't do it.
   let held = 0; const b = btn('Hold to lock the laptop', null, 'hold'), stop = () => clearTimeout(held); b.insertAdjacentHTML('afterbegin', icon('Lock laptop'));
   const start = () => { stop(); held = setTimeout(press, 800, 'lock', 'Locked'); }; b.onpointerdown = start; b.onpointerup = b.onpointerleave = b.onpointercancel = stop;
   $('#play-b').append(b);
 }
-// The same list as Songs in the laptop window. A tap plays it on the laptop.
-async function songsPage() {
-  page('My songs', laptop, el('p', { className: 'who', textContent: 'One moment…' })); const box = el('input', { placeholder: 'A song, or its link', maxLength: 200, enterKeyHint: 'done', ariaLabel: 'New song' }), out = el('div', { className: 'list' }), none = el('p', { className: 'who', textContent: 'No songs yet. Write the first one, or paste many at once in the laptop window.' }); let open = $('#play-b').firstChild;
-  const go = async b => { try { const r = await send('/api/songs', b); if (r.status === 400) return false; if (!r.ok) throw 0; draw(await r.json()); return true; } catch { perform('worried', 'That did not work', 3000); return false; } };
+// The same list as Songs in the laptop window. A tap plays it here.
+const KINDS = ['soft', 'medium', 'hard'], WHY = { tools: 'The laptop needs yt-dlp and ffmpeg', link: 'Only YouTube links work. Write the name', youtube: 'YouTube says no. Use your own file', file: 'I could not read this file', failed: 'Not found. Tap to try again' };
+const songWords = s => s.state === 'ready' ? s.artist || clockOf(s.dur) : s.state === 'getting' ? 'Getting it now…' : WHY[s.why] || 'Waiting its turn';
+function songsPage(back) {
+  const box = el('input', { placeholder: 'A song, or its YouTube link', maxLength: 200, enterKeyHint: 'done', ariaLabel: 'New song' }), out = el('div', { className: 'list' }), none = tell('No songs yet. Write the first one, or paste many at once in the laptop window.', 'who');
+  const go = async b => { try { const r = await send('/api/songs', b); if (r.status === 400) return false; if (!r.ok) throw 0; songList = await r.json(); draw(); return true; } catch { perform('worried', 'That did not work', 3000); return false; } };
   const add = async () => { if (box.value.trim() && await go({ did: 'add', text: box.value })) box.value = ''; }; box.onkeydown = e => { if (e.key === 'Enter') add(); };
-  const draw = list => { if (!open.isConnected) return; none.hidden = !!list.length; out.hidden = !list.length; out.replaceChildren(...list.map((s, i) => el('div', {}, el('button', { className: 'item', onclick: async () => { if (await go({ did: 'play', id: s.id })) perform('dance', 'It opens on the laptop', 4000); } }, el('span', { textContent: s.name })), el('button', { className: 'round', ariaLabel: `Remove: ${s.name}`, innerHTML: icon('trash'), onclick: async () => { if (await go({ did: 'remove', id: s.id })) perform('idle', 'Removed', 5000, () => go({ did: 'restore', song: s, at: i })); } })))); };
-  open.replaceWith(open = el('div', { className: 'line' }, box, btn('Add', add, 'go')), none, out); none.hidden = out.hidden = true; go({ did: 'list' });
+  const draw = onSongs = () => {
+    if (!out.isConnected) return void (onSongs = null); none.hidden = !!songList.length; out.hidden = !songList.length;
+    out.replaceChildren(...songList.map((s, i) => el('div', {}, el('button', { className: 'item', onclick: () => { if (s.state !== 'ready') return go({ did: 'retry', id: s.id }); stopPlay(); goTo('music'); mix = ''; playSong(s.id); } }, el('span', {}, s.name, el('small', { textContent: songWords(s) }))),
+      ...(s.state === 'ready' ? [el('button', { className: 'pill kind', ariaLabel: `${s.name} is ${s.kind}. Tap to change`, textContent: s.kind[0].toUpperCase() + s.kind.slice(1), onclick: () => go({ did: 'kind', id: s.id, kind: KINDS[(KINDS.indexOf(s.kind) + 1) % 3] }) })] : []),
+      el('button', { className: 'round', ariaLabel: `Remove: ${s.name}`, innerHTML: icon('trash'), onclick: async () => { if (await go({ did: 'remove', id: s.id })) perform('idle', 'Removed', 5000, () => go({ did: 'restore', song: s, at: i })); } }))));
+  };
+  page('My songs', typeof back === 'function' ? back : null, el('div', { className: 'line' }, box, btn('Add', add, 'go')), none, out); draw();
 }
-$('#keys').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k) press(k); };
+$('#keys').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k) st?.music?.own ? tuneKey(k) : press(k); };
 const WEAR = { glasses: 'Glasses', cap: 'Cap', bow: 'Bow tie', headphones: 'Headphones', crown: 'Crown' };
 function shop() {
   const L = st.life; if (!L) return;

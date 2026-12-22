@@ -48,7 +48,8 @@ The port is 4747. If it is taken at the first start, it is 4757, 4767 or 4777, a
 | `feel.js` | Moods, worries, good things, people to call |
 | `gmail.js` | Google sign-in; reads mail and calendar, can never send |
 | `mailbox.js` | Which mail to show, what is for later, one line and a first answer for each |
-| `songs.js` | Your list of songs |
+| `songs.js` | Your list of songs, your own files, and what to play now |
+| `tunes.js` | Gets one song ready: sound, picture, bars, beat, and soft, medium or hard |
 
 ## The laptop
 
