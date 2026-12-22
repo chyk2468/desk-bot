@@ -19,6 +19,7 @@ is('quick switches do not flicker', play([R([S({ kind: 'read' })]), R([S({ kind:
 is('a real change comes through', play([R([S({ kind: 'read' })]), ...Array(6).fill(R([S({ kind: 'work' })]))]), 'work');
 is('one error', play([R([S()]), R([S({ errs: 1 })])]), 'worried');
 is('back to work after the worry', play([R([S()]), R([S({ errs: 1 })])], { later: 6000 }), 'work');
+{ const d = play([R([S()]), R([S({ errs: 1 })])]); assert(d.say && !/error/i.test(d.say), 'an error is only a face: ' + d.say); console.log('ok  an error never takes the words'); }
 is('three errors', play([R([S({ errs: 2 })]), R([S({ errs: 3 })])]), 'dizzy');
 is('works after errors', play([R([S({ errs: 3 })]), R([S({ errs: 0, fixedAgo: 1 })])]), 'relieved');
 is('new prompt after errors is not a fix', play([R([S({ errs: 3 })]), R([S({ errs: 0 })])]), 'work');
@@ -62,7 +63,6 @@ is('a request beats a meeting', play([R([S()], { ...V(8), asks: [{ waited: 5 }],
 // Timed asides: look across a whole cycle
 const across = (st, hour, span) => { const m = createMind(), out = new Set(); m.notice(st, T); for (let n = T; n < T + span; n += 2000) out.add(m.decide({ st, online: true, list: st.claude, now: n, hour }).mood); return out; };
 assert(across(R([S()]), 1, 24e4).has('yawn') && !across(R([S()]), 14, 24e4).has('yawn')); console.log('ok yawn       only after midnight');
-assert(across(R([], M(mail('1', { at: T - 2e8, unread: false }))), 14, 9e5).has('guilty') && !across(R([], M(mail('1', { at: T - 1e6, unread: false }))), 14, 9e5).has('guilty')); console.log('ok guilty     only when a reply is a day late');
 // ---- Collisions and the new contract fields. Every row here is a row in design/CASES.md ----
 const HR = 3600e3, st0 = R([]), says = (what, got, mood, text, more = {}) => { is(what, got, mood); assert(got.say.includes(text), `${what}: "${got.say}" should have "${text}"`); for (const k in more) assert.equal(got[k], more[k], `${what}: ${k}`); };
 // Steps through time like the page does, about once a second. at(second) gives the report for that moment.
@@ -163,13 +163,36 @@ says('limit nearly used', play([R([S()], U(92))]), 'lowbatt', 'is at 92%. Resets
 says('limit is fresh again', play([R([], U(97)), R([], U(2))]), 'welcome', 'fresh again');
 
 // Sources
-says('a source needs you', play([R([], { sources: [src('setup')] })]), 'quiet', 'WhatsApp needs you: Allow', { link: 'connections', quiet: true });
-{ const many = { sources: [src('setup'), src('setup', { id: 'b', name: 'Gmail' })] }; assert.equal(count(run(() => R([], many), 3600), d => d.mood === 'quiet'), 1); console.log('ok quiet      said once, even with two sources'); }
-for (const s of ['on', 'backup', 'stale', 'off']) is(`one source ${s} says nothing`, play([R([], { sources: [src(s)] })]), 'idle');
-says('internet down', play([R([], { sources: [src('stale'), src('stale', { id: 'b' })] })]), 'quiet', 'No fresh updates');
-is('Claude working beats a source', play([R([S()], { sources: [src('setup')] })]), 'work');
-says('mail signed out', play([R([], { mail: { state: 'expired' } })]), 'quiet', 'Gmail needs you');
+// They show as a small badge on Settings (index.html). The robot keeps its face and its words.
+for (const [n, o] of [['needs you', { sources: [src('setup')] }], ['is on backup', { sources: [src('backup')] }], ['is stale', { sources: [src('stale'), src('stale', { id: 'b' })] }], ['is signed out', { mail: { state: 'expired' } }]]) { const d = play([R([], o)]); is(`a source that ${n} changes nothing here`, d, 'idle'); assert(!/needs you|Gmail|WhatsApp/.test(d.say) && !d.link && !d.page, d.say); }
 is('everything missing', play([{ claude: [], weather: null, music: null, news: null, sources: null, mail: null, events: null, life: null, usage: null }]), 'idle');
+
+// ---- One best next step. The robot may be busy, its words are about you. ----
+{
+  const at = (h, m = 0) => new Date(2026, 11, 22, h, m).getTime(), todo = (...t) => t.map((text, i) => ({ id: 't' + i, text, done: false })), day = (o = {}, life = {}) => R([], { care: { drinks: 6, goal: 6, worked: 10 }, life: { todos: [], me: { name: 'Asha', met: true, bed: '23:30' }, ...life }, ...o });
+  const step = (st, t, o) => { const m = createMind(); m.notice(st, t); return m.decide({ st, online: true, list: st.claude, now: t, hour: new Date(t).getHours(), ...o }); }, ev = (title, t) => ({ id: 'e1', title, start: t, end: t + HR });
+  const cal = (...items) => ({ events: { state: 'on', items } }), wrote = (h, o) => ({ mail: { state: 'on', items: [mail('m', { from: 'Ravi', at: at(15) - h * HR, unread: false, ...o })] } });
+  says('something soon comes first', step(day(cal(ev('Project review', at(15, 40))), { todos: todo('Buy milk') }), at(15)), 'idle', 'Project review at 3:40 PM, in 40 minutes', { link: 'today', about: 'e1' });
+  says('24-hour clock is used in words too', step(day(cal(ev('Project review', at(15, 40)))), at(15), { clock24: true }), 'idle', 'at 15:40,');
+  says('then your list', step(day(cal(ev('Gym', at(19))), { todos: todo('Buy milk', 'Call home') }), at(15)), 'idle', 'Next: Buy milk', { about: 't0' });
+  says('Claude works, the words stay yours', step({ ...day({}, { todos: todo('Buy milk') }), claude: [S()] }, at(15)), 'work', 'Next: Buy milk');
+  says('sitting for long', step(day({ care: { drinks: 6, goal: 6, worked: 55 } }, { todos: todo('Buy milk') }), at(15)), 'idle', "You've been sitting for 55 minutes");
+  says('and it does not nag all hour', step(day({ care: { drinks: 6, goal: 6, worked: 70 } }, { todos: todo('Buy milk') }), at(15)), 'idle', 'Next: Buy milk');
+  says('behind on water', step(day({ care: { drinks: 1, goal: 6, worked: 5 } }, { todos: todo('Buy milk') }), at(16, 5)), 'idle', '1 of 6 glasses');
+  says('water in time is not mentioned', step(day({ care: { drinks: 3, goal: 6, worked: 5 } }, { todos: todo('Buy milk') }), at(16, 5)), 'idle', 'Next: Buy milk');
+  says('a mail that waits over a day', step(day(wrote(30), { todos: todo('Buy milk') }), at(15)), 'idle', 'Reply to Ravi', { link: 'mail' });
+  says('a new mail waits behind your list', step(day(wrote(2), { todos: todo('Buy milk') }), at(15)), 'idle', 'Next: Buy milk'); says('and comes when the list is empty', step(day(wrote(2)), at(15)), 'idle', 'Ravi is waiting for your reply');
+  says('hidden mail stays hidden', step(day(wrote(30)), at(15), { mail: 'off' }), 'idle', 'Code');
+  says('what you asked help with comes first', step(day(wrote(30), { todos: todo('Buy milk'), me: { name: 'Asha', met: true, bed: '23:30', wants: ['focus'] } }), at(15)), 'idle', 'Next: Buy milk');
+  says('just after bedtime too', step(day({}, { todos: todo('Buy milk') }), at(23, 45)), 'idle', "It's 11:45 PM. Sleep is the best next step");
+  says('just before it, nothing new starts', step(day({}, { todos: todo('Buy milk') }), at(23)), 'idle', 'Bedtime is at 11:30 PM. Start to slow down');
+  says('past bedtime only sleep counts', step(day({}, { todos: todo('Buy milk') }), at(1, 21)), 'idle', "It's 1:21 AM. Sleep is the best next step");
+  says('a short night, in the evening', step(day({ care: { drinks: 6, goal: 6, worked: 5, sleep: { min: 290, to: at(7) } } }, { todos: todo('Buy milk') }), at(20, 30)), 'idle', 'You slept about 5 hours');
+  says('everything done', step(day({}, { done: 3, todos: [{ id: 'd', text: 'x', done: true }] }), at(15)), 'idle', 'Your list is done'); says('nothing at all', step(day(), at(15)), 'idle', "You're in Code"); says('music dances, the words stay yours', step(day({ music: song }, { todos: todo('Buy milk') }), at(15)), 'sing', 'Next: Buy milk');
+  const fresh = day({}, { me: { name: '', bed: '23:30' } }), box = {}, m = createMind(box), see = t => m.decide({ st: fresh, online: true, list: [], now: t, hour: 15 });
+  says('a first meeting', see(at(15)), 'welcome', 'not met properly', { card: 'meet' }); is('it steps aside after ten minutes', see(at(15, 11)), 'idle'); is('and asks again tomorrow', see(at(15) + 24 * HR), 'welcome'); m.later(at(15) + 24 * HR + 5e3); is('"Later" works at once', see(at(15) + 24 * HR + 6e3), 'idle');
+  says('someone whose name it has is asked only what to help with', step(day({}, { me: { name: 'Asha', bed: '23:30' } }), at(15)), 'welcome', 'Hi, Asha! What should I help you with?', { card: 'meet' }); is('or who said no name', step(day({}, { me: { name: '', met: true, bed: '23:30' } }), at(15)), 'idle');
+}
 
 // Night: nobody is at the desk, so no sound
 { const n = new Date(T); n.setHours(3); const m = createMind(); m.notice(R([], { chats: [], idle: 4000 }), +n); assert.equal(m.notice(R([], { chats: [chat('1')], idle: 4000 }), +n + 1e3), ''); says('a request at 3 AM, nobody here', m.decide({ st: R([], { ...ask, idle: 4000 }), online: true, list: [], now: +n + 2e3, hour: 3 }), 'ask', 'OK', { quiet: true }); }
@@ -178,7 +201,7 @@ is('everything missing', play([{ claude: [], weather: null, music: null, news: n
 {
   let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)], may = (v, p = .5) => rnd() < p ? v() : pick([null, undefined]);
   const STATES = new Set([...fs.readFileSync(path.join(__dirname, fs.existsSync(path.join(__dirname, 'next')) ? 'next' : 'public', 'bot.js'), 'utf8').split('const STATES = {')[1].split('\n  };')[0].matchAll(/^ {4}(\w+): \{/gm)].map(x => x[1])); assert(STATES.size > 40);
-  const PAGES = new Set([undefined, 'today', 'music', 'claude', 'connections', 'mail']), CARDS = new Set([undefined, 'water', 'rest', 'meeting', 'nudge', 'meal']);
+  const PAGES = new Set([undefined, 'today', 'music', 'claude', 'mail', 'todos']), CARDS = new Set([undefined, 'water', 'rest', 'meeting', 'nudge', 'meal', 'meet']);
   const word = () => pick(['Asha', 'A very long name that goes on and on and on, really on', '', null, undefined, 'తెలుగు', '🎵🎵']);
   const tried = new Set(); let m, now = T, st = null, n = 0;
   for (let i = 0; i < 20000; i++) {
@@ -187,15 +210,15 @@ is('everything missing', play([{ claude: [], weather: null, music: null, news: n
       claude: Array.from({ length: pick([0, 0, 1, 3]) }, (_, j) => S({ id: 's' + j, state: pick(['working', 'done', 'quiet', 'asking']), kind: pick(['read', 'work', 'search', 'think', undefined]), errs: pick([0, 1, 2, 4]), fixedAgo: pick([null, undefined, 1]), took: pick([0, 900, null, undefined]) })),
       mail: may(() => ({ state: pick(['on', 'on', 'loading', 'expired', 'error']), ...(rnd() < .8 && { items: Array.from({ length: pick([0, 2]) }, () => ({ id: pick(['1', '2', String(i)]), from: word(), subject: word(), unread: rnd() < .5, reply: rnd() < .5, at: now - pick([0, 3e8]) })) }) })),
       chats: may(() => Array.from({ length: pick([0, 1, 2]) }, () => ({ id: pick(['1', String(i)]), from: word(), text: word(), at: now }))), events: may(() => ({ state: 'on', items: Array.from({ length: pick([0, 1, 2]) }, (_, j) => ({ id: 'e' + j, title: word(), allDay: rnd() < .1, start: now + pick([-6e5, -6e4, 1e5, 5e5, 5e6]), end: now + pick([6e5, 4e6, 3e7]) })) })),
-      care: may(() => ({ drinks: pick([0, 3, undefined]), goal: pick([6, undefined]), thirsty: rnd() < .2, rest: pick(['', '', '', 'long', 'late', 'rough', 'other']), worked: pick([95, undefined]) })), talk: may(() => ({ state: pick(['idle', 'idle', 'thinking']) })),
-      life: may(() => ({ todos: pick([[], [{ done: false }], undefined]), done: pick([1, undefined]), jobs: pick([1, undefined]), me: pick([{}, { name: word() }, undefined]), nudge: pick(['', '', '', 'brief', 'eyes', 'stretch', 'wrap', 'bed', 'other']), focus: may(() => ({ kind: pick(['work', 'rest']), left: pick([1, 600, undefined]) }), .2), focusEnded: pick(['', '', '', '', 'work', 'rest']) })),
+      care: may(() => ({ drinks: pick([0, 3, undefined]), goal: pick([6, undefined]), thirsty: rnd() < .2, rest: pick(['', '', '', 'long', 'late', 'rough', 'other']), worked: pick([95, 55, undefined]), sleep: pick([null, undefined, { min: 300, to: now }, { min: 0, unsure: true, to: now }]) })), talk: may(() => ({ state: pick(['idle', 'idle', 'thinking']) })),
+      life: may(() => ({ todos: pick([[], [{ done: false }], [{ id: 't', text: word(), done: false }], undefined]), done: pick([1, undefined]), jobs: pick([1, undefined]), me: pick([{}, { name: word(), bed: '23:30', wants: pick([undefined, ['water', 'mail'], ['nonsense']]) }, undefined]), nudge: pick(['', '', '', 'brief', 'eyes', 'stretch', 'wrap', 'bed', 'other']), focus: may(() => ({ kind: pick(['work', 'rest']), left: pick([1, 600, undefined]) }), .2), focusEnded: pick(['', '', '', '', 'work', 'rest']) })),
       usage: may(() => ({ session: may(() => ({ pct: pick([5, 92, 100]), resets: pick([null, now + 1e7, now - 1]) })), week: may(() => ({ pct: pick([5, 95, 100]), resets: pick([null, now + 3e8]) })) })),
       weather: may(() => ({ temp: pick([31.4, null, undefined]), feels: pick([20, 44.6, null]), code: pick(['clear', 'clouds', 'rain', 'storm', 'snow', 'fog', null]), rainAt: pick([null, undefined, now + 1e5, now + 6e6, now + 3e7]), hours: pick([undefined, [], [{ t: now + 36e5, code: 'storm' }]]), at: pick([now, undefined, now - 3e7]) })),
       music: may(() => ({ title: word(), artist: word(), playing: rnd() < .7 })), news: may(() => []), note: may(() => ({ id: i, from: word(), text: word(), mood: pick(['welcome', 'excited', 'shy']) })), github: may(() => ({ id: i, kind: pick(['merged', 'failed', 'fixed']), repo: word(), title: word() })), sources: may(() => Array.from({ length: 3 }, (_, j) => ({ id: 's' + j, name: word(), state: pick(['on', 'backup', 'stale', 'off', 'setup']), note: word() }))) };
     const online = rnd() > .04, hour = new Date(now).getHours(); if (online) { const h = m.notice(st, now, rnd() < .9, rnd() < .9); assert(['', 'mail', 'chat'].includes(h)); }
     if (rnd() < .03) m.touch(pick(['head', 'tummy']), now); if (rnd() < .02) m.gotIt();
     const list = rnd() < .2 ? [] : st.claude.filter(s => s.state !== 'done').slice(0, 1);
-    const d = m.decide({ st, online, list, now, hour, mail: pick(['name', 'full', 'off']), chat: pick(['name', 'full', 'off']), daily: pick(['on', 'on', 'off']), meal: rnd() < .1 ? meal(pick(['start', 'soon', 'going'])) : null }), where = `step ${i}: ${JSON.stringify(d)}`;
+    const d = m.decide({ st, online, list, now, hour, mail: pick(['name', 'full', 'off']), chat: pick(['name', 'full', 'off']), daily: pick(['on', 'on', 'off']), clock24: rnd() < .5, meal: rnd() < .1 ? meal(pick(['start', 'soon', 'going'])) : null }), where = `step ${i}: ${JSON.stringify(d)}`;
     assert(STATES.has(d.mood), 'unknown state, ' + where); assert(typeof d.say === 'string' && d.say.trim() && d.say.length < 190, 'words, ' + where); assert(!/undefined|null|NaN|Invalid|\[object/.test(d.say), 'bad words, ' + where);
     assert(PAGES.has(d.page) && PAGES.has(d.link) && CARDS.has(d.card), where);
     if (online && st.asks?.length) { n++; assert(['ask', 'impatient'].includes(d.mood) && d.urgent && !d.card, 'request must win, ' + where); }
@@ -207,7 +230,7 @@ console.log('ALL PASSED');
 
 // ---- Charger and downloads ----
 {
-  const T = new Date(2026, 11, 19, 15, 0).getTime(), m = require('./public/mind.js').createMind(), st = o => ({ idle: 1, paired: true, claude: [], battery: 43, plugged: false, ...o }), see = (o, at) => { const s = st(o); m.notice(s, at); return m.decide({ st: s, online: true, now: at, hour: 15 }); };
+  const T = new Date(2026, 11, 19, 15, 0).getTime(), m = createMind(), st = o => ({ idle: 1, paired: true, claude: [], battery: 43, plugged: false, ...o }), see = (o, at) => { const s = st(o); m.notice(s, at); return m.decide({ st: s, online: true, now: at, hour: 15 }); };
   const ok = require('assert'); see({ download: { id: 1, name: 'old.zip' } }, T); ok.notEqual(see({ download: { id: 1, name: 'old.zip' } }, T + 1000).mood, 'parcel', 'a file from before is not news');
   const up = see({ plugged: true }, T + 2000); ok.equal(up.mood, 'charge'); ok.match(up.say, /43%/);
   ok.notEqual(see({ plugged: true }, T + 9000).mood, 'charge'); see({}, T + 10000); ok.notEqual(see({ plugged: true }, T + 11000).mood, 'charge', 'a loose cable does not repeat it');

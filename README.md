@@ -64,6 +64,7 @@ Tested on Windows 11, and in Linux through Docker. The Mac part has not been tri
 - Auto-start off: `powershell -ExecutionPolicy Bypass -File autostart.ps1 -Remove`, or `sh install.sh --remove` on Mac and Linux
 - Forgot the PIN: delete `data/pin.json`, restart, and set a new one on the phone
 - Log: `data/bot.log`
+- `npm run look` photographs all 84 screens with made-up data into `old-look/shots` and names every cut word, button outside the screen and page that is too wide. `npm test` does this for the 17 most crowded ones. Needs Edge or Chrome (`19-long-names` is always named: a very long name stops after two lines)
 - Tests: `npm test`
 
 ## Allow or deny Claude Code from the phone
@@ -95,7 +96,11 @@ Overlap check: after changing a pose, step every state in `bot.states` and make 
 ## Moods, water and play
 
 - `public/mind.js` decides the mood. Every mood has a cause; the first matching rule wins. Tests: `node mind.test.js`
-- `care.js` times water (6 small glasses, 90 minutes apart, 10 AM to 9 PM) and breaks (after 90 minutes of work). Change the numbers at the top of the file. Tests: `node care.test.js`
+- Home is about you: three rings (Sleep, Move, Water) that never change place, and one best next step in words. `bestStep()` in `mind.js` picks it: something within the hour, then what you asked help with, then sitting long, a short night, an old mail, water, your list. Claude is on Home only when it needs you. No AI is used for this.
+- `care.js` times water (6 small glasses, 90 minutes apart, 10 AM to 9 PM) and breaks (after 90 minutes of work). Three times "Later" or "Not now" and it backs off. Change the numbers at the top of the file. Tests: `node care.test.js`
+- Move counts the times you were away from the laptop for 5 minutes, stretches, and walks you add with a tap. Sleep is an estimate: from the last use at night (or your bedtime, if the laptop was closed earlier) to the first use in the morning. If it cannot tell, it shows "?"; tap the ring to put it right. Both stay in `data/care.json`, are shown only on a phone with the PIN, and are never sent to an AI. On Mac, Linux and Docker the laptop cannot tell when you are away, so you fill them in yourself.
+- The eye break fills the phone with a countdown and ends with a bright flash on the phone and the laptop, so it works with the sound off.
+- After sunset the phone gets warmer and dimmer, and more so from an hour before bedtime (Settings > Look). Left alone, it goes back to Home after a minute.
 - `notify.ps1` reads WhatsApp notifications from Windows. They stay in memory, go only to phones with the PIN, and are never logged. Windows notifications must be on.
 
 ## Where the weather is for
@@ -133,7 +138,7 @@ After adding a new file to `public`, restart the bot straight away: it only serv
 
 ## Personal features
 
-- `life.js`: to-dos, focus timer, eye / stretch / bedtime nudges, coins, outfits, festivals. Saved in `data/life.json`. Tests: `node life.test.js`
+- `life.js`: to-dos, focus timer, eye / stretch / bedtime nudges, coins, outfits, festivals. Saved in `data/life.json`. The first meeting asks your name, bedtime and what to help with; change it later in Menu > About me. Tests: `node life.test.js`
 - `buttons.ps1`: the only laptop buttons the phone can press (music, volume, lock). All of these need the PIN.
 
 ## The brain
@@ -145,12 +150,12 @@ Menu > Ask me on the phone takes a question or a job, such as "add revision to m
 3. **Claude Code** (`ask.js`) when Groq has no key or cannot answer. Every tool is off, so it only talks. Uses the Claude plan.
 
 - Removing a to-do or locking the laptop waits for a Yes on the phone. After the model has read mail or calendar, every change does, because a stranger may have written what it read. The same step never runs twice in one job.
-- Groq gets your question, open to-dos, water, focus, meal times, bedtime and weather. Not your name, city or birthday. Mail senders, subjects and calendar titles only if you switch that on under Brain; no AI can change that switch.
+- Groq gets your question, open to-dos, water, focus, time at the laptop, meal times, bedtime and weather. Not your sleep, movement, name, city or birthday. Mail senders, subjects and calendar titles only if you switch that on under Brain; no AI can change that switch.
 - The key is kept in `data/brain.json`. The log says how long a job took and how many calls it needed, never the words.
 - Tests: `node brain.test.js` (a stand-in for Groq, nothing real is called)
 
 ## Sources and the switch
-`switch.js` runs every source as a list of ways: the first that answers wins, the next takes over if it fails, and it goes back when the first recovers. The lists are in `feeds/`. No API keys. The Connections page shows which way is in use.
+`switch.js` runs every source as a list of ways: the first that answers wins, the next takes over if it fails, and it goes back when the first recovers. The lists are in `feeds/`. No API keys. Settings > Connections shows which way is in use.
 `public/sky.js` draws the sky. `design/CASES.md` says what the robot does in every situation. 
 
 ## AI apps (MCP)

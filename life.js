@@ -8,6 +8,7 @@ const FESTIVALS = { '1-1': 'newyear', '1-14': 'kite', '1-15': 'kite', '1-26': 'f
 const DIWALI = ['2027-10-29', '2028-10-17', '2029-11-5'];
 // The flag days are India's own.
 if (!/Kolkata|Calcutta/.test(Intl.DateTimeFormat().resolvedOptions().timeZone)) { delete FESTIVALS['1-26']; delete FESTIVALS['8-15']; }
+const WANTS = ['sleep', 'move', 'water', 'focus', 'mail'];
 const clean = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 const isTime = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 
@@ -61,7 +62,7 @@ module.exports = function createLife(file) {
     unfocus: () => { d.focus = null; },
     ok: (b, now) => { if (!nudge) return false; if (nudge.kind === 'stretch') d.coins += 1; nudge = null; lastNudge = now; },
     wear: b => { if (b.item === '') { d.worn = ''; return; } if (!Object.hasOwn(SHOP, b.item)) return false; if (!d.owned.includes(b.item)) { if (d.coins < SHOP[b.item]) return false; d.coins -= SHOP[b.item]; d.owned.push(b.item); } d.worn = b.item; },
-    me: b => { if (isTime(b.bed)) d.me.bed = b.bed; for (const k of ['name', 'city']) if (k in b) d.me[k] = clean(b[k], 40); if ('birthday' in b && (b.birthday === '' || /^(0?[1-9]|1[0-2])-(0?[1-9]|[12]\d|3[01])$/.test(b.birthday))) d.me.birthday = b.birthday.replace(/\b0/g, ''); },
+    me: b => { if (isTime(b.bed)) d.me.bed = b.bed; if (b.met === true) d.me.met = true; if (Array.isArray(b.wants)) d.me.wants = WANTS.filter(w => b.wants.includes(w)); for (const k of ['name', 'city']) if (k in b) d.me[k] = clean(b[k], 40); if ('birthday' in b && (b.birthday === '' || /^(0?[1-9]|1[0-2])-(0?[1-9]|[12]\d|3[01])$/.test(b.birthday))) d.me.birthday = b.birthday.replace(/\b0/g, ''); },
   };
   return {
     tick, save,

@@ -25,4 +25,26 @@ r = day(at(10), at(10, 50), typing, drink, () => 6); assert.equal(r.rest[0][0], 
 r = day(at(0, 10), at(1, 10), typing, drink); assert.equal(r.rest[0][0], 'rest:late'); ok('late night offers a break sooner');
 const c = createCare(); c.tick(at(20), 1); c.act('drank', at(20)); assert.equal(c.tick(at(1, 0, 19), 1).drinks, 1); assert.equal(c.tick(at(8, 0, 19), 1).drinks, 0); ok('the count resets in the morning, not at midnight');
 { const k = createCare(); k.tick(at(20), 1); assert(!k.act('undrank', at(20)), 'nothing to take back'); k.act('drank', at(20)); assert(k.act('undrank', at(20))); assert.equal(k.view().drinks, 0); ok('a glass counted by mistake can be taken back, never below zero'); }
+// ---- Sleep and movement, worked out from the times the laptop was used ----
+// uses: [from, to] pairs with typing in between; everything else is an empty chair.
+function live(uses, o = { bed: '23:30' }) { const c = createCare(); let v; for (const [a, b] of uses) for (let t = a; t <= b; t += 30e3) v = c.tick(t, 1, 0, o); return { c, v: v || c.view() }; }
+const D = (h, m, d = 18) => at(h, m, d), hm = t => clock(t);
+{ let r = live([[D(20), D(1, 20, 19)], [D(8, 5, 19), D(8, 10, 19)]]); assert.equal(hm(r.v.sleep.from), '01:20'); assert.equal(hm(r.v.sleep.to), '08:05'); assert.equal(r.v.sleep.min, 405); ok('a late night: asleep from the last use to the first use:', r.v.sleep.min / 60, 'h');
+  assert.equal(r.v.moves, 0, 'waking up is not a walk'); assert.equal(r.v.moveGoal, 8);
+  r = live([[D(18), D(19)], [D(7, 0, 19), D(7, 5, 19)]]); assert.equal(hm(r.v.sleep.from), '23:30'); ok('laptop closed early: counted from your bedtime, not from the evening');
+  r = live([[D(18), D(19)], [D(14, 0, 19), D(14, 5, 19)]]); assert(r.v.sleep.unsure); assert.equal(r.v.sleep.min, 0); ok('first use at 2 PM: it does not guess, it asks');
+  r = live([[D(20), D(23)], [D(9, 0, 19), D(9, 30, 19)], [D(14, 30, 19), D(14, 35, 19)]]); assert.equal(hm(r.v.sleep.to), '09:00'); assert.equal(r.v.moves, 1); ok('hours in class are not a second sleep');
+  r = live([[D(20), D(22, 30)], [D(4, 30, 19), D(5, 10, 19)]]); assert.equal(hm(r.v.sleep.to), '04:30'); assert.equal(r.v.sleep.min, 300); ok('up before 5 AM: the night is kept when the new day starts');
+  r = live([[D(20), D(5, 30, 19)], [D(12, 0, 19), D(12, 5, 19)]]); assert.equal(r.v.sleep.min, 390); ok('asleep only after 5 AM still counts');
+  r = live([[D(20), D(23)], [D(8, 0, 19), D(8, 5, 19)]], { bed: '23:30', guess: true }); assert(!r.v.sleep); assert.equal(r.v.moves, 0); ok('a laptop that cannot tell whether you are there claims nothing');
+  r = live([[D(10), D(10, 30)], [D(10, 33), D(11)], [D(11, 6), D(11, 30)], [D(12, 15), D(12, 20)]]); assert.equal(r.v.moves, 2); ok('five minutes away is one movement, three minutes is none');
+  const k = r.c, now = D(12, 21); assert(k.act('moved', now)); assert.equal(k.view().moves, 3); assert(k.act('unmoved', now)); assert.equal(k.view().moves, 2); for (let i = 0; i < 30; i++) k.act('unmoved', now); assert.equal(k.view().moves, 0); assert(!k.act('unmoved', now)); ok('a walk you add can be taken back, never below zero');
+  assert(k.act('slept', now, { from: '23:45', to: '06:30' })); assert.equal(k.view().sleep.min, 405); assert(k.view().sleep.own); assert.equal(k.tick(now + 1000, 1).sleep.min, 405);
+  for (const bad of [{}, { from: '25:00', to: '06:00' }, { from: '06:00', to: '06:00' }, { from: '06:30', to: '06:40' }, { from: 5, to: '06:00' }]) assert(!k.act('slept', now, bad), JSON.stringify(bad)); assert.equal(k.view().sleep.min, 405); ok('you can put the night right, and nonsense is refused');
+  const f = require('path').join(require('os').tmpdir(), `care-${process.pid}.json`), a1 = createCare(f); for (let t = D(22); t <= D(23); t += 30e3) a1.tick(t, 1); a1.save(); const v = createCare(f).tick(D(7, 0, 19), 1, 0, { bed: '23:00' }); assert.equal(v.sleep.min, 480); require('fs').rmSync(f); ok('a laptop switched off at night counts the same'); }
+// ---- "Not now" three times: it backs off ----
+{ const c = createCare(); c.tick(D(10), 1); c.act('later', D(10, 40)); const asked = (from, to) => { let n = 0, was = false; for (let t = from; t <= to; t += 30e3) { const w = c.tick(t, 10).thirsty; if (w && !was) n++; was = w; } return n; };
+  assert.equal(asked(D(10, 41), D(11, 5)), 1); c.act('later', D(11, 5)); c.act('later', D(11, 6)); assert.equal(asked(D(11, 7), D(13)), 0); assert.equal(asked(D(13, 1), D(13, 10)), 1); ok('three times "Later": water waits two hours');
+  c.act('drank', D(13, 11)); c.act('later', D(14, 50)); assert.equal(asked(D(14, 51), D(15, 15)), 1); ok('a glass starts the count again'); }
+{ const c = createCare(); let n = 0; for (let t = D(9); t < D(20); t += 30e3) if (c.tick(t, 6).rest) { n++; c.act('notnow', t); } assert.equal(n, 3); ok('three times "Not now": no more break ideas today'); }
 console.log('ALL PASSED');

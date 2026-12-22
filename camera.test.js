@@ -1,0 +1,8 @@
+// Looks at the most crowded screens in a real browser, at every phone size, and fails when a word is cut, a button is outside the screen or a page is too wide.
+// All screens, with pictures to look at: npm run look
+const test = require('node:test'), assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), { shoot, BROWSER } = require('./design/camera.js');
+test('nothing is cut or off the screen', { skip: !BROWSER && 'needs Microsoft Edge or Chrome' }, async () => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'desk-bot-look-'));
+  try { const r = await shoot({ pages: path.join(__dirname, fs.existsSync(path.join(__dirname, 'next')) ? 'next' : 'public'), out, only: '^(01|1b|1f|20|23|25|29|38|55|70|71|73|75|76|77|78|82)-' }); assert.equal(r.count, 17); assert.deepEqual(r.wrong, []); }
+  finally { fs.rmSync(out, { recursive: true, force: true }); }
+});

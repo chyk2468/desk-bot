@@ -36,7 +36,7 @@ if (!TEST) {
 }
 
 const care = createCare(TEST ? process.env.DESK_BOT_CARE : path.join(__dirname, 'data', 'care.json'));
-setInterval(() => { if (Date.now() - deskAt < 15000) care.tick(Date.now(), desk.idle, claude.reduce((n, s) => n + s.errs + (s.fixedAgo !== null && s.fixedAgo < 600 ? s.hard : 0), 0)); }, 3000);
+setInterval(() => { if (Date.now() - deskAt < 15000) care.tick(Date.now(), desk.idle, claude.reduce((n, s) => n + s.errs + (s.fixedAgo !== null && s.fixedAgo < 600 ? s.hard : 0), 0), { bed: life.view(Date.now()).me.bed, guess: process.platform !== 'win32' }); }, 3000);
 setInterval(care.save, 60e3);
 const life = createLife(TEST ? process.env.DESK_BOT_LIFE : path.join(__dirname, 'data', 'life.json'));
 const settings = createSettings(TEST ? process.env.DESK_BOT_SETTINGS : path.join(__dirname, 'data', 'settings.json'), require(path.join(PUBLIC, 'options.js')));
@@ -94,7 +94,7 @@ catch (e) { console.error('watch:', e.message); }
 // What the robot reacts to. A phone that already has this is answered as soon as it changes.
 const HOLD = 1500;
 const lifeKey = () => { const v = life.view(Date.now()); return [v.nudge, v.focus?.kind, v.focusEnded, v.coins, v.todos.map(t => t.id + t.done).join(), v.worn, (gmail.events().items || []).map(e => e.id + e.start).join(), (t => [t.state, t.id, t.steps?.length, t.ask?.id])(brain.view())].join(); };
-const moment = paired => [claude.map(s => s.id + s.state + s.kind + s.errs).join(), approvals.count(), paired ? approvals.list().map(a => a.id).join() : '', paired ? (gmail.status().items || []).map(i => i.id).join() + feeds.chats.view().map(c => c.id).join() : '', care.view().thirsty, care.view().rest, care.view().drinks, desk.plugged, paired ? lifeKey() + (downloads.latest()?.id || '') + settings.view().at + (latestNote()?.id || '') : '', paired ? feeds.key(Date.now()) : ''].join('|');
+const moment = paired => [claude.map(s => s.id + s.state + s.kind + s.errs).join(), approvals.count(), paired ? approvals.list().map(a => a.id).join() : '', paired ? (gmail.status().items || []).map(i => i.id).join() + feeds.chats.view().map(c => c.id).join() : '', care.view().thirsty, care.view().rest, care.view().drinks, desk.plugged, paired ? `${care.view().moves} ${care.view().sleep?.min} ` + lifeKey() + (downloads.latest()?.id || '') + settings.view().at + (latestNote()?.id || '') : '', paired ? feeds.key(Date.now()) : ''].join('|');
 function whenChanged(req, known, paired, done) {
   const until = Date.now() + HOLD;
   (function check() {
@@ -165,7 +165,11 @@ function post(req, res, url) {
   // On a shared Wi-Fi a stranger must not be the first to choose the PIN, so the owner has to have the laptop app open.
   if (url === '/api/pair' && (DOCKER || WIFI && !TEST || network === 'wifi') && !approvals.hasPin() && Date.now() - appAt > 30e3) return json(res, 403, { error: 'First open Desk Bot on the laptop, and keep it open.' });
   if (url === '/api/pair') return readBody(req, res, b => { const r = approvals.pair(String(b.pin)); console.log(`pair ${ip} ${r.error || 'ok'}`); json(res, r.error ? 403 : 200, r); });
-  if (url === '/api/care') return readBody(req, res, b => json(res, care.act(b.did, Date.now()) ? 200 : 400, care.view()));
+  if (url === '/api/care') {
+    const paired = approvals.isPaired(req.headers['x-token']);
+    // Anyone may press the water and break buttons. Sleep and movement belong to a phone with the PIN.
+    return readBody(req, res, b => { if (!paired && ['moved', 'unmoved', 'slept'].includes(b.did)) return json(res, 401, {}); json(res, care.act(b.did, Date.now(), b) ? 200 : 400, careFor(paired)); });
+  }
   if (TEST && url === '/api/test-chat') return readBody(req, res, b => { feeds.chats.add(b); json(res, 200, {}); });
   if (url === '/api/visit') {
     if (!approvals.isPaired(req.headers['x-token'])) return json(res, 401, {});
@@ -188,7 +192,8 @@ function post(req, res, url) {
   if (['/api/life', '/api/press'].includes(url)) {
     if (!approvals.isPaired(req.headers['x-token'])) return json(res, 401, {});
     return readBody(req, res, b => {
-      const ok = url === '/api/life' ? life.act(b, Date.now()) : press(b.key);
+      const stretched = b.did === 'ok' && life.view(Date.now()).nudge === 'stretch', ok = url === '/api/life' ? life.act(b, Date.now()) : press(b.key);
+      if (ok && stretched) care.act('moved', Date.now()); // A stretch counts as moving.
       if (ok && b.did === 'me') feeds.weather.cityChanged();
       json(res, ok ? 200 : 400, url === '/api/life' ? life.view(Date.now()) : {});
     });
@@ -200,12 +205,14 @@ function post(req, res, url) {
   json(res, 404, {});
 }
 
+// How long you slept and moved is only for a phone with the PIN.
+const careFor = paired => { const { sleep, moves, moveGoal, ...rest } = care.view(); return paired ? care.view() : rest; };
 function sendStatus(req, res) {
   res.setHeader('Content-Type', 'application/json');
   let v = 0; try { v = Math.max(...['/', '/bot.js', '/sky.js', '/mind.js', '/icons.js', '/sfx.js', '/meals.js', '/options.js'].filter(f => FILES.has(f)).map(f => fs.statSync(FILES.get(f)).mtimeMs)); } catch {}
   const paired = approvals.isPaired(req.headers['x-token']), waiting = approvals.sessionIds();
   const fresh = Date.now() - deskAt < 15000;
-  return res.end(JSON.stringify({ v, k: moment(paired), cpu, pin: approvals.hasPin(), waiting: approvals.count(), paired, asks: paired ? approvals.list() : [], mail: paired ? gmail.status() : null, chats: paired ? feeds.chats.view() : [], events: paired ? gmail.events() : null, care: care.view(), life: paired ? life.view(Date.now()) : null, talk: paired ? brain.view() : null, download: paired ? downloads.latest() : null, settings: paired ? settings.view() : null, note: paired ? latestNote() : null, usage: paired ? usage.view() : null, ...(paired ? feeds.view(Date.now()) : { weather: null, music: null, beat: null, news: null, github: null, sources: null }),
+  return res.end(JSON.stringify({ v, k: moment(paired), cpu, pin: approvals.hasPin(), waiting: approvals.count(), paired, asks: paired ? approvals.list() : [], mail: paired ? gmail.status() : null, chats: paired ? feeds.chats.view() : [], events: paired ? gmail.events() : null, care: careFor(paired), life: paired ? life.view(Date.now()) : null, talk: paired ? brain.view() : null, download: paired ? downloads.latest() : null, settings: paired ? settings.view() : null, note: paired ? latestNote() : null, usage: paired ? usage.view() : null, ...(paired ? feeds.view(Date.now()) : { weather: null, music: null, beat: null, news: null, github: null, sources: null }),
     claude: claude.map(s => ({ ...s, ...(waiting.has(s.id) && { state: 'asking' }), ...(!paired && { title: 'Claude' }) })), ram: Math.round(100 * (1 - os.freemem() / os.totalmem())), ...(fresh ? desk : {}), ...(!paired && { app: '' }) }));
 }
 

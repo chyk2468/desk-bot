@@ -1,6 +1,6 @@
 # Every situation, and what wins
 
-Decided in `next/mind.js`, checked in `mind.test.js`. Rows marked *page* are decided by `index.html`, rows marked *server* by `server.js`, `care.js` or `life.js`.
+Decided in `public/mind.js`, checked in `mind.test.js`. Rows marked *page* are decided by `index.html`, rows marked *server* by `server.js`, `care.js` or `life.js`.
 
 ## Order (first true one wins)
 1. Laptop not reachable
@@ -16,12 +16,12 @@ Decided in `next/mind.js`, checked in `mind.test.js`. Rows marked *page* are dec
 11. Water card
 12. Fixed, errors, welcome back, Claude finished
 13. Weather: storm, rain soon, very hot
-14. Break card
+14. Break card; after the daily nudges, the first meeting
 15. Meals, eyes, stretch, morning brief, end of day, bedtime
 16. Short asides: past midnight, laptop hot, Claude limit
 17. What Claude is doing; Claude went quiet
 18. In a meeting; PIN missing
-19. Someone waits for a reply; a source needs you; no fresh updates
+19. The best next step (`bestStep()`): the words are about you, even while Claude works or music plays
 20. Music
 21. You are away
 22. Calm: limit used up, or the app you are in
@@ -31,9 +31,11 @@ Decided in `next/mind.js`, checked in `mind.test.js`. Rows marked *page* are dec
 
 | Field | Meaning for the page |
 |---|---|
-| `card` | `water`, `rest`, `meeting`, `meal` or `nudge`: show its buttons, on any page |
-| `page` | Go to this page now: `today`, `claude`, `connections` (`music` and `mail` are possible names). There for at most 20 seconds and once an hour per reason; go back to Home when it disappears. Ignore it if the screen was touched in the last 60 seconds, a panel or game is open, or a text box is in use. |
-| `link` | Tapping the words opens this page (`mail` is the mail list). There as long as the words are. |
+| `card` | `water`, `rest`, `meeting`, `meal`, `meet` or `nudge`: show its buttons, on any page |
+| `why` | Why it says this. Tapping the words shows it. |
+| `about` | The id of the event or to-do in the words, so Home does not show it twice |
+| `page` | Go to this page now: `today`, `claude` (`music` and `mail` are possible names). There for at most 20 seconds and once an hour per reason; go back to Home when it disappears. Ignore it if the screen was touched in the last 60 seconds, a panel or game is open, or a text box is in use. |
+| `link` | Tapping the words opens this page (`mail` is the mail list, `todos` the to-do list). There as long as the words are. |
 | `quiet` | No sound and no voice for this mood |
 | `urgent` | May break into a game. Everything else waits until the game ends. |
 
@@ -46,9 +48,9 @@ Use `createMind(localStorage)`, so a refresh does not repeat what was said. `got
 | Same, over a minute | impatient | Claude has been waiting 2 minutes for your OK | Allow popup | impatient | any, urgent |
 | Same, phone has no PIN | ask | Claude needs your OK. Tap me for the PIN | none | ask | any, urgent |
 | Question on the laptop | question | Claude asked you something. Answer on the laptop | none | question | claude |
-| Reading, searching, thinking, writing | read, search, think, work | Claude is reading files | none | soft, at most every 20 s | tap: claude |
+| Reading, searching, thinking, writing | read, search, think, work | your best next step: only the robot's look shows Claude | none | soft, at most every 20 s | tap: claude |
 | Went quiet | quiet | Claude went quiet. It may need your OK | none | quiet | tap: claude |
-| One error; three in a row; fixed | worried; dizzy; relieved | Uh oh, an error. Claude is on it | none | its own | stays |
+| One error; three in a row; fixed | worried; dizzy; relieved | your best next step: only the face shows it | none | its own | stays |
 | Short job done; long job done | excited; proud | Claude just finished! | none | its own | tap: claude |
 | Limit at 90% | lowbatt, 15 s, once per window | 5-hour Claude limit is at 92%. Resets 5:30 PM | none | lowbatt | claude |
 | Limit used up | lowbatt, 30 s, once per window; then calm | Weekly Claude limit is used up. Back Thu, 5:30 PM | none | lowbatt | claude |
@@ -72,7 +74,9 @@ Use `createMind(localStorage)`, so a refresh does not repeat what was said. `got
 | Focus ended | proud | Focus done! Plus 5 coins. Rest 5 minutes | none | proud | stays |
 | WhatsApp | chat | WhatsApp from Ravi and 1 more | none | chat | tap: today |
 | Mail | surprised, then mail | New mail from Asha | none | surprised, mail | tap: mail |
-| Reply over a day late | guilty, 10 s every 15 minutes | Asha is still waiting for your reply | none | none | tap: mail |
+| Reply over a day late | calm | Reply to Asha. It has waited 2 days | none | none | tap: mail |
+| First time, or before you said what to help with | welcome, 10 minutes, once a day | Hi! We have not met properly. What's your name? | Let's start, Later | welcome | any |
+| Nothing urgent | calm | the best next step | none | none | tap: what it is about, or why |
 | Mail, WhatsApp, meals, water or breaks switched off | none | none | none | none | none |
 
 ## Weather and music
@@ -100,9 +104,8 @@ Use `createMind(localStorage)`, so a refresh does not repeat what was said. `got
 | Battery 20%, 10%, 5% | lowbatt | Laptop battery is at 15%. Plug it in! | none | first time only | urgent at 5% |
 | Laptop very busy for 10 s | sweat | Phew, your laptop is working really hard | none | once | stays |
 | Past midnight | yawn, 6 s every 4 minutes | It's past midnight. Sleep soon? | none | none | stays |
-| Source on, on backup, off, or one stale | none | none | none | none | Connections shows it |
-| Source needs you | quiet, 12 s; each once a week, never two in 12 hours | WhatsApp needs you: (its note) | none | none | connections |
-| Two or more stale (internet down) | quiet, 12 s, every 6 hours | No fresh updates right now. Showing the last ones | none | none | tap: connections |
+| A source is on, on backup, stale or off | none | none | none | none | Settings > Connections shows it |
+| Source needs you | none: it never uses the robot's face or words | none | none | none | amber dot on Settings |
 
 ## Two things at once
 - **Message while a water or break card is up:** the message takes 8 to 10 seconds, then the card returns.
@@ -123,6 +126,6 @@ Use `createMind(localStorage)`, so a refresh does not repeat what was said. `got
 | First hello of the day, before noon | wake, then the sky comes on | Good morning! I'm right here with you | none | its own | stays |
 | Mail, meeting, meal, or a big job done, while you are at the laptop | walks to the laptop screen | the same words, in a bubble | stays on the phone | none | stays |
 | Water, stretch or a rest is due, while you are at the laptop | walks over with a glass, its arms up, or a yawn | the same words, in a bubble | stays on the phone | its own | stays |
-| Every 20 minutes of work | walks over and closes its eyes with you | Close your eyes for 20 seconds, a countdown, then Done! Open your eyes | none | chime when the 20 seconds are over | stays |
+| Every 20 minutes of work | walks over and closes its eyes with you; the phone shows only the countdown | Close your eyes for 20 seconds, a countdown, then Done! Open your eyes | Skip | chime, and a bright flash on both screens | stays |
 | Your pull request is merged | trophy, 10 s | Merged! Add login (shop) | none | its own | stays |
 | Checks fail, or pass again | helmet, 10 s; relieved, 6 s | Checks failed: shop; Checks pass again: shop | none | its own | stays |

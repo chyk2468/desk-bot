@@ -33,6 +33,9 @@ let srv;
     assert.equal((await post('/api/decide', { id: s.asks[0].id, behavior: b }, { 'X-Token': token })).status, 409);
     console.log(`ok ${b}, details hidden and refused without PIN`);
   }
+  for (const did of ['moved', 'slept', 'unmoved']) assert.equal((await post('/api/care', { did, from: '23:00', to: '06:00' })).status, 401);
+  assert.equal((await post('/api/care', { did: 'slept', from: '23:00', to: '06:00' }, { 'X-Token': token })).status, 200); assert.equal((await status(token)).care.sleep.min, 420);
+  assert(!('sleep' in (await status()).care) && !('moves' in (await status()).care)); assert(!('sleep' in await (await post('/api/care', { did: 'drank' })).json())); console.log('ok sleep and movement only for a phone with the PIN');
   const k = ask('x'); await wait(600); k.p.kill(); await wait(400);
   assert.equal((await status(token)).waiting, 0); console.log('ok popup goes away when laptop answers');
   const long = ask('a'.repeat(7000)); await wait(600); const l = (await status(token)).asks[0]; assert(l.cut);

@@ -3,6 +3,7 @@
   const BODIES = { silver: '#f3f4f6', starlight: '#f0e6d8', blue: '#9db8d2', pink: '#f0cdd2', graphite: '#55575e' };
   const OPTIONS = {
     back: ['Background', [['sky', 'Real sky'], ['black', 'Black']]],
+    dusk: ['Warmer and dimmer at night', [['on', 'On'], ['off', 'Off']]],
     body: ['Robot colour', Object.keys(BODIES).map(k => [k, '', BODIES[k]])],
     side: ['Robot side', [['left', 'Left'], ['right', 'Right']]],
     hours: ['Clock', [['12', '12-hour'], ['24', '24-hour']]],
@@ -16,12 +17,12 @@
     rest: ['Break ideas', [['on', 'On'], ['off', 'Off']]],
     mess: ['Meal reminders', [['on', 'On'], ['off', 'Off']]],
     lock: ["Lock laptop when tapping 'Going now'", [['on', 'On'], ['off', 'Off']]],
-    stats: ['CPU, RAM, battery', [['on', 'Show'], ['off', 'Hide']]],
+    stats: ['CPU, RAM and battery in Connections', [['on', 'Show'], ['off', 'Hide']]],
     visit: ['Robot visits the laptop screen', [['on', 'On'], ['off', 'Off']]],
     app: ['Name of the app in use', [['on', 'Show'], ['off', 'Hide']]],
     brain: ['Groq may see your mail and calendar', [['off', 'Off'], ['on', 'On']]],
   };
-  const NORMAL = { back: 'sky', body: 'silver', side: 'left', hours: '12', claude: 'on', mail: 'name', chat: 'name', water: 'on', rest: 'on', mess: 'on', lock: 'off', meals: {}, sound: 'full', voice: 'off', daily: 'on', stats: 'on', app: 'on', visit: 'on', brain: 'off' };
+  const NORMAL = { back: 'sky', dusk: 'on', body: 'silver', side: 'left', hours: '12', claude: 'on', mail: 'name', chat: 'name', water: 'on', rest: 'on', mess: 'on', lock: 'off', meals: {}, sound: 'full', voice: 'off', daily: 'on', stats: 'on', app: 'on', visit: 'on', brain: 'off' };
   const isTime = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
   // Keeps only settings that exist, with values they may have.
   function allowed(o) {

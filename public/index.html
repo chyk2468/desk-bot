@@ -19,7 +19,7 @@ setTimeout(function look() { if (window.alive) return; fetch("/?check").then(r =
    --on-sky and --glass come from sky.js: the ink that reads best on the sky right now, and the tint for panels. */
 @property --tone { syntax: "<color>"; inherits: true; initial-value: #dfe9ff; }
 :root { --t: max(20px, env(safe-area-inset-top)); --r: max(24px, env(safe-area-inset-right)); --b: max(20px, env(safe-area-inset-bottom)); --l: max(24px, env(safe-area-inset-left));
-  --on-sky: #fff; --glass: rgb(18 26 44 / .42); --go: #0071e3; --five: #ff8f66; --week: #b9a2ff; --red: #ff5a4f; --green: #32d35f; --amber: #ffb02e; --blue: #4aa8ff; --cyan: #b5eaff;
+  --on-sky: #fff; --glass: rgb(18 26 44 / .42); --go: #0071e3; --five: #ff8f66; --week: #b9a2ff; --sleep: #b79bff; --move: #ff9f5a; --water: #64d2ff; --red: #ff5a4f; --green: #32d35f; --amber: #ffb02e; --blue: #4aa8ff;
   --spring: cubic-bezier(.32, .72, 0, 1); transition: --tone 1s; }
 body { --ink: var(--on-sky); --dim: color-mix(in srgb, var(--ink) 88%, transparent); --line: color-mix(in srgb, var(--ink) 16%, transparent); --fill: color-mix(in srgb, var(--ink) 15%, transparent); --well: rgb(0 0 0 / .24); --shade: rgb(0 0 0 / .42); color: var(--ink); }
 .black { --ink: #fff; --glass: rgb(48 50 58 / .62); } .black #sky { display: none; }
@@ -27,11 +27,12 @@ body { --ink: var(--on-sky); --dim: color-mix(in srgb, var(--ink) 88%, transpare
 html, body { color-scheme: dark; height: 100%; background: #05070d; overflow: hidden; font: 400 17px/1.3 -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; transition: transform .35s var(--spring), opacity .15s, background-color .2s; }
 button:active { transform: scale(.94); opacity: .75; }
-button:focus-visible, input:focus-visible, .scroll:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 [hidden] { display: none !important; }
 .i { width: 24px; height: 24px; display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .round { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; }
 .one-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.two-line { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.22; padding-bottom: .1em; }
 
 /* Every screen is the same two columns: the robot's 36% and the page's 64%. The robot's camera reads its column from here too. */
 .shell { display: flex; gap: 24px; padding: 0 var(--r) 0 var(--l); } .flip .shell { flex-direction: row-reverse; }
@@ -45,6 +46,7 @@ button:focus-visible, input:focus-visible, .scroll:focus-visible { outline: 3px 
 #middle { display: flex; align-items: center; justify-content: center; } #middle:has(#unmute:not([hidden])) { justify-content: space-between; }
 #clock { font-size: clamp(4.5rem, 11vw, 7.5rem); font-weight: 600; line-height: .95; letter-spacing: -.045em; white-space: nowrap; font-variant-numeric: tabular-nums; text-box: trim-both cap alphabetic; }
 #clock b { display: inline-block; font-weight: inherit; padding-right: .05em; margin-right: -.05em; background: linear-gradient(var(--ink) 32%, color-mix(in srgb, var(--ink) 76%, transparent) 88%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#clock small { font-size: .2em; font-weight: 600; letter-spacing: 0; margin-left: .5em; color: var(--dim); }
 #sky { transition: opacity 1.6s ease-out; } .dawn #sky { opacity: .06; transition: none; } /* The robot switches the morning on. */
 #scene { position: fixed; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; }
 #bot { touch-action: none; outline-offset: -8px !important; } #bot:active { transform: none; opacity: 1; }
@@ -59,16 +61,17 @@ button:focus-visible, input:focus-visible, .scroll:focus-visible { outline: 3px 
 
 /* Pages */
 #ui { position: fixed; inset: 0; z-index: 3; display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; scrollbar-width: none; overscroll-behavior: none; } #ui::-webkit-scrollbar { display: none; }
-.page { flex: 0 0 100%; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+.page { flex: 0 0 100%; min-width: 0; height: 100%; scroll-snap-align: start; scroll-snap-stop: always; }
 .in { margin-bottom: calc(var(--b) + 18px); display: flex; flex-direction: column; }
 #pager { position: absolute; left: 0; right: 0; bottom: -18px; height: 44px; display: flex; gap: 9px; align-items: center; justify-content: center; } #pager:active { transform: none; }
 #pager i { width: 7px; height: 7px; border-radius: 50%; background: var(--ink); opacity: .45; transition: transform .5s var(--spring), opacity .3s; } #pager .on { opacity: 1; transform: scale(1.25); }
 :is(.asking, .playing) :is(#ui, #pager), .asking :is(#play, #star) { visibility: hidden; }
 body:has(.sheet:not([hidden])) :is(#ui, #pager, #unmute, #play) { visibility: hidden; }
-.top { display: flex; align-items: center; gap: 12px; min-height: 44px; flex: none; text-shadow: 0 1px 14px var(--shade); }
+.top { display: flex; align-items: center; gap: 12px; min-height: 44px; padding-left: 20px; flex: none; text-shadow: 0 1px 14px var(--shade); }
 .top h1 { font-size: 28px; line-height: 1.1; font-weight: 700; letter-spacing: -.026em; white-space: nowrap; }
 .hint { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-size: 15px; font-weight: 500; color: var(--dim); }
 .hint::before, #say::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--tone); box-shadow: 0 0 10px var(--tone), 0 0 0 1px rgb(0 0 0 / .12); }
+.top .hint { font-size: 14px; }
 .top .hint, #legend span { color: var(--ink); } /* Straight on the sky: full ink, the panels may use the softer one. */
 .clk { font-size: 28px; line-height: 1.1; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
 .label { font-size: 14px; font-weight: 600; color: var(--dim); }
@@ -82,7 +85,7 @@ body:has(.sheet:not([hidden])) :is(#ui, #pager, #unmute, #play) { visibility: hi
 .tell { min-width: 0; }
 #say { display: flex; gap: 12px; width: 100%; text-align: left; font-weight: 600; font-size: 21px; line-height: 1.2; letter-spacing: -.02em; overflow-wrap: anywhere; position: relative; } #say::before { width: 10px; height: 10px; margin-top: 8px; } #say small { margin-left: auto; align-self: center; font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--dim); white-space: nowrap; } #say small:empty { display: none; }
 #say::after { content: ""; position: absolute; inset: -11px 0; }
-#say span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+#say span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; padding-bottom: .14em; margin-bottom: -.14em; } /* Room for the tails of g, y and p. */
 .rows { list-style: none; padding: 0; }
 .rows li { display: flex; align-items: center; gap: 12px; font-size: 16px; line-height: 1.35; margin-top: 8px; }
 .rows li::before { content: ""; flex: none; width: 6px; height: 6px; margin: 0 2px; border-radius: 50%; background: var(--dim); } .rows .working::before { background: var(--blue); } .rows :is(.asking, .quiet)::before { background: var(--amber); } .rows .done::before { background: var(--green); }
@@ -94,12 +97,21 @@ body:has(.sheet:not([hidden])) :is(#ui, #pager, #unmute, #play) { visibility: hi
 .ring svg { width: 54px; display: block; margin: 0 auto 6px; transform: rotate(-90deg); fill: none; stroke-width: 5; stroke-linecap: round; }
 .ring circle { stroke: var(--fill); } .ring circle + circle { stroke: var(--c); transition: stroke-dasharray 1s var(--spring), stroke .4s; } .ring.none circle + circle { opacity: 0; }
 .ring b { position: absolute; left: 0; right: 0; top: 0; line-height: 54px; color: var(--ink); font-size: 18px; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
-#s-five { --c: var(--five); } #s-week, #s-ram { --c: var(--week); } #s-bat { --c: var(--green); } #s-water { --c: var(--cyan); } #s-mail { --c: var(--amber); } #stats .hot { --c: var(--red); }
+#s-sleep { --c: var(--sleep); } #s-move { --c: var(--move); } #s-water { --c: var(--water); }
+#undo { display: inline-flex; align-items: center; margin: 12px 0 0 22px; } .undoing #claude { display: none; }
+#gear, #tabs button { position: relative; } .needs::after { content: ""; position: absolute; top: 8px; right: 7px; width: 11px; height: 11px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 2px rgb(12 16 28 / .6); } #tabs .needs::after { top: 50%; right: 16px; margin-top: -5px; }
+/* Slow breathing: only the robot and the words. */
+.breathing :is(#home-top, #middle, #claude, #stats, #pager, #now .glass) { visibility: hidden; } .breathing #p-home .in { justify-content: center; } .breathing :is(#home-top, #middle, #stats) { display: none; } .breathing .tell { grid-column: 1 / -1; } .breathing #say { font-size: 40px; letter-spacing: -.03em; justify-content: center; text-align: center; } .breathing #say::before { display: none; }
+/* Evening: warmer and dimmer. Later, more of it. Never over a request from Claude. */
+#dusk { position: fixed; inset: 0; z-index: 8; pointer-events: none; background: #1c0b00; opacity: 0; transition: opacity 1.5s; } .night #dusk { opacity: .2; } .late #dusk { opacity: .42; } .asking #dusk { opacity: 0; }
+/* The 20-second eye break: nothing else on the screen, then one bright flash you notice with your eyes closed. */
+#rest { position: fixed; inset: 0; z-index: 9; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; background: #04060b; color: #fff; text-align: center; } #rest h2 { font-size: 34px; line-height: 1.15; letter-spacing: -.026em; text-wrap: balance; padding: 0 24px; } #rest b { font-size: 84px; line-height: 1; font-weight: 600; letter-spacing: -.04em; font-variant-numeric: tabular-nums; color: #64d2ff; } #rest b:empty { display: none; } #rest .pill { background: rgb(255 255 255 / .14); padding: 0 26px; }
+#rest.over { background: #fff; color: #10141f; } #rest.over .pill { display: none; }
 #unmute { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 18px 0 14px; border-radius: 99px; background: rgb(12 16 28 / .72); color: #fff; font-weight: 600; }
 
 /* Today */
 #today { margin-top: auto; min-height: 0; padding: 14px 20px 8px; display: flex; flex-direction: column; }
-#apps { display: flex; gap: 22px; padding: 22px 0 14px; flex: none; }
+#apps { display: flex; justify-content: space-around; padding: 22px 0 14px; flex: none; }
 .app { display: grid; justify-items: center; gap: 10px; width: 92px; font-size: 15px; font-weight: 600; text-shadow: 0 1px 12px var(--shade); }
 .app .tile { width: 84px; height: 84px; border-radius: 24px; display: grid; place-items: center; background: rgb(255 255 255 / .13); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .3), 0 14px 30px -14px rgb(0 0 0 / .7); transition: transform .3s var(--spring), background-color .2s; }
 .app svg { width: 42px; height: 42px; } .app:hover .tile { background: rgb(255 255 255 / .2); } .app:active .tile { transform: scale(.94); }
@@ -109,6 +121,7 @@ body:has(.sheet:not([hidden])) :is(#ui, #pager, #unmute, #play) { visibility: hi
 #agenda .row i { width: 22px; height: 22px; flex: none; border: 2px solid var(--dim); border-radius: 50%; }
 
 /* Music */
+#song, #limits { padding-left: 20px; }
 #song { flex: 1; min-height: 0; display: flex; align-items: center; gap: 28px; }
 #cover { width: 228px; height: 228px; flex: none; border-radius: 18px; overflow: hidden; background: linear-gradient(150deg, #57607c, #23283a); color: #fff; display: grid; place-items: center; box-shadow: 0 26px 50px -14px rgb(0 0 0 / .6), 0 2px 8px rgb(0 0 0 / .25); transition: transform .7s var(--spring); } #cover .i { width: 72px; height: 72px; stroke-width: 1.2; opacity: .8; } #cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .paused #cover { transform: scale(.86); } /* Like Now Playing: the cover steps back while paused. */
@@ -124,10 +137,8 @@ body:has(.sheet:not([hidden])) :is(#ui, #pager, #unmute, #play) { visibility: hi
 #legend { flex: 1; min-width: 0; display: grid; grid-template-columns: auto 1fr; gap: 16px 18px; text-shadow: 0 1px 14px var(--shade); } #legend div { display: contents; } #legend b { align-self: center; font-size: 46px; line-height: 1; font-weight: 600; letter-spacing: -.045em; font-variant-numeric: tabular-nums; } #legend b small { font-size: .5em; letter-spacing: 0; margin-left: 1px; } #legend strong { font-size: 17px; font-weight: 600; display: flex; align-items: center; gap: 8px; } #legend strong::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--c); } #legend span { display: block; font-size: 15px; line-height: 1.3; }
 #work { flex: none; padding: 6px 20px 13px; } #work p { padding: 8px 0 2px; font-size: 16px; }
 
-/* Connections */
-#links { flex: 1; min-height: 0; margin-top: 8px; }
-.scroll { position: absolute; inset: 0; overflow-y: auto; border-radius: inherit; padding: 8px 20px; scrollbar-width: none; -webkit-mask: linear-gradient(#000 calc(100% - 34px), transparent); mask: linear-gradient(#000 calc(100% - 34px), transparent); padding-bottom: 30px; }
-#sources { display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; grid-auto-flow: dense; } .wide { grid-column: 1 / -1; } .src.wide small { -webkit-line-clamp: 3; }
+/* Connections, inside Settings */
+#sources { background: var(--well); border-radius: 20px; padding: 6px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; grid-auto-flow: dense; } .wide { grid-column: 1 / -1; } .src.wide small { -webkit-line-clamp: 3; }
 .src { display: flex; align-items: center; gap: 12px; min-height: 58px; min-width: 0; } .src div { flex: 1; min-width: 0; } .src b { display: block; font-size: 16px; line-height: 1.25; font-weight: 600; } .src small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 14px; line-height: 1.22; color: var(--dim); overflow-wrap: anywhere; } .src .i { width: 26px; height: 26px; stroke-width: 2; color: var(--green); }
 .src.setup { grid-column: 1 / -1; padding: 8px 0; border-bottom: 1px solid var(--line); } .src.setup small { font-size: 15px; color: var(--ink); -webkit-line-clamp: 3; } .src:is(.setup, .backup, .stale) .i { color: var(--amber); } .src.off .i { color: var(--dim); }
 
@@ -135,6 +146,7 @@ body:has(.sheet:not([hidden])) :is(#ui, #pager, #unmute, #play) { visibility: hi
 .btns { display: flex; gap: 10px; }
 .btns button, .go, .soft { flex: 1; min-height: 50px; border-radius: 99px; padding: 0 12px; font-size: 18px; font-weight: 600; letter-spacing: -.015em; background: var(--fill); white-space: nowrap; }
 .btns .go, .go { background: var(--go); color: #fff; box-shadow: inset 0 1px 1px rgb(255 255 255 / .35); }
+.btns button:only-child { flex: none; min-width: 150px; min-height: 44px; } /* A simple Okay does not need the whole width. */
 .btns button:disabled { opacity: .4; }
 header { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-bottom: 14px; }
 header h1, header h2 { flex: 1; font-size: 25px; line-height: 1.15; font-weight: 700; letter-spacing: -.022em; text-wrap: balance; }
@@ -157,7 +169,8 @@ input { width: 100%; min-height: 50px; border-radius: 16px; border: 0; backgroun
 .list .round { margin: 0 -10px; color: var(--dim); } .list button.tick::before { content: ""; width: 24px; height: 24px; border: 2px solid var(--dim); border-radius: 50%; }
 .did { background: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0 22px; } .did > * { min-height: 38px; } .did span { flex: 0 1 auto; } .did > * + * { border: 0; } .did i.round { width: 28px; height: 28px; margin: 0; flex: none; background: var(--green); color: #06210d; } .did .no i.round { background: var(--fill); color: var(--dim); } .did i .i { width: 16px; height: 16px; stroke-width: 3; }
 .who:first-child { padding: 4px 8px 0; } .who { color: var(--dim); font-size: 16px; overflow-wrap: anywhere; } .foot { position: sticky; bottom: 0; display: flex; align-items: center; gap: 14px; } .foot .who { flex: 1; } .foot .soft { flex: none; padding: 0 24px; }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; } .chips [aria-pressed=true] { background: #fff; color: #1b2233; }
+select { min-height: 44px; border: 0; border-radius: 99px; background: var(--fill); color: var(--ink); font: 500 16px -apple-system, system-ui, sans-serif; padding: 0 14px; appearance: none; -webkit-appearance: none; text-align: center; text-align-last: center; } select option { color: #111; } .list .pair { flex: none; display: flex; gap: 8px; }
 .list i.tick { color: var(--green); } .list .off span { color: var(--dim); text-decoration: line-through; }
 .list input::-webkit-date-and-time-value { text-align: right; } .list input { flex: 0 0 62%; min-height: 44px; background: none; text-align: right; padding: 0; }
 .text { font-size: 19px; line-height: 1.42; -webkit-user-select: text; user-select: text; }
@@ -196,8 +209,8 @@ input { width: 100%; min-height: 50px; border-radius: 16px; border: 0; backgroun
   #play-b.grid:has(.hold) button:not(.hold) { min-height: 82px; } #play-b.grid:has(.hold) button:not(.hold) .i { width: 52px; height: 52px; padding: 14px; }
   #pad button { height: 66px; } #pad { grid-template-columns: repeat(3, 66px); } #now { padding: 10px 16px; min-height: 0; } #cover { width: 190px; height: 190px; } #dial { width: 150px; } }
 @media (orientation: portrait) {
-  .shell, .flip .shell { flex-direction: column; gap: 0; } .page::before, #bot { flex: 0 0 47%; } .in, #side { margin-top: 0; min-height: 0; } #now { grid-template-columns: 1fr; gap: 14px; } #date span + span { display: none; }
-  #cover { width: 130px; height: 130px; } #dial { width: 130px; } #song, #limits { gap: 18px; } #legend b { font-size: 32px; } #sources, #agenda { grid-template-columns: 1fr; } #agenda { overflow: auto; }
+  .shell, .flip .shell { flex-direction: column; gap: 0; } .page::before, #bot { flex: 0 0 47%; } .in, #side { margin-top: 0; min-height: 0; } #now { grid-template-columns: 1fr; gap: 14px; } #stats { justify-content: space-around; } .shell .top { flex-wrap: wrap; gap: 2px 12px; } .shell .top h1 { flex: 1; } .shell .top .hint { order: 3; flex: 1 0 100%; justify-content: flex-start; } #date span + span { display: none; }
+  #cover { width: 130px; height: 130px; } #dial { width: 130px; } #song, #limits { gap: 18px; } #legend b { font-size: 32px; } #sources, #agenda { grid-template-columns: 1fr; } #agenda { overflow: auto; align-content: start; gap: 8px; }
   #sheet { grid-template: auto auto 1fr / 1fr; gap: 10px; } #tabs { flex-direction: row; overflow: auto hidden; }
   #pin { grid-template-columns: 1fr; align-content: center; justify-items: center; text-align: center; padding: var(--t) var(--r); } #pad { width: 260px; }
 }
@@ -213,21 +226,17 @@ input { width: 100%; min-height: 50px; border-radius: 16px; border: 0; backgroun
     <div class="top" id="home-top"><button id="date"></button><button class="round" id="menu" aria-label="Menu" data-i="menu"></button><button class="round" id="toy" aria-label="Play with the robot" data-i="play"></button><button class="round" id="gear" aria-label="Settings" data-i="settings"></button></div>
     <div id="middle"><div id="clock" role="img"></div><button id="unmute" data-i="Mute" hidden>Tap for sound</button></div>
     <section id="now" class="panel"><i class="glass"></i>
-      <div class="tell"><button id="say" role="status"><span></span><small></small></button><ul id="claude" class="rows" hidden></ul></div>
+      <div class="tell"><button id="say" role="status"><span></span><small></small></button><button id="undo" class="pill" hidden>Undo</button><ul id="claude" class="rows" hidden></ul></div>
       <div id="stats">
-        <button class="ring" id="s-five" hidden><b></b><span>5-hour</span></button>
-        <button class="ring" id="s-week" hidden><b></b><span>Weekly</span></button>
-        <div class="ring" id="s-cpu" hidden><b></b><span>CPU</span></div>
-        <div class="ring" id="s-ram" hidden><b></b><span>RAM</span></div>
-        <div class="ring" id="s-bat" hidden><b></b><span>Battery</span></div>
-        <div class="ring" id="s-water" hidden><b></b><span>Water</span></div>
-        <button class="ring" id="s-mail" hidden><b></b><span></span></button>
+        <button class="ring" id="s-sleep" hidden><b></b><span>Sleep</span></button>
+        <button class="ring" id="s-move" hidden><b></b><span>Move</span></button>
+        <button class="ring" id="s-water" hidden><b></b><span>Water</span></button>
       </div>
       <div id="card" class="btns" hidden></div>
     </section>
   </div></section>
   <section class="page shell" id="p-today" aria-label="Today"><div class="in">
-    <div class="top"><h1>Today</h1><div class="hint"><span class="one-line"></span></div><div class="clk" aria-hidden="true"></div></div>
+    <div class="top"><h1>Today</h1><div class="hint"><span class="two-line"></span></div><div class="clk" aria-hidden="true"></div></div>
     <div id="apps" role="group" aria-label="Open on your laptop">
       <button class="app" data-app="netflix" aria-label="Open Netflix on your laptop"><span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#e50914" d="M6.2 1.5h3.3l5.1 12.6V1.5h3.2v21h-3.3L9.4 9.9v12.6H6.2z"/></svg></span><span>Netflix</span></button>
       <button class="app" data-app="youtube" aria-label="Open YouTube on your laptop"><span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4.5" width="22" height="15" rx="4.5" fill="#ff0000"/><path d="M10 9.1v5.8l5-2.9z" fill="#fff"/></svg></span><span>YouTube</span></button>
@@ -236,18 +245,14 @@ input { width: 100%; min-height: 50px; border-radius: 16px; border: 0; backgroun
     <div id="today" class="panel"><i class="glass"></i><div id="agenda"></div></div>
   </div></section>
   <section class="page shell" id="p-music" aria-label="Music" hidden><div class="in">
-    <div class="top"><h1>Music</h1><div class="hint"><span class="one-line"></span></div><div class="clk" aria-hidden="true"></div></div>
+    <div class="top"><h1>Music</h1><div class="hint"><span class="two-line"></span></div><div class="clk" aria-hidden="true"></div></div>
     <div id="song"><div id="cover"></div><div id="track"><h2></h2><p class="one-line"></p><div id="bar"><i></i></div><div id="times"><span></span><span></span></div>
-      <div id="keys"><button aria-label="Previous song" data-k="back" data-i="Previous"></button><button class="mid" aria-label="Play or pause" data-k="play"></button><button aria-label="Next song" data-k="next" data-i="Next song"></button></div></div></div>
+      <div id="keys"><button aria-label="Previous song" data-k="back" data-i="Previous song"></button><button class="mid" aria-label="Play or pause" data-k="play"></button><button aria-label="Next song" data-k="next" data-i="Next song"></button></div></div></div>
   </div></section>
   <section class="page shell" id="p-claude" aria-label="Claude"><div class="in">
-    <div class="top"><h1>Claude</h1><div class="hint"><span class="one-line"></span></div><div class="clk" aria-hidden="true"></div></div>
+    <div class="top"><h1>Claude</h1><div class="hint"><span class="two-line"></span></div><div class="clk" aria-hidden="true"></div></div>
     <div id="limits"></div>
     <div id="work" class="panel"><i class="glass"></i><ul id="list" class="rows"></ul></div>
-  </div></section>
-  <section class="page shell" id="p-connections" aria-label="Connections"><div class="in">
-    <div class="top"><h1>Connections</h1><div class="hint"><span class="one-line"></span></div><div class="clk" aria-hidden="true"></div></div>
-    <div id="links" class="panel"><i class="glass"></i><div class="scroll" tabindex="0"><div id="sources"></div></div></div>
   </div></section>
 </main>
 <div id="shell" class="shell"><button id="bot" aria-label="Say hi to the robot"></button><div id="side">
@@ -259,6 +264,8 @@ input { width: 100%; min-height: 50px; border-radius: 16px; border: 0; backgroun
 </div>
 </div></div>
 <div id="mail" class="sheet" role="dialog" aria-label="Mail" hidden><header><h1>Mail</h1><button class="round" id="mail-x" aria-label="Close" data-i="close"></button></header><ul class="list"></ul></div>
+<div id="dusk" aria-hidden="true"></div>
+<div id="rest" role="alertdialog" aria-label="Eye break" hidden><h2></h2><b></b><button class="pill">Skip</button></div>
 <button id="star" aria-label="Star" data-i="Catch the star" hidden></button>
 <div id="pin" class="sheet" role="dialog" aria-label="PIN" hidden>
   <div><h2 id="pin-t"></h2><p id="pin-p"></p><div id="dots"></div></div>
@@ -280,7 +287,8 @@ for (const b of document.querySelectorAll('[data-i]')) b.insertAdjacentHTML('aft
 for (const r of document.querySelectorAll('.ring')) r.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 50 50" aria-hidden="true"><circle cx="25" cy="25" r="22"/><circle cx="25" cy="25" r="22" pathLength="100"/></svg>');
 
 // ---- Settings, kept on the phone ----
-const GROUPS = { Look: ['back', 'body', 'side', 'hours'], 'On screen': ['claude', 'stats', 'app', 'visit'], Popups: ['mail', 'chat'], Reminders: ['daily', 'water', 'rest'], Sound: ['sound', 'voice'] };
+const GROUPS = { Look: ['back', 'dusk', 'body', 'side', 'hours'], 'On screen': ['claude', 'stats', 'app', 'visit'], Reminders: ['mail', 'chat', 'daily', 'water', 'rest'], Sound: ['sound', 'voice'] };
+const sources = Object.assign(document.createElement('div'), { id: 'sources' }); let needy = '';
 const cfg = { ...NORMAL };
 try { Object.assign(cfg, JSON.parse(localStorage.deskbot || '{}')); } catch {}
 if (!BODIES[cfg.body]) cfg.body = 'silver';
@@ -319,9 +327,11 @@ function drawRows() {
   const row = (label, control) => `<div><span>${label}</span>${control}</div>`, pill = (id, text) => `<button class="pill" id="${id}">${text}</button>`;
   const control = (k, [label, opts]) => opts.length === 2 && opts[0][0].startsWith('o') ? `<button role="switch" data-k="${k}" aria-label="${label}"></button>`
     : `<div class="${opts[0][1] ? 'seg' : 'sws'}" role="group" aria-label="${label}">${opts.map(([v, t, s]) => `<button data-k="${k}" data-v="${v}" ${t ? '' : `style="--s:${s}" aria-label="${v}"`}>${t}</button>`).join('')}</div>`;
-  $('#tabs').innerHTML = [...Object.keys(GROUPS), 'Robot'].map(t => `<button aria-pressed="${t === tab}">${t}</button>`).join('');
+  $('#tabs').innerHTML = [...Object.keys(GROUPS), 'Robot', 'Connections'].map(t => `<button aria-pressed="${t === tab}"${t === 'Connections' && needy ? ' class="needs"' : ''}>${t}</button>`).join('');
+  requestAnimationFrame(() => $('#tabs [aria-pressed=true]').scrollIntoView({ block: 'nearest', inline: 'center' }));
+  if (tab === 'Connections') return $('#rows').replaceChildren(sources);
   $('#rows').innerHTML = `<div class="list">${tab === 'Robot' ? row('Allow and Deny from this phone', pill('pair', st?.paired ? 'On' : st?.pin ? 'Enter PIN' : 'Set a PIN')) + row('See everything it can do', pill('tour', 'Play')) + row('Walk to the laptop screen', pill('go', 'Try'))
-    : GROUPS[tab].map(k => row(OPTIONS[k][0], control(k, OPTIONS[k]))).join('') + (tab === 'Sound' ? row('Test the sound', pill('beep', 'Play')) : '')}</div>${tab !== 'Reminders' ? '' : `<h2 class="label">Meal Times</h2><div class="list">${row(OPTIONS.mess[0], control('mess', OPTIONS.mess))}${Object.entries(mealTimes(cfg.meals)).map(([id, t]) => row(MEALS[id][0], t.map((v, n) => `<input type="time" data-m="${id}" data-n="${n}" value="${v}" aria-label="${MEALS[id][0]} ${n ? 'closes' : 'opens'}">`).join('to'))).join('')}${row(OPTIONS.lock[0], control('lock', OPTIONS.lock))}</div>`}`;
+    : GROUPS[tab].map(k => row(OPTIONS[k][0], control(k, OPTIONS[k]))).join('') + (tab === 'Sound' ? row('Test the sound', pill('beep', 'Play')) : '')}</div>${tab !== 'Reminders' ? '' : `<h2 class="label">Meal times</h2><div class="list">${row(OPTIONS.mess[0], control('mess', OPTIONS.mess))}${Object.entries(mealTimes(cfg.meals)).map(([id, t]) => row(MEALS[id][0], t.map((v, n) => `<input type="time" data-m="${id}" data-n="${n}" value="${v}" aria-label="${MEALS[id][0]} ${n ? 'ends' : 'starts'}">`).join('to'))).join('')}${row(OPTIONS.lock[0], control('lock', OPTIONS.lock))}</div>`}`;
   mark();
 }
 function mark() { for (const b of document.querySelectorAll('#rows [data-k]')) b.dataset.v ? b.setAttribute('aria-pressed', cfg[b.dataset.k] === b.dataset.v) : b.setAttribute('aria-checked', cfg[b.dataset.k] === 'on'); }
@@ -345,7 +355,7 @@ $('#rows').addEventListener('focusout', e => {
   e.target.value = old[n]; row.append(el('p', { className: 'wrong', role: 'alert', textContent: now[n] ? 'It must start before it ends' : 'Pick a time' }));
 });
 $('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.textContent; drawRows(); $('#rows').scrollTop = 0; } };
-$('#gear').onclick = () => { drawRows(); $('#sheet').hidden = false; };
+$('#gear').onclick = () => { if (needy) tab = 'Connections'; drawRows(); $('#sheet').hidden = false; };
 $('#done').onclick = () => { $('#sheet').hidden = true; };
 
 // ---- Clock ----
@@ -363,13 +373,16 @@ let timeNow = '';
 function tick() {
   const d = new Date(), h = d.getHours(), text = `${cfg.hours === '24' ? String(h).padStart(2, '0') : h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`, c = $('#clock');
   if (text !== timeNow) {
-    const old = timeNow; timeNow = text; c.setAttribute('aria-label', text);
-    for (const e of document.querySelectorAll('.clk')) e.textContent = text;
+    const old = timeNow; timeNow = text; c.setAttribute('aria-label', timeOf(d));
+    for (const e of document.querySelectorAll('.clk')) e.textContent = timeOf(d);
     // Only the digits that changed move.
-    c.replaceChildren(...[...text].map((ch, i) => { const b = document.createElement('b'); b.textContent = ch; if (old.length === text.length && old[i] !== ch) spring(b, { transform: 'translateY(.22em) scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }, 800); return b; }));
+    c.replaceChildren(...[...text].map((ch, i) => { const b = document.createElement('b'); b.textContent = ch; if (old.length === text.length && old[i] !== ch) spring(b, { transform: 'translateY(.22em) scale(.94)', opacity: 0 }, { transform: 'none', opacity: 1 }, 800); return b; }), ...(cfg.hours === '24' ? [] : [el('small', { textContent: h < 12 ? 'AM' : 'PM' })]));
     drawDate(d);
   }
-  drawMusicTime();
+  // From an hour before your bedtime until 5 AM it is late.
+  const [bh, bm] = (st?.life?.me?.bed || '23:30').split(':').map(Number), left = (bh * 60 + bm - h * 60 - d.getMinutes() + 1440) % 1440, dark = cfg.dusk === 'on' && isNight(d);
+  document.body.classList.toggle('night', dark); document.body.classList.toggle('late', dark && (left <= 60 || h < 5) && d - touchedAt > 20e3); // a touch makes it easy to read again
+  settle(d.getTime()); drawMusicTime();
 }
 const SKY_WORDS = { clear: 'Clear', clouds: 'Cloudy', rain: 'Rain', storm: 'Thunderstorm', snow: 'Snow', fog: 'Fog' };
 const dayMinute = t => { const d = new Date(t); return d.getHours() * 60 + d.getMinutes(); };
@@ -409,12 +422,18 @@ function turnPage(by) { const l = pages(), p = l[l.findIndex(p => nameOf(p) === 
 $('#pager').onclick = e => { const r = $('#pager').getBoundingClientRect(); turnPage(e.detail && e.clientX < r.x + r.width / 2 - 40 ? -1 : 1); };
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { touchedAt = Date.now(); backHome = false; }, true);
 addEventListener('keydown', e => { if (e.target.tagName !== 'INPUT' && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); turnPage(e.key === 'ArrowLeft' ? -1 : 1); } });
-const openLink = link => link === 'mail' ? openMail() : link && goTo(link);
+const openLink = link => link === 'mail' ? openMail() : link === 'todos' ? todos() : link && goTo(link);
 $('#date').onclick = () => goTo('today');
 
 const typing = () => document.activeElement?.tagName === 'INPUT' || [...document.querySelectorAll('#play input')].some(i => i.value !== i.defaultValue && !$('#play').hidden);
 // Something is open that a page change or a refresh would spoil.
-const occupied = () => !!shown || !!scene || !$('#star').hidden || ['#play', '#sheet', '#mail', '#pin'].some(s => !$(s).hidden) || typing();
+const occupied = () => !!shown || !!scene || !$('#star').hidden || ['#play', '#sheet', '#mail', '#pin', '#rest'].some(s => !$(s).hidden) || typing();
+// Left alone, it goes back to Home by itself: a page after a minute, something you opened after three. Music stays while it plays.
+function settle(now) {
+  const idle = now - touchedAt; if (idle < 60e3 || shown || scene || typing() || ['thinking', 'confirm'].includes(st?.talk?.state)) return;
+  if (idle > 180e3) { for (const s of ['#sheet', '#mail']) $(s).hidden = true; if (!$('#play').hidden) stopPlay(); }
+  if (here !== 'home' && !backHome && !occupied() && !(here === 'music' && st?.music?.playing)) goTo('home');
+}
 // The mind may open a page for a few seconds. Never while you are using the screen, and it goes Home by itself afterwards.
 function follow(page) {
   if (page === sentTo) return; sentTo = page;
@@ -444,15 +463,15 @@ let mind; try { mind = createMind(localStorage); } catch { mind = createMind(); 
 const LABEL = { asking: 'Needs your answer', quiet: 'Check it', working: 'Working', done: 'Done', read: 'Reading', search: 'Searching', think: 'Thinking' };
 // The list and the robot always say the same thing.
 const stateWord = (s, list) => s.state !== 'working' ? LABEL[s.state] : LABEL[s === list.find(x => x.state === 'working') ? mind.kind() : s.kind] || LABEL.working;
-const lines = rows => rows.map(([cls, text, side]) => el('li', { className: cls }, el('span', { className: 'one-line', textContent: text }), el('em', { textContent: side || '' })));
+const lines = rows => rows.map(([cls, text, side]) => el('li', { className: cls }, el('span', { className: 'two-line', textContent: text }), el('em', { textContent: side || '' })));
 function drawClaude(list, all) {
-  const rows = list.length ? list.map(s => [s.state, s.title, stateWord(s, all)]) : glance();
+  const need = list.filter(s => ['asking', 'quiet'].includes(s.state)), rows = need.length ? need.map(s => [s.state, s.title, stateWord(s, all)]) : glance(); // Claude is on Home only when it needs you.
   once('claude', rows, () => { $('#claude').hidden = !rows.length; $('#claude').replaceChildren(...lines(rows)); });
 }
-// With no Claude session to show, the second line is the next thing worth knowing.
+// The second line is the next thing worth knowing that the words above don't say already.
 function glance() {
   if (!online()) return []; const now = Date.now(), news = st.news || [];
-  const e = (st.events?.items || []).find(x => !x.allDay && x.start > now && x.start - now < 4 * 3600e3), t = (st.life?.todos || []).find(x => !x.done), n = news[Math.floor(now / 300e3) % (news.length || 1)];
+  const e = (st.events?.items || []).find(x => !x.allDay && x.start > now && x.start - now < 4 * 3600e3 && x.id !== sayAbout), t = (st.life?.todos || []).find(x => !x.done && x.id !== sayAbout), n = news[Math.floor(now / 300e3) % (news.length || 1)];
   return e ? [['', e.title, timeOf(e.start)]] : st.weather?.rainAt > now ? [['', 'Rain is likely', `around ${timeOf(st.weather.rainAt)}`]] : t ? [['', t.text, 'To-do']] : n ? [['', n.title, n.source]] : [];
 }
 const until = t => { const m = Math.max(1, Math.round((t - Date.now()) / 60e3)); return m < 60 ? `${m} min` : m < 1440 ? `${Math.floor(m / 60)} h ${m % 60} min` : m < 2880 ? `1 day ${Math.floor(m % 1440 / 60)} h` : `${Math.floor(m / 1440)} days`; };
@@ -475,7 +494,7 @@ function drawToday() {
   once('agenda', [events, E?.state, todo, max, st?.paired, d.getDate(), cfg.hours], () => {
     const when = e => new Date(e.start).toDateString() !== d.toDateString() && e.start > now ? 'Tomorrow' : e.allDay ? 'All day' : timeOf(e.start);
     const column = (name, list, draw, none) => el('div', {}, el('div', { className: 'label' }, el('span', { textContent: name }), el('span', { textContent: list.length > max ? `${list.length - max} more` : '' })), ...(list.length ? list.slice(0, max).map(draw) : [el('p', { textContent: none })]));
-    const text = t => el('span', { className: 'one-line', textContent: t });
+    const text = t => el('span', { className: 'two-line', textContent: t });
     $('#agenda').replaceChildren(
       column('Next', events, e => el('div', { className: 'row' }, el('time', { textContent: when(e) }), text(e.title)), !st?.paired ? 'Set a PIN to see your day' : E?.state === 'on' ? 'Nothing coming up' : 'Connect Google on the laptop'),
       column('To-dos', todo, t => el('button', { className: 'row', ariaLabel: 'Done: ' + t.text, onclick: () => finish(t) }, el('i'), text(t.text)), 'Nothing to do'));
@@ -532,28 +551,22 @@ async function drawCover(m) {
 const SOURCE_WORDS = { on: s => s.note || (s.via ? `Working, from ${s.via}` : 'Working'), backup: s => `On backup${s.via ? `: ${s.via}` : ''}${/^The first choice/.test(s.note) ? '' : '. ' + s.note}`, stale: s => s.at ? `Showing the last one, from ${timeOf(s.at)}` : s.note || 'Showing the last one', off: s => s.note || 'Off', setup: s => s.note || 'Needs you to set it up' };
 function drawLinks() {
   const list = online() && st.sources || [], rank = ['setup', 'stale', 'backup', 'on', 'off'];
+  const bad = list.filter(s => s.state === 'setup'); needy = bad.map(s => s.name).join(', '); $('#gear').classList.toggle('needs', !!needy); $('#gear').ariaLabel = needy ? `Settings. Needs you: ${needy}` : 'Settings';
   const vitals = online() && cfg.stats === 'on' ? [['CPU', st.cpu], ['RAM', st.ram], ['battery', st.battery]].filter(v => v[1] != null).map(([n, v]) => `${n} ${v}%`).join(', ') : '';
   once('sources', [list, vitals, misses > 3, st?.paired, cfg.hours], () => {
     const words = (s, state) => state === 'setup' && ['mail', 'calendar'].includes(s.id) && !/google\/connect/.test(s.note) ? 'Connect Google on the laptop: open 127.0.0.1:4747/google/connect and tick both boxes' : s.id === 'laptop' && state === 'on' && vitals || SOURCE_WORDS[state](s);
-    $('#sources').replaceChildren(...[...list].sort((a, b) => rank.indexOf(a.state) - rank.indexOf(b.state)).map(s => { const state = SOURCE_WORDS[s.state] ? s.state : 'off', text = words(s, state), d = el('div', { className: `src ${state}${text.length > 56 ? ' wide' : ''}`, innerHTML: icon('is-' + state) }); d.append(el('div', {}, el('b', { className: 'one-line', textContent: s.name }), el('small', { textContent: text }))); if (s.id === 'weather' && /About me/.test(text)) d.append(el('button', { className: 'pill', textContent: 'Set your city', onclick: about })); return d; }),
+    sources.replaceChildren(...[...list].sort((a, b) => rank.indexOf(a.state) - rank.indexOf(b.state)).map(s => { const state = SOURCE_WORDS[s.state] ? s.state : 'off', text = words(s, state), d = el('div', { className: `src ${state}${text.length > 56 ? ' wide' : ''}`, innerHTML: icon('is-' + state) }); d.append(el('div', {}, el('b', { className: 'one-line', textContent: s.name }), el('small', { textContent: text }))); if (s.id === 'weather' && /About me/.test(text)) d.append(el('button', { className: 'pill', textContent: 'Set your city', onclick: about })); return d; }),
       ...(list.length ? [] : [el('p', { className: 'text', textContent: !online() ? 'The laptop is offline. I keep trying.' : st.paired ? 'Checking your connections…' : 'Set a PIN to see your connections.' })]));
   });
 }
 
 // ---- Mail ----
-function ring(id, text, value, hot) {
-  const r = $(id); r.querySelector('b').textContent = text; r.ariaLabel = `${r.querySelector('span').textContent}${/five|week/.test(id) ? ' limit' : ''}: ${text}`; r.classList.toggle('hot', !!hot); r.classList.toggle('none', !value);
+function ring(id, text, value, words) {
+  const r = $(id); r.hidden = false; r.querySelector('b').textContent = text; r.ariaLabel = `${r.querySelector('span').textContent}: ${words}`; r.classList.toggle('none', !value);
   r.querySelector('circle + circle').setAttribute('stroke-dasharray', `${Math.min(100, value || 0)} 200`);
 }
-function drawMail(live) {
-  const m = live && cfg.mail !== 'off' ? st.mail : null, on = m?.state === 'on', bad = m?.state === 'expired';
-  const n = on ? m.items.filter(i => i.reply).length : 0, b = $('#s-mail');
-  b.hidden = !on && !bad; ring('#s-mail', bad ? '!' : on ? n || m.unread : '', n || bad ? 100 : 0, bad);
-  $('#s-mail span').textContent = bad ? 'Sign in' : n ? 'To reply' : 'New mail';
-  if (!on) $('#mail').hidden = true;
-}
 function openMail() {
-  if (st?.mail?.state !== 'on') return;
+  if (st?.mail?.state !== 'on') return perform('idle', 'Mail is not connected. See Settings, then Connections', 5000);
   const ul = $('#mail ul');
   ul.replaceChildren(...st.mail.items.map(i => {
     const li = document.createElement('li'), p = document.createElement('p');
@@ -563,16 +576,15 @@ function openMail() {
   if (!ul.children.length) { const li = document.createElement('li'); li.textContent = 'Nothing new. Enjoy!'; ul.append(li); }
   $('#mail').hidden = false;
 }
-$('#s-mail').onclick = openMail;
 $('#mail-x').onclick = () => { $('#mail').hidden = true; };
 
 let toneNow = '';
-let sayLink = '', brokeFor = '';
+let sayLink = '', sayWhy = '', sayAbout = '', brokeFor = '';
 function render() {
   const all = cfg.claude === 'on' && online() ? (st.claude || []).filter(s => s.state !== 'done' || s.age < 900) : [];
   const list = all.slice(0, innerHeight < 400 ? 1 : innerHeight < 500 ? 2 : 3);
   const meal = cfg.mess === 'on' ? meals.due(Date.now(), mealTimes(cfg.meals)) : null;
-  const now = mind.decide({ st, meal, online: misses < 4, list, now: Date.now(), hour: new Date().getHours(), mail: cfg.mail, chat: cfg.chat, app: cfg.app, water: cfg.water, rest: cfg.rest, daily: cfg.daily });
+  const now = mind.decide({ st, meal, online: misses < 4, list, now: Date.now(), hour: new Date().getHours(), mail: cfg.mail, chat: cfg.chat, app: cfg.app, water: cfg.water, rest: cfg.rest, daily: cfg.daily, clock24: cfg.hours === '24' });
   let { mood, say, card, link, quiet } = now;
   if (Date.now() < pokeUntil) { say = pokeText; link = ''; }
   // Something urgent ends a game once. Anything you are typing is left alone.
@@ -583,11 +595,13 @@ function render() {
   // A request on screen always wins.
   if (shown && mood !== 'impatient') mood = 'ask';
   if (bot && bot.tone(mood) !== toneNow) root.style.setProperty('--tone', toneNow = bot.tone(mood));
-  bot?.from(now.from); bot?.show(mood); maybeVisit(mood, say, quiet, now.urgent, card); bot?.wear(st?.life?.worn, st?.life?.festival); speak(mood, say, quiet); sayLink = tour ? '' : link || '';
+  bot?.from(now.from); bot?.show(mood); maybeVisit(mood, say, quiet, now.urgent, card); bot?.wear(st?.life?.worn, st?.life?.festival); speak(mood, say, quiet); const plain = !tour && !scene && Date.now() >= pokeUntil; sayLink = tour ? '' : link || ''; sayWhy = plain ? now.why || '' : ''; sayAbout = plain ? now.about || '' : '';
+  if (mood === 'eyes' && plain && !shown && !occupied()) eyeBreak(say);
   swap(() => {
     drawCard(tour || shown ? null : card, meal);
-    $('#say small').textContent = card === 'meal' && meal.stage === 'start' ? `Until ${timeOf(meal.to)}` : '';
-    document.body.classList.toggle('long', say.length > 46); // A long message takes the rings' place.
+    $('#say small').textContent = card === 'meal' && meal.stage === 'start' ? `Until ${timeOf(meal.to)}` : card && sayWhy ? 'Why?' : '';
+    $('#undo').hidden = !scene?.undo || !!shown; document.body.classList.toggle('undoing', !$('#undo').hidden); document.body.classList.toggle('breathing', scene?.mood === 'breathe' && !shown);
+    document.body.classList.toggle('long', say.length > 74); // A long message takes the rings' place.
     const s = $('#say span'); if (s.textContent !== say) { s.textContent = say; spring(s, { opacity: 0, transform: 'translateY(7px)' }, { opacity: 1, transform: 'none' }, 450); }
     drawClaude(say.length > 42 && innerHeight < 500 ? list.slice(0, 1) : list, list); // A two-line message needs the room.
     drawRings();
@@ -598,19 +612,35 @@ function render() {
   once('date', [online() && st.weather && [st.weather.temp, st.weather.code]], () => drawDate());
   drawToday(); drawMusic(); drawClaudePage(all); drawLinks(); drawSky();
 }
-$('#say').onclick = () => { if (!reopenAsk()) st && !st.paired ? openPin() : openLink(sayLink); };
-$('#claude').onclick = () => { if ($('#claude li').className) goTo('claude'); };
-// Home shows at most three rings: what needs you first, then the limits, then the rest.
+// Tapping the words opens what they are about, or says why they are there.
+$('#say').onclick = () => { if (scene?.mood === 'breathe') return stopPlay(); if (reopenAsk()) return; if (st && !st.paired) return openPin(); if (sayLink) return openLink(sayLink); if (sayWhy) { pokeText = sayWhy; pokeUntil = Date.now() + 6000; render(); } };
+$('#undo').onclick = () => scene?.undo?.();
+$('#claude').onclick = () => goTo($('#claude li').className ? 'claude' : 'today');
+// Three rings about you, always in the same place. Everything else has its own page or speaks up when it matters.
 function drawRings() {
-  const live = online(), on = {}, order = ['#s-five', '#s-week', '#s-bat', '#s-mail', '#s-water', '#s-cpu', '#s-ram'], use = live && cfg.claude === 'on' && st.usage;
-  drawMail(live); if (!$('#s-mail').hidden) on['#s-mail'] = $('#s-mail').classList.contains('none') ? 1 : 2;
-  for (const [id, u] of [['#s-five', use?.session], ['#s-week', use?.week]]) if (u) { on[id] = 1; ring(id, Math.round(u.pct), u.pct, u.pct >= 80); }
-  const put = (id, v, hot) => { if (live && cfg.stats === 'on' && v != null) { on[id] = hot ? 2 : 1; ring(id, v, v, hot); } };
-  $('#s-bat span').textContent = live && st.plugged ? 'Charging' : 'Battery';
-  put('#s-cpu', st?.cpu, st?.cpu >= 70); put('#s-ram', st?.ram, st?.ram >= 85); put('#s-bat', st?.battery, st?.battery <= 20 && !st?.plugged);
-  if (live && cfg.water === 'on' && st.care?.goal) { const n = st.care.drinks || 0; on['#s-water'] = 1; ring('#s-water', `${n}/${st.care.goal}`, n / st.care.goal * 100); }
-  const pick = [2, 1].flatMap(p => order.filter(id => on[id] === p)).slice(0, 3);
-  for (const id of order) $(id).hidden = !pick.includes(id); $('#stats').hidden = !pick.length;
+  const c = online() ? st.care : null, S = c?.sleep, hours = Math.round((S?.min || 0) / 6) / 10; for (const r of document.querySelectorAll('.ring')) r.hidden = true;
+  if (c?.moveGoal) {
+    ring('#s-sleep', S?.min ? `${hours}h` : '?', S?.min / 480 * 100 || 0, S?.min ? `about ${hours} hours. Tap to change` : 'not known. Tap to fill it in');
+    ring('#s-move', `${c.moves}/${c.moveGoal}`, c.moves / c.moveGoal * 100, `${c.moves} of ${c.moveGoal}. Tap to add a walk`);
+  }
+  if (c?.goal && cfg.water === 'on') ring('#s-water', `${c.drinks || 0}/${c.goal}`, (c.drinks || 0) / c.goal * 100, `${c.drinks || 0} of ${c.goal} glasses. Tap to add one`);
+  $('#stats').hidden = !c;
+}
+// Adds one at once and offers to take it back.
+function addOne(key, did, undid, max, words) {
+  const n = st.care[key] || 0; if (n >= max) return perform('proud', words(n), 4000);
+  const put = (what, now) => { care(what); st.care = { ...st.care, [key]: now }; };
+  put(did, n + 1); perform('relieved', words(n + 1), 7000, () => { put(undid, n); perform('idle', 'Okay, taken back', 2500); });
+}
+const drink = () => addOne('drinks', 'drank', 'undrank', st.care.goal, n => n >= st.care.goal ? `All ${n} glasses done today!` : `Ahh, fresh! Glass ${n} of ${st.care.goal}`);
+$('#s-water').onclick = drink;
+$('#s-move').onclick = () => addOne('moves', 'moved', 'unmoved', 20, n => `Nice walk! ${n} of ${st.care.moveGoal} today`);
+$('#s-sleep').onclick = sleepPage;
+function sleepPage() {
+  const S = st.care.sleep, hm = (t, or) => t ? new Date(t).toTimeString().slice(0, 5) : or, f = [hm(S?.from, st.life?.me?.bed || '23:30'), hm(S?.to, '07:00')].map(value => el('input', { type: 'time', value })), error = wrong(''), long = S?.min && `${Math.floor(S.min / 60)} h ${S.min % 60} min`;
+  page('Last night', null, el('p', { className: 'text', textContent: !S?.min ? 'I could not work out your sleep. When did you sleep?' : S.own ? `You slept ${long}.` : `About ${long}, worked out from when you used the laptop. Not right? Change it.` }),
+    el('div', { className: 'list' }, el('label', {}, el('span', { textContent: 'Fell asleep' }), f[0]), el('label', {}, el('span', { textContent: 'Woke up' }), f[1])), error,
+    btn('Save', async () => { if (await care('slept', { from: f[0].value, to: f[1].value })) { stopPlay(); perform('shy', "Got it. I'll remember that", 3500); } else { error.textContent = 'Not saved. Check both times'; error.hidden = false; } }, 'go'));
 }
 
 // ---- Answering Claude ----
@@ -630,14 +660,14 @@ function wakeSound() {
   } catch (e) { lastError = 'sound: ' + e.message; }
 }
 for (const e of ['touchend', 'pointerup', 'click']) addEventListener(e, wakeSound, true);
-// "Important only" keeps the sounds that need you. After 11 PM everything is much softer.
+// Three volumes: important, a note, and quiet. "Important only" keeps the sounds that need you. After 11 PM everything is much softer.
 const LOUD = new Set(['ask', 'impatient', 'question', 'meeting', 'mail', 'chat', 'thirsty', 'hungry', 'hurry', 'lowbatt', 'allow', 'deny', 'eyes', 'stretch']), CALM = new Set(['work', 'read', 'search', 'think', 'quiet', 'focus']);
 let lastCalm = 0, loud = null;
 function sfx(name) {
   if (cfg.sound === 'off' || audio?.state !== 'running' || (cfg.sound === 'some' && !LOUD.has(name))) return;
   if (CALM.has(name)) { if (Date.now() - lastCalm < 20000) return; lastCalm = Date.now(); }
   if (!loud) { loud = audio.createDynamicsCompressor(); loud.connect(audio.destination); }
-  const h = new Date().getHours(), g = audio.createGain(); g.gain.value = (h >= 23 || h < 7 ? .35 : 1) * (CALM.has(name) ? .6 : 1); g.connect(loud); playSound(audio, g, name); setTimeout(() => g.disconnect(), 4000);
+  const h = new Date().getHours(), g = audio.createGain(); g.gain.value = (h >= 23 || h < 7 ? .35 : 1) * (LOUD.has(name) ? 1 : CALM.has(name) ? .3 : .6); g.connect(loud); playSound(audio, g, name); setTimeout(() => g.disconnect(), 4000);
 }
 let heardMood = '';
 addEventListener('click', e => { if (e.target.closest('button') && !e.target.closest('#bot, #star, #allow, #deny')) sfx('tap'); }, true);
@@ -647,7 +677,7 @@ function chime() {}
 function drawAsk() {
   const a = misses < 4 && (st?.asks || []).find(x => !skipped.has(x.id));
   if ((a?.id || null) === shown) return;
-  shown = a ? a.id : null;
+  shown = a ? a.id : null; if (a) { clearInterval(eyesTimer); $('#rest').hidden = true; }
   $('#ask-e').hidden = true; swap(() => { $('#ask').hidden = !a; document.body.classList.toggle('asking', !!a); });
   if (!a) return;
   $('#ask-t').textContent = `Can Claude use ${a.tool}?`;
@@ -714,7 +744,7 @@ function selfReport() {
   const os = (navigator.userAgent.match(/iPhone OS [\d_]+|Windows NT|Android \d+/) || ['?'])[0];
   return encodeURIComponent([os, `${innerWidth}x${innerHeight}`, `screen ${screen.width}x${screen.height}@${devicePixelRatio}`,
     'showing:' + (!$('#pin').hidden ? `pin (${$('#pin-t').textContent})` : !$('#ask').hidden ? 'request' : !$('#sheet').hidden ? 'customize' : here), `paired:${!!st?.paired}`,
-    navigator.standalone ? 'home-screen' : 'browser', `cut-off:${[...(here === 'home' ? ['#clock', '#now', '#stats', '#card'] : [`#p-${here} .in`]), '#allow', '#play-b'].filter(box).map(q => { const r = $(q).getBoundingClientRect(); return `${q}(${[r.left, r.top, r.right, r.bottom].map(Math.round)} at ${Math.round(ui.scrollLeft)})`; }).join(' ') || 'none'}`, `3d:${!bot ? 'off' : bot.stats.fps >= 25 ? 'smooth' : bot.stats.fps ? 'slow' : 'starting'}`, `sound:${cfg.sound} ${audio ? audio.state : 'not touched yet'}`, `error:${lastError || 'none'}`].join(' | '));
+    navigator.standalone ? 'home-screen' : 'browser', `wide:${Math.max(0, ui.scrollWidth - innerWidth * pages().length)}`, `cut-off:${[...(here === 'home' ? ['#clock', '#now', '#stats', '#card'] : [`#p-${here} .in`]), '#allow', '#play-b'].filter(box).map(q => { const r = $(q).getBoundingClientRect(); return `${q}(${[r.left, r.top, r.right, r.bottom].map(Math.round)} at ${Math.round(ui.scrollLeft)})`; }).join(' ') || 'none'}`, `3d:${!bot ? 'off' : bot.stats.fps >= 25 ? 'smooth' : bot.stats.fps ? 'slow' : 'starting'}`, `sound:${cfg.sound} ${audio ? audio.state : 'not touched yet'}`, `error:${lastError || 'none'}`].join(' | '));
 }
 
 async function poll() {
@@ -741,13 +771,17 @@ async function poll() {
 // ---- Playing together ----
 let sceneTimer = 0, turn = 0, snacks = [];
 const pause = ms => new Promise(r => setTimeout(r, ms));
-function perform(mood, say, ms) { clearTimeout(sceneTimer); scene = { mood, say }; if (ms) sceneTimer = setTimeout(() => { scene = null; render(); }, ms); render(); return ++turn; }
+function perform(mood, say, ms, undo) { clearTimeout(sceneTimer); scene = { mood, say, undo }; if (ms) sceneTimer = setTimeout(() => { scene = null; render(); }, ms); render(); return ++turn; }
 function stopPlay() { turn++; clearTimeout(sceneTimer); scene = null; swap(() => { $('#play').hidden = $('#star').hidden = true; document.body.classList.remove('playing'); }); bot?.lungs(0); render(); }
 function note(f, at = 0, len = .22, vol = .16) {
   if (cfg.sound !== 'full' || audio?.state !== 'running') return; const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
   o.type = 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + len); o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len);
 }
-function care(did) { if (did !== 'rested') mind.watered(); send('/api/care', { did }).then(r => r.json()).then(c => { if (st && c.goal) st.care = c; render(); }).catch(() => {}); if (st?.care) { st.care.thirsty = st.care.thirsty && did === 'rested'; st.care.rest = ''; } }
+// Gives back whether the laptop took it.
+function care(did, more) {
+  const water = ['drank', 'later'].includes(did); if (water) mind.watered(); if (st?.care) { if (water) st.care.thirsty = false; if (['rested', 'notnow'].includes(did)) st.care.rest = ''; }
+  return send('/api/care', { did, ...more }).then(async r => { const c = await r.json(); if (st && c.goal) st.care = c; render(); return r.ok; }).catch(() => { perform('worried', 'That was not saved. Try again', 4000); return false; });
+}
 
 const JOKES = [['Why did the laptop go to the doctor?', 'It caught a virus!'], ['Why was the computer cold?', 'It left its Windows open!'], ['What do you call a robot who takes the long way round?', 'R2 Detour!'], ['Why do programmers mix up Halloween and Christmas?', 'Because Oct 31 is Dec 25!'],
   ['How does a computer get drunk?', 'It takes screenshots!'], ['Why did the function break up with the loop?', 'It kept going in circles!'], ['What is a robot\'s favourite snack?', 'Computer chips!'], ['Why was the keyboard so tired?', 'It had two shifts!'], ['Why did the code cross the road?', 'To get to the other IDE!'], ['What did the bug say when it was fixed?', 'It was a feature all along!']];
@@ -757,6 +791,7 @@ async function joke() {
 }
 function dance() { [0, 1, 2, 3, 4, 5].forEach(b => [523, 659, 784, 659].forEach((f, i) => note(f * [1, 1.122, .891][Math.floor(b / 2)], b * 2 + i * .5))); perform('dance', 'Dance break! Move with me', 12000); }
 async function breathe() {
+  if (here !== 'home') goTo('home'); // Only the robot and big words. A tap on the words stops it.
   let me = perform('breathe', 'Slow breathing. Follow me');
   await pause(1800);
   for (let i = 0; i < 3; i++) for (const [say, to, ms] of [['Breathe in…', 1, 4000], ['Hold…', 1, 1500], ['And slowly out…', 0, 5000]]) { if (me !== turn) return; bot?.lungs(to); me = perform('breathe', say); await pause(ms); }
@@ -810,7 +845,7 @@ function page(title, back, ...kids) { openPanel(title, back); $('#play-b').class
 function things() {
   if (!st?.paired) return openPin();
   perform('welcome', 'What do you need?', 2500);
-  panel('Menu', [['To-dos', todos], ['Focus timer', focusPage], ['Ask me', askPage], ['Calendar', calendar], ['Laptop', laptop], ['Outfits', shop], ['About me', about]]);
+  panel('Menu', [['To-dos', todos], ['Focus timer', focusPage], ['Ask me', askPage], ['Calendar', calendar], ['Mail', solo(openMail), '', 'mail'], ['Laptop', laptop], ['Outfits', shop], ['About me', about]]);
 }
 $('#menu').onclick = things;
 function todos() {
@@ -823,12 +858,11 @@ function todos() {
       el('span', { textContent: t.text }), ...(t.done ? [ibtn('trash', 'Remove: ' + t.text, async () => { await life({ did: 'remove', id: t.id }); todos(); })] : []))))] : []));
 }
 function calendar() {
-  const E = st.events, time = e => e.allDay ? 'All day' : new Date(e.start).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }), day = e => new Date(e.start).toDateString() === new Date().toDateString() ? 'Today' : 'Tomorrow';
+  const E = st.events, time = e => e.allDay ? 'All day' : timeOf(e.start), day = e => new Date(e.start).toDateString() === new Date().toDateString() ? 'Today' : 'Tomorrow';
   const tell = t => el('p', { className: 'text', textContent: t });
-  page('Calendar', things, E?.state !== 'on' ? tell('Connect Google on the laptop. The Connections page shows how.') : !E.items.length ? tell('Nothing coming up. Enjoy!')
+  page('Calendar', things, E?.state !== 'on' ? tell('Connect Google on the laptop. Settings, then Connections, shows how.') : !E.items.length ? tell('Nothing coming up. Enjoy!')
     : el('div', { className: 'list' }, ...E.items.slice(0, 12).map(e => el('div', {}, el('time', { textContent: `${e.start < Date.now() ? 'Now' : day(e)}, ${time(e)}` }), el('span', { textContent: e.title })))));
 }
-$('#s-five').onclick = $('#s-week').onclick = () => goTo('claude');
 function focusPage() {
   if (st.life?.focus) return page('Focus timer', things, el('p', { className: 'text', textContent: `${Math.ceil(st.life.focus.left / 60)} minutes left. I will keep quiet except when Claude needs you.` }), btn('Stop the timer', async () => { await life({ did: 'unfocus' }); stopPlay(); }));
   panel('Focus for how long?', [15, 25, 45, 60].map(m => [`${m} min`, async () => { await life({ did: 'focus', minutes: m }); stopPlay(); }, 'big']), things);
@@ -861,7 +895,7 @@ function askPage() {
   box.onkeydown = e => { if (e.key === 'Enter') go(); };
   page('Ask me', things, el('div', { className: 'line' }, box, btn('Ask', () => go(), 'go')), error, el('div', { className: 'chips' }, ...['What is next?', 'I drank water', 'Focus 25 minutes', 'Pause the music'].map(t => btn(t, () => go(t), 'pill')))); box.focus();
 }
-const PRESS = { play: 'Play / pause', back: 'Previous', next: 'Next song', quieter: 'Quieter', louder: 'Louder', mute: 'Mute' };
+const PRESS = { play: 'Play / pause', back: 'Previous song', next: 'Next song', quieter: 'Quieter', louder: 'Louder', mute: 'Mute' };
 const press = (k, t = PRESS[k]) => { send('/api/press', { key: k }).then(r => { if (!r.ok) throw 0; }).catch(() => perform('worried', 'That did not work', 3000)); perform('press', t + '!', 1800); };
 function laptop() {
   panel('Laptop', Object.entries(PRESS).map(([k, t]) => [t, () => press(k)]), things);
@@ -879,11 +913,33 @@ function shop() {
     if (!L.owned.includes(k) && L.coins < L.shop[k]) return perform('guilty', `${L.shop[k] - L.coins} more coins needed. Finish to-dos to earn them`, 4000);
     await life({ did: 'wear', item: k }); perform('proud', 'How do I look?', 4000); shop(); }, L.worn === k ? 'on' : '', k]), things);
 }
+// Day and month, never "3-21". Gives '' until both are picked.
+function birthday(now) {
+  const [m, d] = (now || '').split('-'), list = (label, items, v) => { const s = el('select', { ariaLabel: label }, el('option', { value: '', textContent: label }), ...items.map((t, i) => el('option', { value: i + 1, textContent: t }))); s.value = v || ''; return s; };
+  const month = list('Month', Array.from({ length: 12 }, (_, i) => new Date(2024, i, 1).toLocaleDateString('en-IN', { month: 'long' })), m), day = list('Day', Array.from({ length: 31 }, (_, i) => i + 1), d);
+  return { box: el('div', { className: 'pair' }, day, month), value: () => month.value && day.value ? `${month.value}-${day.value}` : '' };
+}
+const HELP = { sleep: 'Sleeping well', move: 'Moving more', water: 'Drinking water', focus: 'Study and to-dos', mail: 'Mail I must answer' };
+function helpWith(now) {
+  const on = new Set(now); return { value: () => [...on], box: el('div', { className: 'chips' }, ...Object.entries(HELP).map(([k, t]) => { const b = btn(t, () => { on.delete(k) || on.add(k); b.setAttribute('aria-pressed', on.has(k)); }, 'pill'); b.setAttribute('aria-pressed', on.has(k)); return b; })) };
+}
+// The first meeting: three short steps. Closing it asks again tomorrow.
+function meet() {
+  mind.later(Date.now()); const m = st.life?.me || {}, name = el('input', { value: m.name || '', placeholder: 'Your name', maxLength: 40, enterKeyHint: 'next' }), bed = el('input', { type: 'time', value: m.bed || '23:30' }), help = helpWith(m.wants), error = wrong('');
+  const words = t => el('p', { className: 'text', textContent: t }), next = f => btn('Next', f, 'go');
+  const one = () => page('Step 1 of 3', null, words('What should I call you?'), name, next(two)), two = () => page('Step 2 of 3', one, words('When do you want to be in bed?'), bed, next(three));
+  const three = () => page('Step 3 of 3', two, words('What should I help you with most?'), help.box, error, btn('Done', async () => { const n = name.value.trim(); if (!await life({ did: 'me', name: n, bed: bed.value, wants: help.value(), met: true })) { error.textContent = 'Not saved. Try again'; error.hidden = false; return; } stopPlay(); perform('welcome', `Nice to meet you${n ? ', ' + n : ''}!`, 6000); }, 'go'));
+  name.onkeydown = e => { if (e.key === 'Enter') two(); }; perform('welcome', 'Nice to meet you!', 170e3); one();
+}
 function about() {
-  const error = wrong('Not saved. Check the birthday, then try again'); error.hidden = true;
-  const m = st.life?.me || {}, f = {}, row = (k, label, o) => el('label', {}, el('span', { textContent: label }), f[k] = el('input', { value: m[k] || '', ...o }));
-  page('About me', things, el('div', { className: 'list' }, row('name', 'Your name', { maxLength: 40 }), row('city', 'Your city', { maxLength: 40, placeholder: 'empty = where the laptop is' }), row('birthday', 'Birthday', { placeholder: 'month-day, like 3-21' }), row('bed', 'Bedtime', { type: 'time' })),
-    error, btn('Save', async () => { if (!await life({ did: 'me', ...Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value.trim()])) })) { error.hidden = false; return; } stopPlay(); perform('shy', "Got it. I'll remember that", 3500); }, 'go'));
+  const error = wrong('Not saved. Try again'); error.hidden = true;
+  const m = st.life?.me || {}, f = {}, born = birthday(m.birthday), row = (k, label, o) => el('label', {}, el('span', { textContent: label }), f[k] = el('input', { value: m[k] || '', ...o }));
+  page('About me', things, el('div', { className: 'list' }, row('name', 'Your name', { maxLength: 40 }), row('city', 'Your city', { maxLength: 40, placeholder: 'empty = where the laptop is' }), el('div', {}, el('span', { textContent: 'Birthday' }), born.box), row('bed', 'Bedtime', { type: 'time' })),
+    error, el('div', { className: 'btns' }, btn('What to help with', helpPage), btn('Save', async () => { if (!await life({ did: 'me', birthday: born.value(), ...Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value.trim()])) })) { error.hidden = false; return; } stopPlay(); perform('shy', "Got it. I'll remember that", 3500); }, 'go')));
+}
+function helpPage() {
+  const help = helpWith(st.life?.me?.wants), error = wrong('Not saved. Try again'); error.hidden = true;
+  page('What to help with', about, el('p', { className: 'text', textContent: 'I put these first when I pick your next step.' }), help.box, error, btn('Save', async () => { if (!await life({ did: 'me', wants: help.value(), met: true })) { error.hidden = false; return; } stopPlay(); perform('shy', "Got it. I'll remember that", 3500); }, 'go'));
 }
 
 // ---- Its voice. iPhones need one touch first, and it stays silent unless switched on. ----
@@ -903,11 +959,12 @@ function drawCard(card, meal) {
   // A card comes first on any page: it opens Home, then takes you back once it is answered.
   if (card && here !== 'home') { cameFrom = here; goTo('home'); } else if (!card && cameFrom) { if (here === 'home') goTo(cameFrom); cameFrom = ''; }
   const el = $('#card'); el.hidden = !card; document.body.classList.toggle('carding', !!card); if (!card) return;
-  const set = card === 'water' ? [['Drank it', () => { care('drank'); perform('relieved', `Ahh, fresh! ${Math.min(6, (st.care.drinks || 0) + 1)} of ${st.care.goal} today`, 5000); }, 'go'], ['Later', () => { care('later'); perform('idle', "Okay, I'll ask again in 20 minutes", 4000); }]]
+  const set = card === 'water' ? [['Drank it', drink, 'go'], ['Later', () => { care('later'); perform('idle', "Okay, I'll ask again later", 4000); }]]
+    : card === 'meet' ? [["Let's start", meet, 'go'], ['Later', () => { mind.later(Date.now()); render(); }]]
     : card === 'meal' ? mealButtons(meal)
     : card === 'meeting' ? [['Got it', () => { mind.gotIt(); perform('welcome', 'Good luck!', 3000); }, 'go']]
     : card === 'nudge' ? [['Okay', () => { life({ did: 'ok' }); perform('welcome', 'Good! I like that', 3000); }, 'go'], ...(st.life?.nudge === 'brief' ? [['My to-dos', () => { life({ did: 'ok' }); todos(); }]] : [])]
-    : [['Breathe', () => { care('rested'); breathe(); }, 'go'], ['Play', () => { care('rested'); toys(); }], ['Joke', () => { care('rested'); joke(); }], ['Not now', () => { care('rested'); perform('idle', "Okay, I'll leave you alone for an hour", 4000); }]];
+    : [['Breathe', () => { care('rested'); breathe(); }, 'go'], ['Play', () => { care('rested'); toys(); }], ['Joke', () => { care('rested'); joke(); }], ['Not now', () => { care('notnow'); perform('idle', 'Okay, no break now', 4000); }]];
   el.replaceChildren(...set.map(([text, run, cls]) => { const b = document.createElement('button'); b.textContent = text; b.className = cls || ''; b.onclick = run; return b; }));
   if (!scene) bot?.act('peek'); // It leans over to see what came in.
 }
@@ -926,25 +983,39 @@ function greet() {
 
 // ---- Walking over to the laptop screen ----
 // It leaves past its own edge of the phone and comes back by itself. The buttons and words on the phone stay all the time.
-let abroad = 0, opening = 0; const visited = {};
+let abroad = 0; const visited = {};
 const VISITS = { mail: 'mail', meeting: 'wave', hungry: 'wave', hurry: 'wave', proud: 'wave', trophy: 'wave', helmet: 'wave' };
 // Looking after you. These wait until you are there, and may come back sooner than news.
-const CARE = { thirsty: 'water', stretch: 'stretch', dance: 'rest', eyes: 'eyes' };
+const CARE = { thirsty: 'water', stretch: 'stretch', dance: 'rest' };
 async function goVisit(kind, text, trial) {
   if (abroad || !bot) return; const me = abroad = setTimeout(backFromVisit, 15000); let ms = 0;
   try { ms = (await (await send('/api/visit', { kind, text, trial, body: cfg.body, side: cfg.side === 'right' ? 'left' : 'right' })).json()).ms; } catch {}
   if (abroad !== me) return; if (!ms) { clearTimeout(me); abroad = 0; if (trial) perform('worried', "I can't go there right now", 3500); return; }
   clearTimeout(me); bot.walk(true); abroad = setTimeout(backFromVisit, ms - 600);
-  // Your eyes are closed, so you have to hear when the 20 seconds are over.
-  if (kind === 'eyes') opening = setTimeout(() => { sfx('eyes'); say('Done! Open your eyes'); }, ms - 4900);
+  return true;
 }
-function backFromVisit() { clearTimeout(abroad); clearTimeout(opening); abroad = 0; bot?.walk(false); }
+// Close your eyes for 20 seconds: the phone counts on an empty screen, the robot does it with you on the laptop, and both end with a bright flash, so it works with the sound off.
+let eyesAt = -1e9, eyesTimer = 0;
+async function eyeBreak(text) {
+  if (Date.now() - eyesAt < 600e3) return; eyesAt = Date.now(); const box = $('#rest'), [h, n, skip] = box.children;
+  box.className = ''; h.textContent = text; n.textContent = ''; box.hidden = false; clearInterval(eyesTimer);
+  const close = () => { clearInterval(eyesTimer); box.hidden = true; }; skip.onclick = () => { close(); backFromVisit(); };
+  let from = Infinity; eyesTimer = setInterval(() => {
+    const left = Math.ceil((from + 20e3 - Date.now()) / 1000); if (left > 20) return;
+    if (left > 0) { h.textContent = 'Keep them closed'; n.textContent = left; }
+    else if (box.className !== 'over') { box.className = 'over'; h.textContent = 'Done! Open your eyes'; n.textContent = ''; sfx('eyes'); say('Done! Open your eyes'); }
+    else if (left < -2) close();
+  }, 200);
+  // On the laptop it walks in first and starts to count 6.4 seconds after it sets off, so both end together.
+  const went = cfg.visit === 'on' && st?.paired && st.idle < 60 && !calm.matches && await goVisit('eyes', text); from = Date.now() + (went ? 6400 : 4000);
+}
+function backFromVisit() { clearTimeout(abroad); abroad = 0; bot?.walk(false); }
 // Only for things worth it, only when you are at the laptop, and once per message.
 function maybeVisit(mood, text, quiet, urgent, card) {
   if (abroad && (shown || urgent && mood !== 'meeting')) return backFromVisit();
   const what = text.replace(/\d+/g, ''), now = Date.now(); // "in 9 minutes" and "in 8 minutes" are the same news
   // Dancing to music and resting between focus times look the same, but only a reminder has a card.
-  const care = (card || mood === 'eyes') && CARE[mood], kind = care || VISITS[mood];
+  const care = card && CARE[mood], kind = care || VISITS[mood];
   if (!kind || now - visited[what] < (care ? 900e3 : 1800e3)) return; if (!care) visited[what] = now;
   if (cfg.visit !== 'on' || abroad || quiet || scene || tour || shown || !st?.paired || !(st.idle < 60) || calm.matches || performance.now() < 8000) return;
   visited[what] = now; goVisit(kind, text);

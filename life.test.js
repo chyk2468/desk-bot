@@ -19,4 +19,6 @@ l.act({ did: 'me', birthday: '03-07' }, 0); assert.equal(l.view(at(9, 0, 7, 2)).
   L.act({ did: 'remove', id: t.id }, 0); assert.equal(L.view(0).todos.length, 0); assert(L.act({ did: 'restore', id: t.id, text: t.text, done: false }, 0)); assert.deepEqual(L.view(0).todos.map(x => [x.id, x.text]), [[t.id, 'Pay rent']]);
   assert(!L.act({ did: 'restore', id: t.id, text: 'again' }, 0), 'the same id cannot come back twice'); assert(!L.act({ did: 'restore', id: 'new', text: '  ' }, 0), 'empty text is refused'); assert(!L.act({ did: 'restore', id: 5, text: 'x' }, 0), 'the id must be text');
   ok('to-dos: reopen takes the coins back, and a removal can be taken back once'); }
+{ const L = createLife(), me = () => L.view(0).me; assert(!me().met); assert(L.act({ did: 'me', name: 'Asha', bed: '22:45', wants: ['water', 'sleep', 'nonsense', 'water', 5], met: true }, 0)); assert.deepEqual([me().name, me().bed, me().wants, me().met], ['Asha', '22:45', ['sleep', 'water'], true]);
+  L.act({ did: 'me', wants: 'all' }, 0); assert.deepEqual(me().wants, ['sleep', 'water']); L.act({ did: 'me', city: 'Pune' }, 0); assert.equal(me().met, true); ok('the first meeting is remembered, and only real choices count'); }
 console.log('ALL PASSED');

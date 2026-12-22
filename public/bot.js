@@ -302,7 +302,7 @@ export function createBot(canvas) {
       return t < WAKE ? { ao: .3, bx: -.4, be: -1.1, bo: -.1, hx: .08, y: -.09, sq: .05 } : { ao: .9, az: .5, bo: 2.5 - beat(t - WAKE, 9, 1) * .2, bz: .3, hx: -.1, y: abs(sin((t - WAKE) * 5)) * .25 * exp(-(t - WAKE) * 1.3), hz: -.08 }; } },
     lowbatt: { near: 1.05, light: '#ff453a', eye: 'sad', mouth: 'frown', props: ['cell'], pose: t => ({ yaw: .12, ax: -.95, ae: -.5, ao: -.22, bx: -.95, be: -.5, bo: -.22, tx: .12, hx: .16 + sin(t * 1.1) * .05, hz: sin(t * .9) * .08, y: -.05 }) },
     sleep: { near: 1.04, light: '#4d6f8f', eye: 'closed', mouth: 'tiny', props: ['cap'], float: ['Z', 'z', 'Z'], dim: .55, pose: t => ({ yaw: .2, tx: .1 + sin(t * 1.1) * .025, hx: .34 + sin(t * 1.1) * .05, hz: .2, ao: .05, bo: .05, y: -.12 + sin(t * 1.1) * .015 }) },
-    offline: { light: '#6d7780', eye: 'cross', mouth: 'frown', float: ['?'], dim: .7, pose: t => ({ yaw: sin(t * .5) * .35, hy: sin(t * .9) * .5, hx: .12, ao: .5, ae: -1, az: .5, bo: .5, be: -1, bz: .5 }) },
+    offline: { light: '#9fb4d8', eye: 'side', mouth: 'tiny', float: ['?'], dim: .8, pose: t => ({ yaw: sin(t * .5) * .35, hy: sin(t * .9) * .5, hx: .12, ao: .5, ae: -1, az: .5, bo: .5, be: -1, bz: .5 }) },
   
     // ---- Expressions with a cause. look(t) changes the face over time. ----
     read: { light: '#64d2ff', eye: 'read', mouth: 'flat', props: ['book'], pose: t => ({ yaw: .3, ax: -.95, ae: -.62, ao: -.1, bx: -.95 - beat(t + 1, 6, .9) * .3, be: -.62 - beat(t + 1, 6, .9) * .5, bo: -.1, hx: .24, hy: -.16 + sin(t * .9) * .05, hz: sin(t * .5) * .05 }) },

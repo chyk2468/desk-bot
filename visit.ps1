@@ -39,6 +39,12 @@ $at = if ($right) { 372 } else { 8 }; [System.Windows.Controls.Canvas]::SetLeft(
 $home0 = if ($right) { $area.Right - 620 } else { $area.Left }; $far = 270 * $dirX
 $win.Top = $area.Bottom - 300; $win.Left = $home0 + $far; $robot.Source = $walk[0]; $robot.Opacity = 0; $shade.Opacity = 0
 $win.Add_SourceInitialized({ [Win]::Ghost((New-Object System.Windows.Interop.WindowInteropHelper $win).Handle) })
+# The end of the eye break: one soft white flash over the whole screen, noticed with closed eyes and with the sound off. Clicks go through it.
+$flash = $null; if ($kind -eq 'eyes') {
+  $flash = New-Object System.Windows.Window; $flash.WindowStyle = 'None'; $flash.AllowsTransparency = $true; $flash.Background = 'White'; $flash.Opacity = 0; $flash.Topmost = $true; $flash.ShowInTaskbar = $false; $flash.ShowActivated = $false; $flash.ResizeMode = 'NoResize'
+  $flash.Left = 0; $flash.Top = 0; $flash.Width = [System.Windows.SystemParameters]::PrimaryScreenWidth; $flash.Height = [System.Windows.SystemParameters]::PrimaryScreenHeight
+  $flash.Add_SourceInitialized({ [Win]::Ghost((New-Object System.Windows.Interop.WindowInteropHelper $flash).Handle) }); $win.Add_Closed({ $flash.Close() })
+}
 $WAIT = 1.5; $IN = 1.9; $STAY = if ($kind -eq 'eyes') { 26 } elseif ($kind -eq 'stretch') { 9 } else { 6.4 }; $OUT = 1.9
 [Console]::WriteLine("go " + [int](($WAIT + $IN + $STAY + .5 + $OUT) * 1000))
 $clock = [System.Diagnostics.Stopwatch]::StartNew(); $script:shown = $null; $script:shots = 0
@@ -56,6 +62,7 @@ $timer.Add_Tick({
         # 3 seconds to read it, 20 to rest, then it opens its eyes again: the beginning played backwards.
         $left = [int][math]::Ceiling(23 - $s); $say = if ($s -lt 3) { "$($o.text)" } elseif ($left -gt 0) { "Keep them closed... $left" } else { $i = [math]::Max(0, 25 - [int](($s - 23) * 15)); 'Done! Open your eyes' }
         if ($words.Text -ne $say) { $words.Text = $say }
+        if ($s -ge 23 -and $s -lt 24.6) { if (-not $flash.IsVisible) { $flash.Show() }; $flash.Opacity = .9 * [math]::Max(0, [math]::Min(($s - 23) / .15, (24.6 - $s) / .6)) } elseif ($flash.IsVisible) { $flash.Hide() }
       }
       Set-Frame $talk[$i] $dirX
       $b = [math]::Max(0, [math]::Min(1, [math]::Min(($s - .5) / .25, ($STAY - $s) / .2)))
