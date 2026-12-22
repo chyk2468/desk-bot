@@ -8,15 +8,15 @@ Decided in `public/mind.js`, checked in `mind.test.js`. Rows marked *page* are d
 3. You touched the robot (3 to 5 seconds)
 4. Claude asked a question, first minute
 5. Your question to Claude is being answered; focus timer just ended (8 seconds)
-6. Meeting card: 10 minutes before to 2 minutes after the start, until "Got it"
+6. Meeting card: 10 minutes before to 2 minutes after the start, until "Got it". Sport: from 15 minutes before you must leave until you answer
 7. Claude's question, after the first minute
 8. Battery: first 30 seconds of 20% and of 10%, then short reminders; all the time at 5%
 9. **Focus time. Everything below waits.**
 10. WhatsApp, then mail
-11. Water card
+11. Medicine card, then the meal card, then the water card
 12. Fixed, errors, welcome back, Claude finished
-13. Weather: storm, rain soon, very hot
-14. Break card; after the daily nudges, the first meeting
+13. Weather: storm, rain soon, very hot; fresh air once a day after 30 minutes of sitting
+14. No more coffee (once), how the gym was (at most once an hour); break card; after the daily nudges, the first meeting
 15. Meals, eyes, stretch, morning brief, end of day, bedtime
 16. Short asides: past midnight, laptop hot, Claude limit
 17. What Claude is doing; Claude went quiet
@@ -31,7 +31,7 @@ Decided in `public/mind.js`, checked in `mind.test.js`. Rows marked *page* are d
 
 | Field | Meaning for the page |
 |---|---|
-| `card` | `water`, `rest`, `meeting`, `meal`, `meet` or `nudge`: show its buttons, on any page |
+| `card` | `water`, `rest`, `meeting`, `meal`, `med`, `gym`, `gymdone`, `meet` or `nudge`: show its buttons, on any page |
 | `why` | Why it says this. Tapping the words shows it. |
 | `about` | The id of the event or to-do in the words, so Home does not show it twice |
 | `page` | Go to this page now: `today`, `claude` (`music` and `mail` are possible names). There for at most 20 seconds and once an hour per reason; go back to Home when it disappears. Ignore it if the screen was touched in the last 60 seconds, a panel or game is open, or a text box is in use. |
@@ -63,11 +63,18 @@ Use `createMind(localStorage)`, so a refresh does not repeat what was said. `got
 | Two meetings at once | meeting | The next one shows after "Got it" | Got it | none again | tap: today |
 | In a meeting (2 hours or shorter) | calm | In Stand-up until 3:30 PM | none | none | tap: today |
 | Water | thirsty | Water time! Glass 2 of 6 | Drank it, Later | thirsty | any |
-| Break | dance | You've worked 95 minutes. Take a little rest | Breathe, Play, Joke, Not now | dance has none | any |
-| Meal starts | hungry | Lunch time, Asha! Go eat (Until 2:00 PM) | Going now, Done, 20m later | hungry | any |
-| Meal ends within 30 minutes | hurry | Lunch ends in 30 mins — hurry up! | Going now, Done, 20m later | hurry, also in focus time | any |
-| Eating | eat | Enjoy your lunch. Tap when back | I'm back | eat | any |
-| Eyes; stretch | eyes; stretch | Close your eyes for 20 seconds | none; Okay | its own | any |
+| Break | sit | You've worked 95 minutes. Take a little rest | Move, Breathe, Play, Not now (no Move when unwell) | sit | any |
+| 50 minutes of sitting, and a pause in typing | stretch | Time to move! Two minutes with me? | Move with me, Not now (3 times: quiet until tomorrow) | stretch | any |
+| Guided moves | each move has its own | 1 of 5; the name, how, and what comes next | Stop, Skip this one | a beep for the last 3 seconds | stays; a request from Claude stops the clock |
+| Medicine time | med, for 15 minutes, again after 20, up to 3 hours | Time for Vitamin D | Taken (with Undo), 15m later | med | any, also with the laptop off |
+| Gym or other sport in the calendar | meeting | Gym at 6:00 PM. Leave by 5:45 PM | I'm going, Not today | meeting | any |
+| It is over, up to 3 hours | welcome | How was Gym? | Done, Short one, Missed it | welcome | any |
+| The week's goal is reached; a new best weight | trophy, 8 s | Your week is full! 4 of 4 | none; Undo for a new best | trophy | stays |
+| Unwell today | calm | Rest today. Water, food and sleep come first | none | none | tap: Body |
+| Meal starts | hungry | Lunch time, Asha! Go eat (Until 2:00 PM) | Going now, I ate, Skip, 20m later | hungry | any |
+| Meal ends within 30 minutes | hurry | Lunch ends in 30 mins — hurry up! | Going now, I ate, Skip, 20m later | hurry, also in focus time | any |
+| Eating | eat | Enjoy your lunch. Tap when back | I'm back, then: Ate well, Something small, Skipped | eat | any |
+| Eyes | eyes | Close your eyes for 20 seconds | none | its own | any |
 | Morning brief | brief | Good morning! 31° and cloudy, rain around 5 PM. Today: 2 meetings, 1 to-do | Okay, My to-dos | brief | today |
 | End of day; bedtime | diary; bedtime | Bedtime. Tomorrow is a new day | Okay | its own | any |
 | Focus time | focus | Focus time: 12 min left | none | none | stays |

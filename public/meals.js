@@ -1,4 +1,4 @@
-// Meal times: which meal card is due right now. It runs on the phone, so it works with the laptop off.
+// Meal times and medicine: which card is due right now. It runs on the phone, so it works with the laptop off.
 // Each meal of the day is pending, snoozed, going or done. All of them start again at midnight.
 (function (root) {
   const MIN = 60e3, LAST = 30 * MIN, SNOOZE = 20 * MIN, SHOW = 15 * MIN, AFTER = 60 * MIN;
@@ -33,5 +33,12 @@
       set(id, s, now) { put(now, id, { s, at: now, ...(s === 'snoozed' && { until: now + SNOOZE }) }); },
     };
   }
-  Object.assign(root, { MEALS, mealTimes, createMeals });
+  // The day as the laptop writes it. It starts at 5 AM.
+  const dayOf = now => { const t = new Date(now - 5 * 60 * MIN); return `${t.getFullYear()}-${t.getMonth() + 1}-${t.getDate()}`; };
+  // Medicine: the first one whose time has come and is not taken yet, for up to 3 hours. Like a meal it asks for 15 minutes, then steps aside for 20.
+  function dueMed(meds, now) {
+    const early = new Date(now - 5 * 60 * MIN), day = dayOf(now), since = t => { const [h, m] = t.split(':').map(Number); return early.getHours() * 60 + early.getMinutes() - (h * 60 + m + 1140) % 1440; };
+    return (meds || []).filter(m => { const late = since(m.time); return m.taken !== day && late >= 0 && late < 180 && late % 35 < 15 && now >= (m.later || 0); }).sort((a, b) => since(b.time) - since(a.time))[0] || null;
+  }
+  Object.assign(root, { MEALS, mealTimes, createMeals, dueMed, dayOf });
 })(typeof window === 'undefined' ? module.exports : window);

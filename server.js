@@ -4,7 +4,7 @@ const http = require('http'), fs = require('fs'), os = require('os'), path = req
 const { spawn, execFile } = require('child_process');
 const sessions = require('./claude.js');
 const apps = require('./apps.js');
-const approvals = require('./approvals.js'), gmail = require('./gmail.js'), createCare = require('./care.js'), createLife = require('./life.js'), asker = require('./ask.js'), createBrain = require('./brain.js'), usage = require('./usage.js'), createFeeds = require('./feeds/index.js'), downloads = require('./downloads.js'), visit = require('./visit.js'), createSettings = require('./settings.js'), clean = require('./feeds/clean.js'), stats = require('./stats.js');
+const approvals = require('./approvals.js'), gmail = require('./gmail.js'), createCare = require('./care.js'), createLife = require('./life.js'), createBody = require('./body.js'), asker = require('./ask.js'), createBrain = require('./brain.js'), usage = require('./usage.js'), createFeeds = require('./feeds/index.js'), downloads = require('./downloads.js'), visit = require('./visit.js'), createSettings = require('./settings.js'), clean = require('./feeds/clean.js'), stats = require('./stats.js');
 // DESK_BOT_TEST lets tests answer from this laptop. It never runs on the port the real hook uses.
 const TEST = !!process.env.DESK_BOT_TEST;
 const PORT = TEST ? +process.env.DESK_BOT_PORT || 4748 : 4747, HOTSPOT = '192.168.137.1', WINDOWS = process.platform === 'win32';
@@ -36,9 +36,10 @@ if (!TEST) {
 }
 
 const care = createCare(TEST ? process.env.DESK_BOT_CARE : path.join(__dirname, 'data', 'care.json'));
-setInterval(() => { if (Date.now() - deskAt < 15000) care.tick(Date.now(), desk.idle, claude.reduce((n, s) => n + s.errs + (s.fixedAgo !== null && s.fixedAgo < 600 ? s.hard : 0), 0), { bed: life.view(Date.now()).me.bed, guess: process.platform !== 'win32' }); }, 3000);
+setInterval(() => { if (Date.now() - deskAt < 15000) care.tick(Date.now(), desk.idle, claude.reduce((n, s) => n + s.errs + (s.fixedAgo !== null && s.fixedAgo < 600 ? s.hard : 0), 0), { bed: life.view(Date.now()).me.bed, guess: process.platform !== 'win32', sick: body.view(Date.now()).sick }); }, 3000);
 setInterval(care.save, 60e3);
 const life = createLife(TEST ? process.env.DESK_BOT_LIFE : path.join(__dirname, 'data', 'life.json'));
+const body = createBody(TEST ? process.env.DESK_BOT_BODY : path.join(__dirname, 'data', 'body.json'));
 const settings = createSettings(TEST ? process.env.DESK_BOT_SETTINGS : path.join(__dirname, 'data', 'settings.json'), require(path.join(PUBLIC, 'options.js')));
 // A test copy stays off the internet and reads no apps unless it is asked to use the real sources.
 const REAL = !TEST || !!process.env.DESK_BOT_USAGE;
@@ -46,7 +47,7 @@ if (REAL) { usage.start(); downloads.start(); }
 const feeds = createFeeds({ port: PORT, city: () => life.view(Date.now()).me.city, gmail, usage, claude: () => ({ at: scanAt, missing: scanAt && !fs.existsSync(sessions.ROOT) }), laptopAt: () => deskAt, skip: TEST && process.env.DESK_BOT_SKIP ? process.env.DESK_BOT_SKIP.split(',') : [] });
 const wasWorking = new Set();
 setInterval(() => {
-  if (Date.now() - deskAt < 15000) life.tick(Date.now(), desk.idle, !!(care.view().thirsty || care.view().rest || approvals.count()));
+  if (Date.now() - deskAt < 15000) life.tick(Date.now(), desk.idle, !!(care.view().thirsty || care.view().rest || approvals.count()), body.view(Date.now()).sick);
   for (const s of claude) { if (s.state === 'working') wasWorking.add(s.id); else if (s.state === 'done' && wasWorking.delete(s.id)) life.jobDone(); }
 }, 2000);
 const BUTTONS = ['play', 'next', 'back', 'louder', 'quieter', 'mute', 'lock'];
@@ -136,7 +137,7 @@ const MOODS = { hello: 'welcome', happy: 'excited', proud: 'proud', worried: 'wo
 function hearNote(b, now) { const text = clean(b.text, 120); if (!text) return false; note = { id: Math.max(now, (note?.id || 0) + 1), text, mood: Object.hasOwn(MOODS, b.mood) ? MOODS[b.mood] : 'welcome', from: clean(b.from, 24) || 'An AI' }; return true; }
 const latestNote = () => note && Date.now() - note.id < 60e3 ? note : null;
 let appAt = 0; // when the laptop app last looked
-const appView = () => ({ pin: approvals.hasPin(), links: DOCKER ? [`http://<this laptop's address>:${PHONE_PORT}`] : [...doors.keys()].filter(a => a !== '127.0.0.1').map(a => `http://${a}:${PORT}`), life: life.view(Date.now()), care: care.view(), settings: settings.view(), weather: feeds.weather.view(Date.now()), phone: [...phones.values()].some(p => !p.away), brain: brain.status() });
+const appView = () => ({ pin: approvals.hasPin(), links: DOCKER ? [`http://<this laptop's address>:${PHONE_PORT}`] : [...doors.keys()].filter(a => a !== '127.0.0.1').map(a => `http://${a}:${PORT}`), life: life.view(Date.now()), care: careFor(false), settings: settings.view(), weather: feeds.weather.view(Date.now()), phone: [...phones.values()].some(p => !p.away), brain: brain.status() });
 // The changes the laptop app, AI apps and the brain may make. Never approvals or the PIN.
 function change(b) {
   const now = Date.now(), ok = b.to === 'say' ? hearNote(b, now) : b.to === 'life' ? life.act(b, now) : b.to === 'care' ? ['drank', 'undrank'].includes(b.did) && care.act(b.did, now) : b.to === 'settings' && settings.set(b.set, now);
@@ -176,6 +177,11 @@ function post(req, res, url) {
     // A test copy leaves the laptop's screen alone unless it is told not to.
     return readBody(req, res, b => TEST && !process.env.DESK_BOT_VISIT ? json(res, 200, { ms: 0 }) : visit.start(b, ms => json(res, 200, { ms })));
   }
+  // Workouts, meals and medicine. A finished exercise also fills the Move ring.
+  if (url === '/api/body') {
+    if (!approvals.isPaired(req.headers['x-token'])) return json(res, 401, {});
+    return readBody(req, res, b => { const now = Date.now(), ok = b.did === 'moved' || body.act(b, now); if (b.did === 'moved' || ok && b.did === 'done' && b.kind === 'room') { care.act('moved', now); life.moved(); } json(res, ok ? 200 : 400, body.view(now)); });
+  }
   if (url === '/api/settings') {
     if (!approvals.isPaired(req.headers['x-token'])) return json(res, 401, {});
     return readBody(req, res, b => { const ok = settings.set(b, Date.now()); json(res, ok ? 200 : 400, settings.view()); });
@@ -192,8 +198,7 @@ function post(req, res, url) {
   if (['/api/life', '/api/press'].includes(url)) {
     if (!approvals.isPaired(req.headers['x-token'])) return json(res, 401, {});
     return readBody(req, res, b => {
-      const stretched = b.did === 'ok' && life.view(Date.now()).nudge === 'stretch', ok = url === '/api/life' ? life.act(b, Date.now()) : press(b.key);
-      if (ok && stretched) care.act('moved', Date.now()); // A stretch counts as moving.
+      const ok = url === '/api/life' ? life.act(b, Date.now()) : press(b.key);
       if (ok && b.did === 'me') feeds.weather.cityChanged();
       json(res, ok ? 200 : 400, url === '/api/life' ? life.view(Date.now()) : {});
     });
@@ -206,13 +211,13 @@ function post(req, res, url) {
 }
 
 // How long you slept and moved is only for a phone with the PIN.
-const careFor = paired => { const { sleep, moves, moveGoal, ...rest } = care.view(); return paired ? care.view() : rest; };
+const careFor = paired => { const { sleep, moves, moveGoal, sat, past, ...rest } = care.view(); return paired ? care.view() : rest; };
 function sendStatus(req, res) {
   res.setHeader('Content-Type', 'application/json');
-  let v = 0; try { v = Math.max(...['/', '/bot.js', '/sky.js', '/mind.js', '/icons.js', '/sfx.js', '/meals.js', '/options.js'].filter(f => FILES.has(f)).map(f => fs.statSync(FILES.get(f)).mtimeMs)); } catch {}
+  let v = 0; try { v = Math.max(...['/', '/bot.js', '/sky.js', '/mind.js', '/icons.js', '/sfx.js', '/meals.js', '/options.js', '/moves.js'].filter(f => FILES.has(f)).map(f => fs.statSync(FILES.get(f)).mtimeMs)); } catch {}
   const paired = approvals.isPaired(req.headers['x-token']), waiting = approvals.sessionIds();
   const fresh = Date.now() - deskAt < 15000;
-  return res.end(JSON.stringify({ v, k: moment(paired), cpu, pin: approvals.hasPin(), waiting: approvals.count(), paired, asks: paired ? approvals.list() : [], mail: paired ? gmail.status() : null, chats: paired ? feeds.chats.view() : [], events: paired ? gmail.events() : null, care: careFor(paired), life: paired ? life.view(Date.now()) : null, talk: paired ? brain.view() : null, download: paired ? downloads.latest() : null, settings: paired ? settings.view() : null, note: paired ? latestNote() : null, usage: paired ? usage.view() : null, ...(paired ? feeds.view(Date.now()) : { weather: null, music: null, beat: null, news: null, github: null, sources: null }),
+  return res.end(JSON.stringify({ v, k: moment(paired), cpu, pin: approvals.hasPin(), waiting: approvals.count(), paired, asks: paired ? approvals.list() : [], mail: paired ? gmail.status() : null, chats: paired ? feeds.chats.view() : [], events: paired ? gmail.events() : null, care: careFor(paired), life: paired ? life.view(Date.now()) : null, body: paired ? body.view(Date.now()) : null, talk: paired ? brain.view() : null, download: paired ? downloads.latest() : null, settings: paired ? settings.view() : null, note: paired ? latestNote() : null, usage: paired ? usage.view() : null, ...(paired ? feeds.view(Date.now()) : { weather: null, music: null, beat: null, news: null, github: null, sources: null }),
     claude: claude.map(s => ({ ...s, ...(waiting.has(s.id) && { state: 'asking' }), ...(!paired && { title: 'Claude' }) })), ram: Math.round(100 * (1 - os.freemem() / os.totalmem())), ...(fresh ? desk : {}), ...(!paired && { app: '' }) }));
 }
 

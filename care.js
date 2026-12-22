@@ -1,17 +1,19 @@
-// Looks after the person at the laptop: water, breaks, movement, sleep and a morning hello.
+// Looks after the person at the laptop: water, breaks, movement, sleep, sitting time and a morning hello.
 // tick() gets the time and how long the laptop has been idle; everything else is worked out from that.
 const fs = require('fs');
 const MIN = 60e3, HOUR = 60 * MIN, GOAL = 6, MOVES = 8, EVERY = 90 * MIN, FROM = 10, TO = 21, AWAY = 5 * 60, BREAK_AFTER = 90 * MIN, BREAK_QUIET = 60 * MIN;
 
+// A day starts at 5 AM, so a late night still belongs to the day before.
+const day = now => { const t = new Date(now - 5 * 3600e3); return `${t.getFullYear()}-${t.getMonth() + 1}-${t.getDate()}`; };
+
 module.exports = function createCare(file) {
   let d = {}; try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch {}
   const save = () => { if (file) try { fs.writeFileSync(file, JSON.stringify(d)); } catch (e) { console.error('care:', e.message); } };
-  const day = now => { const t = new Date(now - 5 * 3600e3); return `${t.getFullYear()}-${t.getMonth() + 1}-${t.getDate()}`; };  // a day starts at 5 AM
   let view = {};
   const isTime = v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
   // The last time the clock showed hh:mm before `now`.
   const lastTime = (hm, now) => { const t = new Date(now); t.setHours(...hm.split(':').map(Number), 0, 0); if (+t > now) t.setDate(t.getDate() - 1); return +t; };
-  const self = () => ({ moves: d.moves || 0, moveGoal: MOVES, sleep: d.sleep || null });
+  const self = () => ({ moves: d.moves || 0, moveGoal: MOVES, sleep: d.sleep || null, sat: Math.round((d.sat || 0) / MIN), past: (d.past || []).slice(-6) });
 
   // A pause between two uses of the laptop is either the night or a walk away from the desk.
   function away(from, to, bed) {
@@ -24,18 +26,20 @@ module.exports = function createCare(file) {
     } else d.moves = Math.min(20, (d.moves || 0) + 1);
   }
 
-  // o.bed: your bedtime. o.guess: this laptop cannot tell whether you are there, so nothing is worked out from pauses.
+  // o.bed: your bedtime. o.sick: unwell today, so water comes every hour. o.guess: this laptop cannot tell whether you are there, so nothing is worked out from pauses.
   function tick(now, idle, errs = 0, o = {}) {
     if (idle == null) return view;
     const here = idle < AWAY, hour = new Date(now).getHours();
-    if (d.day !== day(now)) { if (!here) return view; d = { day: day(now), drinks: 0, first: now, workSince: now, seen: d.seen, used: d.used, ...(d.sleep && now - d.sleep.to < 3 * HOUR && { sleep: d.sleep }) }; save(); }
+    if (d.day !== day(now)) { if (!here) return view; const past = [...d.past || [], ...(d.day ? [{ day: d.day, drinks: d.drinks || 0, moves: d.moves || 0, sat: Math.round((d.sat || 0) / MIN), sleep: d.sleep?.min ? d.sleep : null }] : [])].slice(-35);
+      d = { past, day: day(now), drinks: 0, first: now, workSince: now, seen: d.seen, used: d.used, ...(d.sleep && now - d.sleep.to < 3 * HOUR && { sleep: d.sleep }) }; save(); }
     if (here) { const used = now - idle * 1000; if (d.used && used - d.used >= AWAY * 1000 && !o.guess) { away(d.used, used, o.bed || '23:30'); save(); } d.used = used; }
     // A five-minute gap, or the laptop being off, counts as a break.
     if (!here || now - (d.seen || 0) > AWAY * 1000) { d.workSince = null; d.breakAt = null; d.dueAt = null; }
+    if (here && now - d.seen <= AWAY * 1000) d.sat = (d.sat || 0) + now - d.seen;
     if (here) { d.workSince ||= now; d.seen = now; }
 
     // Water: from the last glass, or half an hour after the day starts.
-    const next = Math.max(d.last ? d.last + EVERY : d.first + 30 * MIN, d.snooze || 0);
+    const next = Math.max(d.last ? d.last + (o.sick ? 60 * MIN : EVERY) : d.first + 30 * MIN, d.snooze || 0);
     const wanted = here && hour >= FROM && hour < TO && d.drinks < GOAL && now >= next;
     if (!wanted) { d.wantAt = null; d.dueAt = null; }
     else {
@@ -74,3 +78,4 @@ module.exports = function createCare(file) {
   }
   return { tick, act, view: () => view, save };
 };
+module.exports.dayOf = day;

@@ -151,7 +151,7 @@ body:has(.sheet:not([hidden])) :is(#ui, #pager, #unmute, #play) { visibility: hi
 header { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-bottom: 14px; }
 header h1, header h2 { flex: 1; font-size: 25px; line-height: 1.15; font-weight: 700; letter-spacing: -.022em; text-wrap: balance; }
 header .round { background: var(--fill); } header .i { width: 21px; height: 21px; stroke-width: 2.2; }
-#play header div { flex: 1; min-width: 0; } #play header .hint { justify-content: flex-start; }
+#play header div { flex: 1; min-width: 0; } #play header .hint { justify-content: flex-start; } body.tip #play header .hint { display: none; } /* A tip for the day has no place above another page. */
 #ask, #play { position: absolute; z-index: 1; inset: 0; padding: 18px 20px; display: flex; flex-direction: column; border-radius: 34px; }
 :is(#ask, #play) > :not(.glass), .sheet { animation: in .5s .06s var(--spring) backwards; } @keyframes in { from { opacity: 0; transform: translateY(12px); } }
 #play-b.grid { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: flex-start; align-content: space-evenly; }
@@ -160,7 +160,7 @@ header .round { background: var(--fill); } header .i { width: 21px; height: 21px
 #play-b.grid .i { width: 66px; height: 66px; padding: 19px; border-radius: 50%; background: var(--fill); stroke-width: 1.7; box-shadow: inset 0 1px 1px -.5px rgb(255 255 255 / .5); }
 #play-b.grid .big { font-size: 26px; font-weight: 600; justify-content: center; border-radius: 28px; background: var(--fill); } #play-b.grid .hand { font-size: 60px; justify-content: center; min-height: 130px; border-radius: 34px; background: var(--fill); } #play-b.grid .on .i { background: #fff; color: #1b2233; }
 #play-b.grid .hold { width: 100%; min-height: 50px; flex-direction: row; justify-content: center; border-radius: 99px; background: linear-gradient(var(--red), var(--red)) 0 / 0 100% no-repeat, var(--fill); font-weight: 600; font-size: 17px; touch-action: none; transition: background-size .2s; } #play-b.grid .hold .i { width: 22px; height: 22px; padding: 0; background: none; box-shadow: none; } #play-b.grid .hold:active { background-size: 100% 100%; transition: background-size .8s linear; transform: none; opacity: 1; }
-#play-b.one { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; border-radius: 18px; scrollbar-width: none; } #play-b.one > * { flex: none; }
+#play-b.one { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; border-radius: 18px; scrollbar-width: none; } #play-b.one > * { flex: none; } #play-b.one > .text { padding: 0 6px; } /* clear of the round corner */
 input { width: 100%; min-height: 50px; border-radius: 16px; border: 0; background: var(--well); color: var(--ink); font: 400 18px -apple-system, system-ui, sans-serif; padding: 0 16px; -webkit-user-select: text; user-select: text; outline-offset: -3px !important; } input::placeholder { color: var(--dim); }
 .line { display: flex; gap: 10px; } .line .go { flex: 0 0 84px; } .wrong { font-size: 16px; font-weight: 600; padding: 0 6px; } .wrong::before { content: "!"; display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 8px; border-radius: 50%; background: var(--amber); color: #1c1000; font-size: 14px; font-weight: 800; }
 .list { background: var(--well); border-radius: 20px; padding: 0 16px; }
@@ -171,10 +171,21 @@ input { width: 100%; min-height: 50px; border-radius: 16px; border: 0; backgroun
 .who:first-child { padding: 4px 8px 0; } .who { color: var(--dim); font-size: 16px; overflow-wrap: anywhere; } .foot { position: sticky; bottom: 0; display: flex; align-items: center; gap: 14px; } .foot .who { flex: 1; } .foot .soft { flex: none; padding: 0 24px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; } .chips [aria-pressed=true] { background: #fff; color: #1b2233; }
 select { min-height: 44px; border: 0; border-radius: 99px; background: var(--fill); color: var(--ink); font: 500 16px -apple-system, system-ui, sans-serif; padding: 0 14px; appearance: none; -webkit-appearance: none; text-align: center; text-align-last: center; } select option { color: #111; } .list .pair { flex: none; display: flex; gap: 8px; }
-.list i.tick { color: var(--green); } .list .off span { color: var(--dim); text-decoration: line-through; }
+.list i.tick, .list .taken { color: var(--green); } .med input[type=time] { flex: 0 0 122px; padding: 0 12px; } .list .off span { color: var(--dim); text-decoration: line-through; }
 .list input::-webkit-date-and-time-value { text-align: right; } .list input { flex: 0 0 62%; min-height: 44px; background: none; text-align: right; padding: 0; }
 .text { font-size: 19px; line-height: 1.42; -webkit-user-select: text; user-select: text; }
 #star { position: fixed; z-index: 6; width: 84px; height: 84px; color: #ffd60a; transition: left .12s, top .12s; } #star .i { width: 64px; height: 64px; margin: auto; fill: currentColor; filter: drop-shadow(0 0 14px #ffd60a88); }
+
+/* Body: the countdown, the week, the sleep chart */
+.count { flex: 1 0 auto; display: grid; grid-template-columns: 138px 1fr; gap: 26px; align-items: center; } .count .ring { width: 138px; --c: var(--move); } .count .ring svg { width: 138px; margin: 0; stroke-width: 3.6; } .count .ring b { line-height: 138px; font-size: 58px; letter-spacing: -.045em; } .count .ring circle + circle { transition: stroke .3s; } .count.ready .ring circle + circle { stroke: var(--dim); }
+.count h3 { font-size: 27px; line-height: 1.15; font-weight: 700; letter-spacing: -.026em; text-wrap: balance; } .count p { margin-top: 8px; font-size: 18px; line-height: 1.3; } .count p + p { color: var(--dim); font-size: 16px; }
+.week { padding-top: 3px; display: flex; align-items: center; gap: 8px; } .week div { flex: 1; max-width: 46px; text-align: center; font-size: 13px; font-weight: 600; color: var(--dim); } .week i { display: grid; place-items: center; width: 34px; height: 34px; margin: 0 auto 5px; border-radius: 50%; background: var(--fill); font-style: normal; } .week .i { width: 18px; height: 18px; stroke-width: 2.6; } .week .work i { background: var(--move); color: #2a1200; } .week .rest i { background: var(--sleep); color: #1c0d3a; } .week .now { color: var(--ink); } .week .now i { box-shadow: 0 0 0 2px var(--ink); } .week .later i { opacity: .45; } .week p { flex: 1.6; text-align: right; font-size: 17px; font-weight: 600; line-height: 1.2; }
+.three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; } .three > div { background: var(--well); border-radius: 20px; padding: 10px 6px; text-align: center; } .three span { display: block; font-size: 14px; font-weight: 600; color: var(--dim); } .three div div { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; } .three b { font-size: 26px; font-weight: 600; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.nights { background: var(--well); border-radius: 20px; padding: 10px 16px 12px; font-size: 14px; font-variant-numeric: tabular-nums; } .nights > div { display: grid; grid-template-columns: 44px 1fr 66px; gap: 10px; align-items: center; min-height: 23px; } .nights .bar { position: relative; height: 23px; background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px calc(100% / var(--n))); } .nights .bar i { position: absolute; top: 6px; height: 11px; border-radius: 4px; background: var(--sleep); } .nights .bar u { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px dashed var(--dim); }
+.nights .axis { color: var(--dim); font-size: 13px; min-height: 22px; } .nights .axis .bar { background: none; height: 18px; } .nights .axis em { position: absolute; transform: translateX(-50%); font-style: normal; white-space: nowrap; } .nights b { text-align: right; font-weight: 600; } .nights span { font-weight: 600; } .nights .none b { color: var(--dim); font-weight: 400; }
+.days { width: 100%; border-collapse: collapse; background: var(--well); border-radius: 20px; font-size: 15px; font-variant-numeric: tabular-nums; } .days :is(th, td) { padding: 9px 4px; text-align: right; font-weight: 500; } .days :is(th, td):first-child { text-align: left; padding-left: 16px; font-weight: 600; } .days :is(th, td):last-child { padding-right: 16px; } .days th { font-size: 13px; font-weight: 600; color: var(--dim); } .days tr + tr { border-top: 1px solid var(--line); }
+.list button.item { width: 100%; text-align: left; } .list em { font-style: normal; font-size: 15px; color: var(--dim); }
+.late:not(.asking) .go { background: #8a5426; } /* No bright blue at bedtime. */
 
 /* Claude asks */
 #ask { gap: 14px; }
@@ -204,11 +215,13 @@ select { min-height: 44px; border: 0; border-radius: 99px; background: var(--fil
 #dots { font-size: 34px; letter-spacing: 8px; height: 52px; margin-top: 8px; }
 #pad { display: grid; grid-template-columns: repeat(3, 76px); justify-content: space-between; gap: 10px; } #pad button { height: 76px; border-radius: 50%; background: var(--fill); font-size: 30px; } #pad .word { background: none; font-size: 17px; font-weight: 600; }
 
-@media (max-height: 390px) and (orientation: landscape) { #tabs { gap: 1px; } #tabs button { min-height: 44px; }
+@media (max-height: 390px) and (orientation: landscape) { .three > div { padding: 4px 6px; } .three div div { margin-top: 0; } #tabs { gap: 1px; } #tabs button { min-height: 44px; }
   #today { padding: 10px 20px 4px; } #agenda { padding-bottom: 2px; } #apps { padding: 10px 0 6px; } .app .tile { width: 72px; height: 72px; border-radius: 20px; } .app svg { width: 36px; height: 36px; } .app { width: 84px; font-size: 14px; }
   #play-b.grid:has(.hold) button:not(.hold) { min-height: 82px; } #play-b.grid:has(.hold) button:not(.hold) .i { width: 52px; height: 52px; padding: 14px; }
   #pad button { height: 66px; } #pad { grid-template-columns: repeat(3, 66px); } #now { padding: 10px 16px; min-height: 0; } #cover { width: 190px; height: 190px; } #dial { width: 150px; } }
 @media (orientation: portrait) {
+  #play-b.many button { width: calc((100% - 12px) / 3); } .count { grid-template-columns: 112px 1fr; gap: 16px; } .count .ring, .count .ring svg { width: 112px; } .count .ring b { line-height: 112px; font-size: 46px; } .count h3 { font-size: 23px; } .week { gap: 4px; flex-wrap: wrap; } .week p { flex: 1 0 100%; text-align: left; } .one .btns, .med { flex-wrap: wrap; } .one .btns button { flex: 1 0 auto; } .med input:not([type=time]) { flex: 1 0 100%; } .med input[type=time] { flex: 1; } .med .go { flex: 0 0 110px; }
+  .three { grid-template-columns: 1fr; } .three > div { display: grid; grid-template-columns: 1fr 170px; align-items: center; padding: 6px 8px 6px 16px; text-align: left; font-size: 17px; } .three span { font-size: 17px; } .three div div { margin: 0; text-align: center; }
   .shell, .flip .shell { flex-direction: column; gap: 0; } .page::before, #bot { flex: 0 0 47%; } .in, #side { margin-top: 0; min-height: 0; } #now { grid-template-columns: 1fr; gap: 14px; } #stats { justify-content: space-around; } .shell .top { flex-wrap: wrap; gap: 2px 12px; } .shell .top h1 { flex: 1; } .shell .top .hint { order: 3; flex: 1 0 100%; justify-content: flex-start; } #date span + span { display: none; }
   #cover { width: 130px; height: 130px; } #dial { width: 130px; } #song, #limits { gap: 18px; } #legend b { font-size: 32px; } #sources, #agenda { grid-template-columns: 1fr; } #agenda { overflow: auto; align-content: start; gap: 8px; }
   #sheet { grid-template: auto auto 1fr / 1fr; gap: 10px; } #tabs { flex-direction: row; overflow: auto hidden; }
@@ -281,6 +294,7 @@ select { min-height: 44px; border: 0; border-radius: 99px; background: var(--fil
 <script src="sfx.js"></script>
 <script src="meals.js"></script>
 <script src="options.js"></script>
+<script src="moves.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 for (const b of document.querySelectorAll('[data-i]')) b.insertAdjacentHTML('afterbegin', icon(b.dataset.i));
@@ -337,7 +351,7 @@ function drawRows() {
 function mark() { for (const b of document.querySelectorAll('#rows [data-k]')) b.dataset.v ? b.setAttribute('aria-pressed', cfg[b.dataset.k] === b.dataset.v) : b.setAttribute('aria-checked', cfg[b.dataset.k] === 'on'); }
 // Plays every action in turn, so you can see them without waiting for the real thing.
 let tour = null, shown = null, scene = null;
-const TOUR = [['idle', 'Calm: nothing needs you'], ['work', 'Focused: Claude is writing code'], ['read', 'Reading: Claude is reading files'], ['search', 'Curious: Claude is looking things up'], ['think', 'Thinking: Claude is planning'], ['ask', 'Claude needs your OK'], ['impatient', 'Impatient: waiting over a minute'], ['question', 'Claude asked you a question'], ['quiet', 'Claude went quiet'], ['worried', 'Worried: an error'], ['dizzy', 'Dizzy: three errors in a row'], ['relieved', 'Relieved: it works again'], ['excited', 'Excited: a quick job is done'], ['proud', 'Proud: a long job is done'], ['surprised', 'Surprised: new mail!'], ['mail', 'Opening your new mail'], ['wake', 'Waking up: good morning'], ['charge', 'Powered up: the charger is in'], ['parcel', 'Caught it: a download is done'], ['trophy', 'Your code was merged'], ['helmet', 'Checks failed: time to fix'], ['guilty', 'Guilty: someone waits for your reply'], ['sweat', 'Sweating: laptop works very hard'], ['lowbatt', 'Weak: laptop battery is low'], ['yawn', 'Yawning: it is past midnight'], ['sleep', 'Sleeping: you are away'], ['welcome', 'Happy: you came back'], ['thirsty', 'Thirsty: water time'], ['shy', 'Shy: you petted me'], ['laugh', 'Laughing: that tickles'], ['annoyed', 'Annoyed: too much poking'], ['chat', 'WhatsApp message'], ['dance', 'Break time: dance!'], ['five', 'High five'], ['eat', 'Eating a battery snack'], ['meeting', 'Meeting soon'], ['brief', 'Morning brief'], ['tick', 'To-do done'], ['focus', 'Focus time'], ['hungry', 'Meal time'], ['hurry', 'The meal ends soon'], ['eyes', 'Rest your eyes'], ['stretch', 'Stretch time'], ['diary', 'End of the day'], ['bedtime', 'Bedtime'], ['answer', 'Claude answered'], ['press', 'Laptop button'], ['offline', 'Laptop is offline']];
+const TOUR = [['idle', 'Calm: nothing needs you'], ['work', 'Focused: Claude is writing code'], ['read', 'Reading: Claude is reading files'], ['search', 'Curious: Claude is looking things up'], ['think', 'Thinking: Claude is planning'], ['sit', 'You have worked long, so it sits down'], ['b-lean', 'Moving with you'], ['r-jack', 'A workout together'], ['med', 'Time for your medicine'], ['ask', 'Claude needs your OK'], ['impatient', 'Impatient: waiting over a minute'], ['question', 'Claude asked you a question'], ['quiet', 'Claude went quiet'], ['worried', 'Worried: an error'], ['dizzy', 'Dizzy: three errors in a row'], ['relieved', 'Relieved: it works again'], ['excited', 'Excited: a quick job is done'], ['proud', 'Proud: a long job is done'], ['surprised', 'Surprised: new mail!'], ['mail', 'Opening your new mail'], ['wake', 'Waking up: good morning'], ['charge', 'Powered up: the charger is in'], ['parcel', 'Caught it: a download is done'], ['trophy', 'Your code was merged'], ['helmet', 'Checks failed: time to fix'], ['guilty', 'Guilty: someone waits for your reply'], ['sweat', 'Sweating: laptop works very hard'], ['lowbatt', 'Weak: laptop battery is low'], ['yawn', 'Yawning: it is past midnight'], ['sleep', 'Sleeping: you are away'], ['welcome', 'Happy: you came back'], ['thirsty', 'Thirsty: water time'], ['shy', 'Shy: you petted me'], ['laugh', 'Laughing: that tickles'], ['annoyed', 'Annoyed: too much poking'], ['chat', 'WhatsApp message'], ['dance', 'Break time: dance!'], ['five', 'High five'], ['eat', 'Eating a battery snack'], ['meeting', 'Meeting soon'], ['brief', 'Morning brief'], ['tick', 'To-do done'], ['focus', 'Focus time'], ['hungry', 'Meal time'], ['hurry', 'The meal ends soon'], ['eyes', 'Rest your eyes'], ['stretch', 'Stretch time'], ['diary', 'End of the day'], ['bedtime', 'Bedtime'], ['answer', 'Claude answered'], ['press', 'Laptop button'], ['offline', 'Laptop is offline']];
 function playTour(i = 0) { tour = TOUR[i] || null; render(); if (tour) setTimeout(playTour, 4000, i + 1); }
 $('#rows').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -422,7 +436,7 @@ function turnPage(by) { const l = pages(), p = l[l.findIndex(p => nameOf(p) === 
 $('#pager').onclick = e => { const r = $('#pager').getBoundingClientRect(); turnPage(e.detail && e.clientX < r.x + r.width / 2 - 40 ? -1 : 1); };
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { touchedAt = Date.now(); backHome = false; }, true);
 addEventListener('keydown', e => { if (e.target.tagName !== 'INPUT' && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); turnPage(e.key === 'ArrowLeft' ? -1 : 1); } });
-const openLink = link => link === 'mail' ? openMail() : link === 'todos' ? todos() : link && goTo(link);
+const openLink = link => link === 'mail' ? openMail() : link === 'todos' ? todos() : link === 'body' ? bodyPage() : link && goTo(link);
 $('#date').onclick = () => goTo('today');
 
 const typing = () => document.activeElement?.tagName === 'INPUT' || [...document.querySelectorAll('#play input')].some(i => i.value !== i.defaultValue && !$('#play').hidden);
@@ -470,7 +484,7 @@ function drawClaude(list, all) {
 }
 // The second line is the next thing worth knowing that the words above don't say already.
 function glance() {
-  if (!online()) return []; const now = Date.now(), news = st.news || [];
+  if (!online() || st.body?.sick) return []; const now = Date.now(), news = st.news || [];
   const e = (st.events?.items || []).find(x => !x.allDay && x.start > now && x.start - now < 4 * 3600e3 && x.id !== sayAbout), t = (st.life?.todos || []).find(x => !x.done && x.id !== sayAbout), n = news[Math.floor(now / 300e3) % (news.length || 1)];
   return e ? [['', e.title, timeOf(e.start)]] : st.weather?.rainAt > now ? [['', 'Rain is likely', `around ${timeOf(st.weather.rainAt)}`]] : t ? [['', t.text, 'To-do']] : n ? [['', n.title, n.source]] : [];
 }
@@ -584,13 +598,14 @@ function render() {
   const all = cfg.claude === 'on' && online() ? (st.claude || []).filter(s => s.state !== 'done' || s.age < 900) : [];
   const list = all.slice(0, innerHeight < 400 ? 1 : innerHeight < 500 ? 2 : 3);
   const meal = cfg.mess === 'on' ? meals.due(Date.now(), mealTimes(cfg.meals)) : null;
-  const now = mind.decide({ st, meal, online: misses < 4, list, now: Date.now(), hour: new Date().getHours(), mail: cfg.mail, chat: cfg.chat, app: cfg.app, water: cfg.water, rest: cfg.rest, daily: cfg.daily, clock24: cfg.hours === '24' });
+  const med = dueMed(st?.body?.meds, Date.now());
+  const now = mind.decide({ st, meal, med, online: misses < 4, list, now: Date.now(), hour: new Date().getHours(), mail: cfg.mail, chat: cfg.chat, app: cfg.app, water: cfg.water, rest: cfg.rest, daily: cfg.daily, clock24: cfg.hours === '24' });
   let { mood, say, card, link, quiet } = now;
   if (Date.now() < pokeUntil) { say = pokeText; link = ''; }
   // Something urgent ends a game once. Anything you are typing is left alone.
   if (!now.urgent) brokeFor = ''; else if (card && brokeFor !== mood && scene && !typing()) { brokeFor = mood; return stopPlay(); }
   // Playing together pauses everything else.
-  if (scene && !shown && !now.urgent) { ({ mood, say } = scene); card = null; link = ''; quiet = false; }
+  if (scene && !shown && !now.urgent) { ({ mood, say } = scene); card = scene.card ? 'own' : null; link = ''; quiet = false; }
   if (tour) [mood, say] = tour;
   // A request on screen always wins.
   if (shown && mood !== 'impatient') mood = 'ask';
@@ -598,10 +613,10 @@ function render() {
   bot?.from(now.from); bot?.show(mood); maybeVisit(mood, say, quiet, now.urgent, card); bot?.wear(st?.life?.worn, st?.life?.festival); speak(mood, say, quiet); const plain = !tour && !scene && Date.now() >= pokeUntil; sayLink = tour ? '' : link || ''; sayWhy = plain ? now.why || '' : ''; sayAbout = plain ? now.about || '' : '';
   if (mood === 'eyes' && plain && !shown && !occupied()) eyeBreak(say);
   swap(() => {
-    drawCard(tour || shown ? null : card, meal);
+    drawCard(tour || shown ? null : card, meal, med, now.key);
     $('#say small').textContent = card === 'meal' && meal.stage === 'start' ? `Until ${timeOf(meal.to)}` : card && sayWhy ? 'Why?' : '';
     $('#undo').hidden = !scene?.undo || !!shown; document.body.classList.toggle('undoing', !$('#undo').hidden); document.body.classList.toggle('breathing', scene?.mood === 'breathe' && !shown);
-    document.body.classList.toggle('long', say.length > 74); // A long message takes the rings' place.
+    document.body.classList.toggle('long', say.length > 74); document.body.classList.toggle('tip', mood === 'idle' && !scene); // A long message takes the rings' place.
     const s = $('#say span'); if (s.textContent !== say) { s.textContent = say; spring(s, { opacity: 0, transform: 'translateY(7px)' }, { opacity: 1, transform: 'none' }, 450); }
     drawClaude(say.length > 42 && innerHeight < 500 ? list.slice(0, 1) : list, list); // A two-line message needs the room.
     drawRings();
@@ -618,7 +633,7 @@ $('#undo').onclick = () => scene?.undo?.();
 $('#claude').onclick = () => goTo($('#claude li').className ? 'claude' : 'today');
 // Three rings about you, always in the same place. Everything else has its own page or speaks up when it matters.
 function drawRings() {
-  const c = online() ? st.care : null, S = c?.sleep, hours = Math.round((S?.min || 0) / 6) / 10; for (const r of document.querySelectorAll('.ring')) r.hidden = true;
+  const c = online() ? st.care : null, S = c?.sleep, hours = Math.round((S?.min || 0) / 6) / 10; for (const r of document.querySelectorAll('#stats .ring')) r.hidden = true;
   if (c?.moveGoal) {
     ring('#s-sleep', S?.min ? `${hours}h` : '?', S?.min / 480 * 100 || 0, S?.min ? `about ${hours} hours. Tap to change` : 'not known. Tap to fill it in');
     ring('#s-move', `${c.moves}/${c.moveGoal}`, c.moves / c.moveGoal * 100, `${c.moves} of ${c.moveGoal}. Tap to add a walk`);
@@ -755,10 +770,10 @@ async function poll() {
     st = await r.json(); misses = 0; gotAt = Date.now();
     if (version && st.v !== version) {
       // Refresh only once the laptop has settled (a refresh during a restart leaves the phone on a dead page) and nothing is open.
-      version = st.v; setTimeout(async function again() { try { if (occupied() || !(await fetch('/?check')).ok || !(await fetch('/bot.js')).ok || !(await fetch('/sfx.js')).ok || !(await fetch('/icons.js')).ok || !(await fetch('/mind.js')).ok || !(await fetch('/meals.js')).ok || !(await fetch('/options.js')).ok || !(await fetch('/sky.js')).ok || occupied()) throw 0; location.reload(); } catch { setTimeout(again, 4000); } }, 6000);
+      version = st.v; setTimeout(async function again() { try { if (occupied() || !(await fetch('/?check')).ok || !(await fetch('/bot.js')).ok || !(await fetch('/sfx.js')).ok || !(await fetch('/icons.js')).ok || !(await fetch('/mind.js')).ok || !(await fetch('/meals.js')).ok || !(await fetch('/options.js')).ok || !(await fetch('/moves.js')).ok || !(await fetch('/sky.js')).ok || occupied()) throw 0; location.reload(); } catch { setTimeout(again, 4000); } }, 6000);
     }
     bot?.tempo?.(st.beat && !scene ? st.beat.bpm : 0, performance.now() - (st.beat?.ago || 0), st.beat?.size);
-    version = st.v; sync(); if (mind.notice(st, Date.now(), cfg.mail !== 'off', cfg.chat !== 'off')) chime(); greet();
+    version = st.v; sync(); flushBody(); if (mind.notice(st, Date.now(), cfg.mail !== 'off', cfg.chat !== 'off')) chime(); greet();
     // A phone without the PIN: ask for it straight away, once. Back closes it.
     if (!st.paired && !asked && /iPhone|Android/.test(navigator.userAgent)) { asked = true; openPin(); }
   } catch { misses++; }
@@ -771,7 +786,8 @@ async function poll() {
 // ---- Playing together ----
 let sceneTimer = 0, turn = 0, snacks = [];
 const pause = ms => new Promise(r => setTimeout(r, ms));
-function perform(mood, say, ms, undo) { clearTimeout(sceneTimer); scene = { mood, say, undo }; if (ms) sceneTimer = setTimeout(() => { scene = null; render(); }, ms); render(); return ++turn; }
+// card: its own buttons, [text, what it does, class].
+function perform(mood, say, ms, undo, card) { clearTimeout(sceneTimer); scene = { mood, say, undo, card }; if (ms) sceneTimer = setTimeout(() => { scene = null; render(); }, ms); render(); return ++turn; }
 function stopPlay() { turn++; clearTimeout(sceneTimer); scene = null; swap(() => { $('#play').hidden = $('#star').hidden = true; document.body.classList.remove('playing'); }); bot?.lungs(0); render(); }
 function note(f, at = 0, len = .22, vol = .16) {
   if (cfg.sound !== 'full' || audio?.state !== 'running') return; const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
@@ -806,7 +822,7 @@ function snack() {
 }
 function openPanel(title, back) { $('#play-t').textContent = title; $('#play-back').hidden = !back; $('#play-back').onclick = back; swap(() => { $('#play').hidden = false; document.body.classList.add('playing'); }); }
 function panel(title, buttons, back) {
-  openPanel(title, back); const n = buttons.length; $('#play-b').className = 'grid'; $('#play-b').style.setProperty('--cols', n === 4 ? 2 : n < 7 ? 3 : 4); $('#play-b').replaceChildren(...buttons.map(([text, run, cls, pic]) => { const b = document.createElement('button'); b.textContent = text; b.insertAdjacentHTML('afterbegin', icon(pic || text)); b.className = cls || ''; b.onclick = run; return b; }));
+  openPanel(title, back); const n = buttons.length; $('#play-b').className = n > 8 ? 'grid many' : 'grid'; $('#play-b').style.setProperty('--cols', n === 4 ? 2 : n < 7 ? 3 : n < 9 ? 4 : 5); $('#play-b').replaceChildren(...buttons.map(([text, run, cls, pic]) => { const b = document.createElement('button'); b.textContent = text; b.insertAdjacentHTML('afterbegin', icon(pic || text)); b.className = cls || ''; b.onclick = run; return b; }));
 }
 $('#play-x').onclick = stopPlay;
 const solo = f => () => { stopPlay(); f(); };
@@ -845,7 +861,7 @@ function page(title, back, ...kids) { openPanel(title, back); $('#play-b').class
 function things() {
   if (!st?.paired) return openPin();
   perform('welcome', 'What do you need?', 2500);
-  panel('Menu', [['To-dos', todos], ['Focus timer', focusPage], ['Ask me', askPage], ['Calendar', calendar], ['Mail', solo(openMail), '', 'mail'], ['Laptop', laptop], ['Outfits', shop], ['About me', about]]);
+  panel('Menu', [['To-dos', todos], ['Body', bodyPage], ['Focus timer', focusPage], ['Ask me', askPage], ['Calendar', calendar], ['Mail', solo(openMail), '', 'mail'], ['Laptop', laptop], ['Outfits', shop], ['About me', about]]);
 }
 $('#menu').onclick = things;
 function todos() {
@@ -866,6 +882,96 @@ function calendar() {
 function focusPage() {
   if (st.life?.focus) return page('Focus timer', things, el('p', { className: 'text', textContent: `${Math.ceil(st.life.focus.left / 60)} minutes left. I will keep quiet except when Claude needs you.` }), btn('Stop the timer', async () => { await life({ did: 'unfocus' }); stopPlay(); }));
   panel('Focus for how long?', [15, 25, 45, 60].map(m => [`${m} min`, async () => { await life({ did: 'focus', minutes: m }); stopPlay(); }, 'big']), things);
+}
+
+// ---- Body: moving, workouts, the week, medicine. It never leaves the laptop and this phone, and no AI sees it. ----
+// With the laptop off a tap is kept here with its time, and sent when the laptop is back.
+let waiting = [], flushing = false; try { waiting = JSON.parse(localStorage.bodyWaiting || '[]') || []; } catch {}
+const keepWaiting = () => { try { localStorage.bodyWaiting = JSON.stringify(waiting); } catch {} };
+async function body(b) {
+  b = { ...b, at: Date.now() }; const m = st?.body?.meds.find(x => x.id === b.id); if (m && b.did === 'took') m.taken = b.on === false ? '' : dayOf(b.at); if (m && b.did === 'medlater') m.later = b.at + 15 * 60e3;
+  let r; try { r = await send('/api/body', b); } catch { waiting = [...waiting, b].slice(-50); keepWaiting(); render(); return st?.body; }
+  if (!r.ok) { perform('worried', 'That was not saved. Try again', 4000); return null; } st.body = await r.json(); render(); return st.body;
+}
+async function flushBody() {
+  if (flushing || !waiting.length || !st?.paired) return; flushing = true;
+  try { while (waiting.length) { const r = await send('/api/body', waiting[0]); if (r.status >= 500) break; waiting.shift(); keepWaiting(); if (r.ok) st.body = await r.json(); } } catch {}
+  flushing = false; render();
+}
+const goodDays = (v = st?.body) => (v?.done || 0) + (v?.rests || 0), weekWords = v => v.goal ? `${goodDays(v)} of ${v.goal} this week` : goodDays(v) ? `${goodDays(v)} this week` : 'Nothing yet this week';
+// The trophy comes when the week is full, not every time.
+function cheer(was, words, undo) { const v = st.body, won = v.goal && was < v.goal && goodDays(v) >= v.goal; perform(won ? 'trophy' : 'proud', won ? `Your week is full! ${goodDays(v)} of ${v.goal}` : `${words} ${v.goal ? weekWords(v) : ''}`.trim(), won ? 8000 : undo ? 7000 : 5000, undo); }
+const pickRow = (label, value, items) => { const s = el('select', { ariaLabel: label }, ...items.map(([v, t]) => el('option', { value: v, textContent: t }))); s.value = value; return [s, el('label', {}, el('span', { textContent: label }), s)]; };
+function bodyPage() {
+  const v = st?.body; if (!st?.paired) return openPin(); if (!v) return perform('worried', 'I need your laptop for this', 3500);
+  panel('Body', [['Move with me', movePage], ['Workouts', workouts], ['My week', weekPage], ['Medicine', medicine], ['My plan', bodyPlan], ['Unwell today', async () => { const on = !v.sick; if (!await body({ did: 'sick', on })) return; bodyPage(); perform(on ? 'shy' : 'relieved', on ? 'Rest today. I ask for water more often, and for less of the rest' : 'Good to have you back', 5000); }, v.sick ? 'on' : '']], things);
+}
+const PICS = { quick: 'Move with me', desk: 'Laptop', wrists: 'High five', room7: 'Workouts', room12: 'Workouts' };
+function movePage() { panel('Move with me', Object.entries(ROUTINES).map(([k, [name]]) => [name, () => routine(k), '', PICS[k] || name]), bodyPage); }
+// The robot does each move, the ring counts. A request from Claude stops the clock; the X or "Stop" ends it, and half of it still counts.
+async function routine(key) {
+  const [, work, ready, list] = ROUTINES[key], dial = document.querySelector('.ring svg').cloneNode(true), n = el('b'), title = el('h3'), how = el('p'), next = el('p'), box = el('div', { className: 'count' }, el('div', { className: 'ring', ariaHidden: 'true' }, dial, n), el('div', {}, title, how, next)), arc = dial.lastElementChild;
+  let skip = false, done = 0, spent = 0, me = turn; if (st?.life?.nudge === 'stretch') life({ did: 'ok' }); if (st?.care?.rest) care('rested');
+  page('Move with me', null, box, el('div', { className: 'btns' }, btn('Stop', () => { stopPlay(); }), btn('Skip this one', () => { skip = true; })));
+  const alive = () => me === turn && !$('#play').hidden;
+  const count = async (sec, get) => {
+    box.classList.toggle('ready', get); for (let left = sec * 1000, at = Date.now(), beep = 4; left > 0 && !skip;) {
+      n.textContent = Math.ceil(left / 1000); arc.setAttribute('stroke-dasharray', `${left / sec / 10} 200`); if (Math.ceil(left / 1000) < beep) { beep = Math.ceil(left / 1000); if (!get) note(660, 0, .08, .1); }
+      await pause(100); if (!alive()) return false; const now = touchedAt = Date.now(); if (!shown) /* Counts as a touch, so the screen stays bright at night. */ { left -= now - at; if (!get) spent += now - at; } at = now;
+    } return true;
+  };
+  for (const [i, id] of list.entries()) {
+    const [name, words] = MOVES[id]; skip = false; title.textContent = name; how.textContent = words; next.textContent = i + 1 < list.length ? `Next: ${MOVES[list[i + 1]][0]}` : 'The last one'; me = perform(id, `${i + 1} of ${list.length}`); say(`${name}. ${words}`); note(523, 0, .2, .12);
+    if (!await count(ready, true)) break; if (!skip) { note(784, 0, .25, .14); if (!await count(work, false)) break; if (!skip) done++; }
+  }
+  const whole = me === turn; if (whole) stopPlay(); if (done * 2 < list.length) return whole || !scene ? void perform('shy', 'Okay. Any move counts', 3000) : undefined;
+  if (key === 'eyes') return perform('relieved', 'Nice. Your eyes can work again', 4000);
+  const was = goodDays(), room = key.startsWith('room'), v = await body(room ? { did: 'done', kind: 'room', min: Math.max(1, Math.round(spent / 60e3)) } : { did: 'moved' }); if (!v) return;
+  st.care = { ...st.care, moves: (st.care.moves || 0) + 1 }; room ? cheer(was, 'Strong!') : perform('proud', st.care.moveGoal ? `Well done! ${st.care.moves} of ${st.care.moveGoal} moves today` : 'Well done!', 5000); if (!calm.matches) bot?.act('jump');
+}
+function workouts() {
+  const v = st.body, now = 7 - v.left, days = [...v.days.slice(-now - 1), ...Array(v.left - 1).fill(null)];
+  const again = async (b, words) => { const was = goodDays(); if (await body(b)) { workouts(); cheer(was, words); } };
+  page('Workouts', bodyPage, el('div', { className: 'week' }, ...days.map((d, i) => el('div', { className: [d?.work ? 'work' : d?.rest ? 'rest' : '', i === now ? 'now' : i > now ? 'later' : ''].join(' ').trim(), ariaLabel: d?.work ? 'Workout' : d?.rest ? 'Rest day' : 'Nothing' }, el('i', { innerHTML: d?.work ? icon('check') : d?.rest ? icon('moon') : '' }), 'MTWTFSS'[i])), el('p', { textContent: weekWords(v) })),
+    el('div', { className: 'btns' }, btn('Add an exercise', () => exercise(), 'go'), btn('Gym done', () => again({ did: 'done', kind: 'gym' }, 'Strong!')), ...(v.worked && !v.rested ? [] : [btn(v.rested ? 'Undo rest' : 'Rest day', async () => { if (v.rested) { if (await body({ did: 'rest' })) workouts(); } else again({ did: 'rest' }, 'Rest is part of it.'); })])),
+    v.lifts.length ? el('div', { className: 'list' }, ...v.lifts.map(x => el('button', { className: 'item', onclick: () => exercise(x) }, el('span', { textContent: x.name }), el('em', { textContent: `${x.sets} × ${x.reps}${x.kg ? `, ${x.kg} kg` : ''}${x.best > x.kg ? ` · best ${x.best}` : ''}` })))) : el('p', { className: 'who', textContent: 'Your exercises and last numbers show up here.' }));
+}
+function exercise(last) {
+  const name = el('input', { value: last?.name || '', placeholder: 'Exercise, like Squat', maxLength: 30, enterKeyHint: 'done' }), error = wrong(''), hint = el('p', { className: 'who' }), now = {};
+  const step = (k, label, start, by, min, max) => { const b = el('b'), put = x => { now[k] = Math.min(max, Math.max(min, x)); b.textContent = now[k]; }; put(start); return [put, el('div', {}, el('span', { textContent: label }), el('div', {}, ibtn('minus', `Less: ${label}`, () => put(now[k] - by)), b, ibtn('plus', `More: ${label}`, () => put(now[k] + by))))]; };
+  const [sets, a] = step('sets', 'Sets', last?.sets || 3, 1, 1, 20), [reps, b] = step('reps', 'Times', last?.reps || 10, 1, 1, 100), [kg, c] = step('kg', 'Weight, kg', last?.kg || 0, 2.5, 0, 500);
+  const known = () => st.body.lifts.find(x => x.name.toLowerCase() === name.value.trim().toLowerCase()), tell = () => { const k = known(); hint.textContent = k ? `Last time: ${k.sets} × ${k.reps}${k.kg ? `, ${k.kg} kg. Best ${k.best} kg` : ''}` : 'A new exercise. I will remember the numbers.'; };
+  name.oninput = tell; name.onchange = () => { const k = known(); if (k && k !== last) { sets(k.sets); reps(k.reps); kg(k.kg); } }; name.onkeydown = e => { if (e.key === 'Enter') name.blur(); }; tell();
+  page(last ? last.name : 'Add an exercise', workouts, ...(last ? [] : [name]), el('div', { className: 'three' }, a, b, c), hint, error, btn('Save', async () => {
+    let text = name.value.trim(); text = text.charAt(0).toUpperCase() + text.slice(1); if (!text) { error.textContent = 'Which exercise was it?'; error.hidden = false; return; } const best = known()?.best, was = goodDays(); name.value = name.defaultValue = text;
+    const v = await body({ did: 'set', name: text, ...now }); if (!v) return; const id = v.lifts[0]?.at, undo = () => { body({ did: 'unset', id }).then(() => { if (!$('#play').hidden) workouts(); }); perform('idle', 'Okay, taken back', 2500); }; stopPlay();
+    best && now.kg > best ? perform('trophy', `New best! ${text}, ${now.kg}\u00a0kg`, 8000, undo) : cheer(was, 'Saved.', undo);
+  }, 'go'));
+}
+// The last seven nights as bars on one clock, and the days as numbers.
+const hoursOf = m => m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? String(m % 60).padStart(2, '0') : ''}`.trim() : `${m} min`;
+function weekPage() {
+  const c = st.care, v = st.body, by = new Map([...(c.past || []), { day: c.day, drinks: c.drinks, moves: c.moves, sat: c.sat, sleep: c.sleep?.min ? c.sleep : null }].map(d => [d.day, d])), rows = v.days.map((d, i) => { const [y, m, n] = d.day.split('-').map(Number); return { ...d, ...by.get(d.day), name: i === 6 ? 'Today' : new Date(y, m - 1, n).toLocaleDateString('en-IN', { weekday: 'short' }) }; });
+  // Minutes after 6 PM of the evening before, so a night never crosses the edge.
+  const at = t => { const d = new Date(t); return (d.getHours() * 60 + d.getMinutes() + 360) % 1440; }, slept = rows.filter(r => r.sleep), [bh, bm] = (st.life?.me?.bed || '23:30').split(':'), bed = (bh * 60 + +bm + 360) % 1440;
+  const lo = Math.floor(Math.min(bed, 270, ...slept.map(r => at(r.sleep.from))) / 60), hi = Math.ceil(Math.max(840, ...slept.map(r => at(r.sleep.to))) / 60), every = innerWidth < 500 ? 4 : hi - lo > 13 ? 3 : 2, x = m => `${((m / 60 - lo) / (hi - lo) * 100).toFixed(2)}%`;
+  const hour = h => { const k = (h + 18) % 24; return cfg.hours === '24' ? `${String(k).padStart(2, '0')}:00` : `${k % 12 || 12} ${k < 12 ? 'AM' : 'PM'}`; }, mean = slept.length && Math.round(slept.reduce((n, r) => n + r.sleep.min, 0) / slept.length / 5) * 5;
+  const bar = (...kids) => { const b = el('div', { className: 'bar' }, ...kids); b.style.setProperty('--n', hi - lo); return b; }, placed = (tag, left, o, width) => { const n = el(tag, o); n.style.left = left; if (width) n.style.width = width; return n; };
+  const ticks = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i).filter(h => (h + 18) % every === 0 && h > lo && h < hi).map(h => placed('em', x(h * 60), { textContent: hour(h) }));
+  page('My week', bodyPage, el('p', { className: 'text', textContent: slept.length ? `About ${hoursOf(mean)} of sleep a night. The line is your bedtime.` : 'Your nights show up here from tomorrow.' }),
+    el('div', { className: 'nights' }, el('div', { className: 'axis', ariaHidden: 'true' }, el('span'), bar(...ticks), el('b')), ...rows.map(r => el('div', { className: r.sleep ? '' : 'none' }, el('span', { textContent: r.name }), bar(placed('u', x(bed)), ...(r.sleep ? [placed('i', x(at(r.sleep.from)), {}, `${(r.sleep.min / 60 / (hi - lo) * 100).toFixed(2)}%`)] : [])), el('b', { textContent: r.sleep ? hoursOf(r.sleep.min) : 'not known' })))),
+    el('table', { className: 'days' }, el('tr', {}, ...['', 'Sitting', 'Moves', 'Water', 'Meals', 'Sport'].map(t => el('th', { textContent: t }))), ...[...rows].reverse().map(r => el('tr', {}, ...[r.name, r.sat ? hoursOf(r.sat) : '–', r.moves ?? '–', r.drinks ?? '–', Object.values(r.meals).filter(m => m !== 'skipped').length || '–', r.work ? 'Yes' : r.rest ? 'Rest' : '–'].map(t => el('td', { textContent: t }))))));
+}
+function medicine() {
+  const v = st.body, box = el('input', { placeholder: 'Name, like Vitamin D', maxLength: 40, enterKeyHint: 'done' }), time = el('input', { type: 'time', value: '09:00', ariaLabel: 'Time' }), error = wrong(''), clock = t => { const [h, m] = t.split(':'); return timeOf(new Date(2026, 0, 1, h, m)); };
+  const add = async () => { if (!box.value.trim()) { error.textContent = 'What should I remind you of?'; error.hidden = false; return; } if (v.meds.length >= 8) { error.textContent = 'Eight is the most. Remove one first'; error.hidden = false; return; } if (await body({ did: 'addmed', text: box.value, time: time.value })) medicine(); };
+  page('Medicine', bodyPage, el('div', { className: 'line med' }, box, time, btn('Add', add, 'go')), error, v.meds.length ? el('div', { className: 'list' }, ...[...v.meds].sort((a, b) => a.time < b.time ? -1 : 1).map(m => { const on = m.taken === dayOf(Date.now()); return el('div', {}, on ? ibtn('check', `Taken today: ${m.text}. Tap to undo`, async () => { await body({ did: 'took', id: m.id, on: false }); medicine(); }, 'taken') : ibtn('', `Taken: ${m.text}`, async () => { await body({ did: 'took', id: m.id }); medicine(); }, 'tick'), el('span', { textContent: m.text }), el('em', { textContent: on ? 'Taken today' : clock(m.time) }), ibtn('trash', `Remove: ${m.text}`, async () => { await body({ did: 'dropmed', id: m.id }); medicine(); })); }))
+    : el('p', { className: 'who', textContent: 'Write what to take and when. I remind you at that time, every day.' }));
+}
+function bodyPlan() {
+  const v = st.body, half = Array.from({ length: 13 }, (_, i) => { const h = 12 + i / 2, t = `${String(Math.floor(h)).padStart(2, '0')}:${h % 1 ? '30' : '00'}`; return [t, timeOf(new Date(2026, 0, 1, Math.floor(h), h % 1 * 60))]; });
+  const [goal, a] = pickRow('Workouts a week', v.goal, [[0, 'No goal'], ...[1, 2, 3, 4, 5, 6, 7].map(n => [n, n])]), [coffee, b] = pickRow('No coffee after', v.coffee, [['', 'No limit'], ...half]), [travel, c] = pickRow('Way to the gym', v.travel, [[0, 'At home'], ...[5, 10, 15, 20, 30, 45, 60].map(n => [n, `${n} min`])]);
+  page('My plan', bodyPage, el('div', { className: 'list' }, a, b, c), el('p', { className: 'who', textContent: 'A rest day you mark counts too. Gym times come from your calendar.' }), btn('Save', async () => { if (await body({ did: 'plan', goal: +goal.value, coffee: coffee.value, travel: +travel.value })) { stopPlay(); perform('shy', "Got it. I'll remember that", 3500); } }, 'go'));
 }
 // The brain on the laptop does the work (brain.js). This page only shows it: each step as it happens, a Yes or No when it asks, then the answer.
 let asking = 0;
@@ -943,7 +1049,7 @@ function helpPage() {
 }
 
 // ---- Its voice. iPhones need one touch first, and it stays silent unless switched on. ----
-const ALOUD = new Set(['wake', 'meeting', 'ask', 'impatient', 'question', 'proud', 'excited', 'mail', 'chat', 'thirsty', 'brief', 'hungry', 'hurry', 'stretch', 'eyes', 'dance', 'diary', 'bedtime', 'lowbatt', 'welcome']);
+const ALOUD = new Set(['wake', 'meeting', 'ask', 'impatient', 'question', 'proud', 'excited', 'mail', 'chat', 'thirsty', 'brief', 'hungry', 'hurry', 'stretch', 'eyes', 'sit', 'med', 'dance', 'diary', 'bedtime', 'lowbatt', 'welcome']);
 let spoken = '';
 function say(text) {
   if (cfg.voice !== 'on' || !window.speechSynthesis || !text) return; speechSynthesis.cancel();
@@ -953,9 +1059,9 @@ function speak(mood, text, quiet) { if (mood !== heardMood) { if (heardMood && !
 
 // Water and break buttons under the speech bubble.
 let cardShown = null, cameFrom = '';
-function drawCard(card, meal) {
+function drawCard(card, meal, med, sport) {
   // Stretch right after the morning brief is a new card, though both are a "nudge".
-  const key = card ? card + (card === 'nudge' ? st.life?.nudge : card === 'meal' ? meal.id + meal.stage : '') : null; if (key === cardShown) return; cardShown = key;
+  const key = card ? card + (card === 'nudge' ? st.life?.nudge : card === 'meal' ? meal.id + meal.stage : card === 'med' ? med.id : card === 'own' ? scene.say : sport || '') : null; if (key === cardShown) return; cardShown = key;
   // A card comes first on any page: it opens Home, then takes you back once it is answered.
   if (card && here !== 'home') { cameFrom = here; goTo('home'); } else if (!card && cameFrom) { if (here === 'home') goTo(cameFrom); cameFrom = ''; }
   const el = $('#card'); el.hidden = !card; document.body.classList.toggle('carding', !!card); if (!card) return;
@@ -963,16 +1069,26 @@ function drawCard(card, meal) {
     : card === 'meet' ? [["Let's start", meet, 'go'], ['Later', () => { mind.later(Date.now()); render(); }]]
     : card === 'meal' ? mealButtons(meal)
     : card === 'meeting' ? [['Got it', () => { mind.gotIt(); perform('welcome', 'Good luck!', 3000); }, 'go']]
+    : card === 'own' ? scene.card
+    : card === 'med' ? [['Taken', () => { body({ did: 'took', id: med.id }); perform('relieved', 'Good. See you at the next one', 6000, () => { body({ did: 'took', id: med.id, on: false }); perform('idle', 'Okay, taken back', 2500); }); }, 'go'], ['15m later', () => { body({ did: 'medlater', id: med.id }); perform('idle', "Okay, I'll ask again in 15 minutes", 3500); }]]
+    : card === 'gym' ? [["I'm going", () => { body({ did: 'event', id: sport, how: 'going' }); perform('welcome', 'Have a good one! I will be here', 4000); }, 'go'], ['Not today', () => { body({ did: 'event', id: sport, how: 'no' }); perform('shy', 'Okay. Rest counts too', 3500); }]]
+    : card === 'gymdone' ? [['Done', 'done', 'go'], ['Short one', 'short'], ['Missed it', 'missed']].map(([t, how, cls]) => [t, async () => { const was = goodDays(), v = await body({ did: 'event', id: sport, how }); if (v) how === 'missed' ? perform('shy', 'That happens. Next time', 3500) : cheer(was, how === 'short' ? 'Short still counts.' : 'Strong!'); }, cls])
+    : card === 'nudge' && st.life?.nudge === 'stretch' ? [['Move with me', () => routine('quick'), 'go'], ['Not now', () => { life({ did: 'skip' }); perform('idle', 'Okay, not now', 3000); }]]
     : card === 'nudge' ? [['Okay', () => { life({ did: 'ok' }); perform('welcome', 'Good! I like that', 3000); }, 'go'], ...(st.life?.nudge === 'brief' ? [['My to-dos', () => { life({ did: 'ok' }); todos(); }]] : [])]
-    : [['Breathe', () => { care('rested'); breathe(); }, 'go'], ['Play', () => { care('rested'); toys(); }], ['Joke', () => { care('rested'); joke(); }], ['Not now', () => { care('notnow'); perform('idle', 'Okay, no break now', 4000); }]];
+    : [...(st.body?.sick ? [] : [['Move', () => routine('quick'), 'go']]), ['Breathe', () => { care('rested'); breathe(); }, st.body?.sick ? 'go' : ''], ['Play', () => { care('rested'); toys(); }], ['Not now', () => { care('notnow'); perform('idle', 'Okay, no break now', 4000); }]];
   el.replaceChildren(...set.map(([text, run, cls]) => { const b = document.createElement('button'); b.textContent = text; b.className = cls || ''; b.onclick = run; return b; }));
   if (!scene) bot?.act('peek'); // It leans over to see what came in.
 }
 function mealButtons({ id, stage }) {
   const set = s => { meals.set(id, s, Date.now()); render(); };
-  if (stage === 'going') return [["I'm back", () => { meals.set(id, 'done', Date.now()); perform('welcome', 'Welcome back!', 3000); }, 'go']];
+  if (stage === 'going') return [["I'm back", () => { meals.set(id, 'done', Date.now()); ate(id); }, 'go']];
   return [['Going now', () => { set('going'); if (cfg.lock === 'on') send('/api/press', { key: 'lock' }).then(r => { if (!r.ok) throw 0; }).catch(() => perform('worried', 'I could not lock the laptop', 3500)); }, 'go'],
-    ['Done', () => { set('done'); bot?.act('nod'); sfx('coin'); }], ['20m later', () => set('snoozed')]];
+    ['I ate', () => { set('done'); ate(id); }], ['Skip', () => { set('done'); body({ did: 'ate', meal: id, how: 'skipped' }); perform('shy', 'Okay. Something small later is fine too', 3500); }], ['20m later', () => set('snoozed')]];
+}
+// How it was, without judging. Left alone, nothing is written down.
+function ate(id) {
+  const how = (v, mood, say) => () => { body({ did: 'ate', meal: id, how: v }); perform(mood, say, 3000); };
+  perform('eat', `How was ${id === 'snacks' ? 'your snack' : id}?`, 20000, null, [['Ate well', how('well', 'relieved', 'Good. That helps the whole day'), 'go'], ['Something small', how('small', 'shy', 'Okay, noted')], ['Skipped', how('skipped', 'shy', 'Okay. Water helps until the next one')]]);
 }
 // Says hello once a day, the first time you are at the laptop.
 function greet() {
@@ -986,7 +1102,7 @@ function greet() {
 let abroad = 0; const visited = {};
 const VISITS = { mail: 'mail', meeting: 'wave', hungry: 'wave', hurry: 'wave', proud: 'wave', trophy: 'wave', helmet: 'wave' };
 // Looking after you. These wait until you are there, and may come back sooner than news.
-const CARE = { thirsty: 'water', stretch: 'stretch', dance: 'rest' };
+const CARE = { thirsty: 'water', stretch: 'stretch', sit: 'rest' };
 async function goVisit(kind, text, trial) {
   if (abroad || !bot) return; const me = abroad = setTimeout(backFromVisit, 15000); let ms = 0;
   try { ms = (await (await send('/api/visit', { kind, text, trial, body: cfg.body, side: cfg.side === 'right' ? 'left' : 'right' })).json()).ms; } catch {}

@@ -95,13 +95,14 @@ export function createBot(canvas) {
   const rr = (w, h, r) => { const s = new THREE.Shape(), x = w / 2, y = h / 2;
     s.moveTo(-x + r, -y).lineTo(x - r, -y).quadraticCurveTo(x, -y, x, -y + r).lineTo(x, y - r).quadraticCurveTo(x, y, x - r, y).lineTo(-x + r, y).quadraticCurveTo(-x, y, -x, y - r).lineTo(-x, -y + r).quadraticCurveTo(-x, -y, -x + r, -y); return s; };
   const slab = (w, h, r, depth, bevel = 0) => new THREE.ExtrudeGeometry(rr(w, h, r), { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 6, curveSegments: 28 });
-  const legs = [];
+  const legs = [], rubber = std('#ff9f5a', .7);
   for (const s of [-1, 1]) {
     const leg = group(0, HIP, 0, rig); legs.push(leg); // Each leg swings from the hip when it walks.
     solid(dark, leg, [[pill(.12, .36), s * .4, .4 - HIP, 0], [ball(.15), s * .4, .62 - HIP, 0]]);
     const foot = group(s * .42, -HIP, -.3, leg); feet.push(foot);
     mesh(box(.5, .24, 1.04, .11), shell, 0, .13, .4, foot);
     mesh(box(.52, .07, 1.05, .03), dark, 0, .035, .4, foot);
+    mesh(box(.3, .02, .42, .01), rubber, 0, -.004, .62, foot); mesh(box(.26, .02, .24, .01), rubber, 0, -.004, .14, foot); // The soles show when it sits down.
   }
   const torso = group(0, .6, 0, rig);
   mesh(box(1.52, 1.36, 1.18, .54), shell, 0, .68, 0, torso); mesh(box(1.0, .4, .8, .18), dark, 0, .02, 0, torso);
@@ -218,7 +219,14 @@ export function createBot(canvas) {
   const board = prop('board', rig, -.1, 1.5, 1.12); mesh(box(1.1, 1.35, .08, .04), accent, 0, 0, 0, board); mesh(box(.94, 1.12, .09, .03), paper, 0, -.05, .01, board); mesh(box(.4, .14, .14, .04), dark, 0, .64, .03, board);
   const boardArt = drawn(256, 300, (g, w) => { g.strokeStyle = '#37c871'; g.lineWidth = 34; g.lineCap = g.lineJoin = 'round'; g.beginPath(); g.moveTo(55, 160); g.lineTo(110, 215); g.lineTo(205, 90); g.stroke(); }); const tickMark = plane(.8, .94, boardArt.t, board, 0, -.05, .07);
   const plate = prop('plate', rig, 0, 1.25, 1.12); plate.rotation.x = .5; mesh(new THREE.CylinderGeometry(.62, .42, .12, 40), paper, 0, 0, 0, plate); mesh(new THREE.CylinderGeometry(.4, .4, .02, 36), std('#e7dcc6', .8), 0, .065, 0, plate); mesh(box(.07, .9, .05, .02), std('#c9ced8', .3), .86, .3, 0, plate);
-  const candle = prop('candle', rig, .95, 1.75, .95); mesh(new THREE.CylinderGeometry(.13, .13, .5, 24), paper, 0, 0, 0, candle); mesh(new THREE.CylinderGeometry(.28, .22, .07, 28), accent, 0, -.27, 0, candle); const flame = mesh(new THREE.SphereGeometry(.1, 18, 14), new THREE.MeshBasicMaterial({ color: '#ffd166', toneMapped: false }), 0, .37, 0, candle); flame.castShadow = false;
+  // Rice, a curry, greens and an egg: something you would want to eat.
+  mesh(new THREE.SphereGeometry(.21, 28, 14, 0, PI * 2, 0, PI / 2), std('#fffdf6', .9), -.15, .07, -.08, plate).scale.y = .8; mesh(new THREE.CylinderGeometry(.17, .15, .06, 28), std('#e8842c', .35), .19, .09, -.1, plate); solid(std('#c2541b', .4), plate, [[ball(.05), .14, .12, -.14], [ball(.045), .25, .12, -.07], [ball(.04), .2, .12, -.02]]);
+  solid(std('#4fb14a', .7), plate, [[ball(.075), -.12, .1, .21], [ball(.065), -.02, .1, .25], [ball(.06), -.2, .1, .15], [ball(.055), -.07, .15, .2]]); mesh(new THREE.CylinderGeometry(.11, .11, .035, 24), std('#ffffff', .6), .17, .09, .18, plate); mesh(new THREE.SphereGeometry(.055, 18, 10, 0, PI * 2, 0, PI / 2), std('#ffc02e', .4), .17, .1, .18, plate);
+  const candle = prop('candle', rig, .95, 1.75, .95); mesh(new THREE.CylinderGeometry(.13, .13, .5, 24), paper, 0, 0, 0, candle); mesh(new THREE.CylinderGeometry(.28, .22, .07, 28), accent, 0, -.27, 0, candle); mesh(new THREE.CylinderGeometry(.012, .012, .1, 8), dark, 0, .29, 0, candle);
+  // A flame has a tip, a glowing body and a pale heart.
+  const drop = k => new THREE.LatheGeometry([[0, -.1], [.055, -.08], [.085, -.02], [.075, .05], [.045, .13], [.018, .2], [0, .26]].map(([x, y]) => new THREE.Vector2(x * k, y * k)), 24), flame = group(0, .38, 0, candle);
+  mesh(drop(1), new THREE.MeshBasicMaterial({ color: '#ff9a2e', toneMapped: false }), 0, 0, 0, flame).castShadow = false; mesh(drop(.58), new THREE.MeshBasicMaterial({ color: '#fff0b8', toneMapped: false }), 0, -.02, .05, flame).castShadow = false;
+  const warm = V(new THREE.Sprite(new THREE.SpriteMaterial({ map: halo, color: '#ffb052', transparent: true, depthWrite: false, toneMapped: false, opacity: .75 })), 0, .42, .02); warm.scale.setScalar(1.1); candle.add(warm);
   const scroll = prop('scroll', rig, 0, 1.55, 1.12); mesh(box(1.25, 1.2, .04, .02), paper, 0, 0, 0, scroll); for (const y of [-.62, .62]) mesh(new THREE.CylinderGeometry(.09, .09, 1.5, 20), accent, 0, y, 0, scroll).rotation.z = PI / 2; plane(1.1, 1.0, drawn(400, 360, (g, w, h) => { g.fillStyle = '#b9b2a3'; for (let i = 0; i < 7; i++) g.fillRect(30, 34 + i * 45, (w - 60) * (i % 3 === 2 ? .55 : 1), 14); }).t, scroll, 0, 0, .03);
   const big = prop('button', rig, .45, 0, 1.3); mesh(new THREE.CylinderGeometry(.5, .56, .95, 36), dark, 0, .48, 0, big); const knob = mesh(new THREE.CylinderGeometry(.36, .36, .22, 36), red, 0, 1.05, 0, big);
   const glassTime = prop('timer', rig, 1.5, .0, .9); for (const y of [.06, .94]) mesh(new THREE.CylinderGeometry(.27, .27, .09, 28), accent, 0, y, 0, glassTime); const sand = std('#ffd166', .7); mesh(new THREE.ConeGeometry(.2, .4, 28), sand, 0, .3, 0, glassTime); mesh(new THREE.ConeGeometry(.2, .4, 28), sand, 0, .7, 0, glassTime).rotation.x = PI;
@@ -229,7 +237,9 @@ export function createBot(canvas) {
   const hat = put('cap', head, 0, 1.5, 0); mesh(new THREE.SphereGeometry(.78, 36, 18, 0, PI * 2, 0, PI / 2), cloth, 0, 0, 0, hat).scale.set(1, .62, 1); mesh(new THREE.CylinderGeometry(.5, .5, .06, 32), cloth, 0, .03, .68, hat).scale.set(1.1, 1, .8);
   const bow = put('bow', torso, 0, 1.28, .56); for (const s of [-1, 1]) mesh(new THREE.ConeGeometry(.2, .36, 20), red, s * .2, 0, 0, bow).rotation.z = s * PI / 2; mesh(new THREE.SphereGeometry(.1, 16, 12), red, 0, 0, .03, bow);
   const ph = put('headphones', head, 0, .83, 0); mesh(new THREE.TorusGeometry(1.28, .08, 14, 40, PI), dark, 0, .05, 0, ph); for (const s of [-1, 1]) mesh(new THREE.CylinderGeometry(.4, .4, .2, 30), dark, s * 1.34, 0, 0, ph).rotation.z = PI / 2;
-  const tie = put('tie', torso, 0, 1.2, .6); mesh(box(.2, .16, .1, .04), red, 0, 0, 0, tie); const blade = mesh(new THREE.ConeGeometry(.2, .75, 4), red, 0, -.42, .02, tie); blade.rotation.set(0, PI / 4, 0); blade.scale.z = .35;
+  const tie = put('tie', torso, 0, 1.2, .6), cut = p => { const q = new THREE.Shape(); p.forEach(([x, y], i) => i ? q.lineTo(x, y) : q.moveTo(x, y)); q.closePath(); return new THREE.ExtrudeGeometry(q, { depth: .03, bevelEnabled: true, bevelSize: .012, bevelThickness: .012, bevelSegments: 3 }); }, silk = std('#c8283a', .45);
+  mesh(cut([[-.12, .09], [.12, .09], [.075, -.09], [-.075, -.09]]), silk, 0, 0, .02, tie); mesh(cut([[-.07, -.1], [.07, -.1], [.165, -.68], [0, -.86], [-.165, -.68]]), silk, 0, 0, 0, tie);
+  for (const y of [-.3, -.46, -.62]) { const w = .07 + (-.1 - y) * .164; mesh(cut([[-w, y - .035], [w, y + .035], [w, y + .075], [-w, y + .005]]), std('#ffd9a0', .5), 0, 0, .012, tie); }
   const wrist = put('watch', A.elbow, 0, -.42, 0); mesh(new THREE.CylinderGeometry(.21, .21, .12, 28), dark, 0, 0, 0, wrist); mesh(new THREE.CylinderGeometry(.14, .14, .05, 28), std('#ffc83d', .3), 0, 0, .21, wrist).rotation.x = PI / 2;
   const gold = std('#ffc83d', .3, { metalness: .5 }), cr = put('crown', head, 0, 1.66, 0); mesh(new THREE.CylinderGeometry(.55, .5, .24, 36), gold, 0, 0, 0, cr); for (let i = 0; i < 6; i++) { const a = i * PI / 3; mesh(new THREE.ConeGeometry(.13, .34, 14), gold, sin(a) * .47, .26, cos(a) * .47, cr); }
   const xm = put('xmas', head, 0, 1.5, 0); mesh(new THREE.TorusGeometry(.6, .14, 14, 36), paper, 0, .05, 0, xm).rotation.x = PI / 2; mesh(new THREE.ConeGeometry(.6, .95, 32), red, 0, .5, 0, xm); mesh(new THREE.SphereGeometry(.17, 18, 14), paper, 0, 1.0, 0, xm);
@@ -238,6 +248,11 @@ export function createBot(canvas) {
   const kt = put('kite', scene, -1.75, 3.6, -.3); const kite = mesh(new THREE.BoxGeometry(.62, .62, .03), red, 0, 0, 0, kt); kite.rotation.z = PI / 4; mesh(new THREE.BoxGeometry(.3, .3, .04), gold, 0, 0, 0, kt).rotation.z = PI / 4;
   const fg = put('flag', scene, -1.6, 0, .4); mesh(new THREE.CylinderGeometry(.035, .035, 2.6, 12), dark, 0, 1.3, 0, fg); ['#ff9933', '#ffffff', '#138808'].forEach((c, i) => mesh(new THREE.BoxGeometry(.8, .18, .03), std(c, .7), .42, 2.45 - i * .18, 0, fg));
   const pk = put('pumpkin', scene, -1.4, .3, .9); mesh(new THREE.SphereGeometry(.4, 28, 20), std('#f28c28', .6), 0, 0, 0, pk).scale.y = .8; mesh(new THREE.CylinderGeometry(.05, .07, .2, 10), std('#4c7a34', .8), 0, .38, 0, pk);
+  // For exercise: a band that follows the round of the head, a mat, and a wall to push against.
+  { const pos = [], idx = [], N = 80, rows = 5; for (let j = 0; j <= rows; j++) { const y = 1.35 + j / rows * .19, k = Math.sqrt(.4624 - (y - .97) ** 2) + .05; for (let i = 0; i <= N; i++) { const a = i / N * PI * 2; pos.push(Math.sign(Math.round(cos(a) * 1e6)) * .47 + cos(a) * k, y, Math.sign(Math.round(sin(a) * 1e6)) * .12 + sin(a) * k); } }
+    for (let j = 0; j < rows; j++) for (let i = 0; i < N; i++) { const q = j * (N + 1) + i; idx.push(q, q + N + 1, q + 1, q + 1, q + N + 1, q + N + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); mesh(g, std('#ff5a4f', .8, { side: THREE.DoubleSide }), 0, 0, 0, put('headband', head, 0, 0, 0)); }
+  mesh(box(3, .05, 2.5, .02), std('#5b6fd8', .85), 0, .025, .35, prop('mat', scene, 0, 0, 0)); const wall = prop('wall', scene, 0, 0, 0); wall.rotation.y = 1.1; mesh(box(1.3, 2.9, .1, .04), std('#8f9ab8', .9), 0, 1.45, 1.84, wall);
   const HEADGEAR = ['cap', 'crown', 'xmas', 'party'], PARTY = { xmas: 'xmas', birthday: 'party', newyear: 'party', diwali: 'diwali', kite: 'kite', flag: 'flag', pumpkin: 'pumpkin' };
   let outfit = '', festive = '', talking = 0;
 
@@ -266,7 +281,9 @@ export function createBot(canvas) {
 
   // ---- Actions ----
   // Pose: a*/b* = viewer-left/right arm (x swing, o out, e elbow, z elbow sideways), h* = head, t* = torso, y = height, yaw = turn.
-  const REST = { ax: -.05, ao: .16, ae: -.25, az: 0, bx: -.05, bo: .16, be: -.25, bz: 0, hx: 0, hy: 0, hz: 0, tx: 0, tz: 0, y: 0, yaw: 0, sq: 0, foot: 0 };
+  const REST = { ax: -.05, ao: .16, ae: -.25, az: 0, bx: -.05, bo: .16, be: -.25, bz: 0, hx: 0, hy: 0, hz: 0, tx: 0, tz: 0, y: 0, yaw: 0, sq: 0, foot: 0,
+    // For the exercises: ty = the back turns, sh = shoulders up, wr/wz = wrists, la/lb = legs from the hip, split = legs apart, sit, toe = up on the toes, lean = the whole body, ex/ey = only the eyes.
+    ty: 0, sh: 0, wr: 0, wz: 0, la: 0, lb: 0, split: 0, sit: 0, toe: 0, lean: 0, ex: 0, ey: 0 };
   // Nothing here may reach the text: run the overlap check in README after changing a pose.
   const beat = (t, every, len) => { const k = t % every; return k < len ? sin(k / len * PI) : 0; };
   const FLY = .85, WAKE = 3.4; // seconds until something thrown lands in its hands; until it switches the sky on
@@ -274,7 +291,25 @@ export function createBot(canvas) {
   const reach = t => { const k = t > FLY - .15 ? .4 : 1; return { yaw: .12, hx: -.26 * k, ax: -.98 - .75 * k, ae: -.5, ao: .12 * k, bx: -.98 - .75 * k, be: -.5, bo: .12 * k, y: -.06 * k, sq: .04 * k }; };
   // The dance counts beats: real ones while tempo() knows the song, two a second otherwise.
   const song = { on: false, bpm: 120, at: 0, size: 1, count: 0 };
+  // Exercises are slow and even, so you can follow. wave: there and back in so many seconds. hold: goes up, stays, comes down.
+  const wave = (t, sec) => sin(t / sec * PI * 2), up = v => max(0, v), hold = (t, sec) => { const v = max(0, min(1, .5 + wave(t, sec) * .9)); return v * v * (3 - 2 * v); };
+  const move = (pose, o) => ({ light: '#ff9f5a', eye: 'happy', mouth: 'smile', pose, ...o }), OUT = { yaw: .25, ax: -.7, ae: -1.35, ao: .3, bx: -.7, be: -1.35, bo: .3 }, FLOOR = { sit: 1, la: -1.3, lb: -1.3, split: .3 }, SPORT = { gear: 'headband', eye: 'focus', brow: 'up' }, EYES = { light: '#64d2ff', near: 1.07, eye: 'round' };
+  const knees = (t, sec, k) => { const w = wave(t, sec); return { la: -up(w) * k, lb: -up(-w) * k, ax: -.1 - up(-w) * .9, bx: -.1 - up(w) * .9, ae: -.9, be: -.9 }; };
   const STATES = {
+    'n-side': move(t => ({ hz: wave(t, 6) * .46 })), 'n-turn': move(t => ({ hy: wave(t, 6) * .85 })), 'n-nod': move(t => ({ hx: .06 + wave(t, 6) * .36 }), { eye: 'closed' }), 'n-shrug': move(t => { const k = hold(t, 4); return { sh: k * .32, ao: .16 + k * .22, hx: k * .12, sq: k * -.03 }; }),
+    'b-tall': move(t => { const k = hold(t, 6); return { ao: 1.5 + k * 1.15, bo: 1.5 + k * 1.15, az: .2, bz: .2, sq: -.06 * k, hx: -.14 * k, toe: .1 * k }; }), 'b-lean': move(t => { const w = wave(t, 7); return { tz: w * .26, hz: w * .16, bo: .2 + up(w) * 2.5, bz: up(w) * .6, ao: .2 + up(-w) * 2.5, az: up(-w) * .6 }; }),
+    'b-twist': move(t => { const w = wave(t, 6); return { ty: w * .75, hy: w * .2, ax: -1, bx: -1, ae: -1.35, be: -1.35, ao: -.3, bo: -.3 }; }), 'b-open': move(t => { const k = hold(t, 6); return { yaw: .5, ax: .95 * k, bx: .95 * k, ao: .3 + .35 * k, bo: .3 + .35 * k, tx: -.13 * k, hx: -.2 * k, sq: -.03 * k }; }, { eye: 'closed' }),
+    'b-post': move(t => { const k = hold(t, 6), s = 1 - k; return { yaw: .55, tx: .3 * s - .04 * k, hx: .3 * s - .05 * k, sq: .06 * s - .05 * k, ax: -.35 * s + .15 * k, bx: -.35 * s + .15 * k, sh: .05 * k }; }, { eye: t => hold(t, 6) > .5 ? 'happy' : 'half' }),
+    'w-fist': move(() => ({ ...OUT, wr: -.2 }), { grip: t => wave(t, 4) > 0 ? -1.7 : .3 }), 'w-bend': move(t => ({ ...OUT, wr: wave(t, 4) * .85 }), { grip: () => 0 }), 'w-circle': move(t => ({ ...OUT, wr: wave(t, 3) * .6, wz: cos(t / 3 * PI * 2) * .6 }), { grip: () => -.9 }), 'w-shake': move(t => ({ ...OUT, ae: -.9, be: -.9, wr: sin(t * 16) * .55, wz: sin(t * 13) * .3, y: abs(sin(t * 8)) * .02 }), { mouth: 'grin', grip: () => -.3 }),
+    'l-knee': move(t => knees(t, 4, 1.05)), 'l-squat': move(t => { const k = hold(t, 4); return { y: -.3 * k, ax: -.1 - 1.35 * k, bx: -.1 - 1.35 * k, ae: -.1, be: -.1, tx: .16 * k, hx: -.1 * k }; }), 'l-toes': move(t => { const k = hold(t, 5); return { toe: .3 * k, ao: .2 + .4 * k, bo: .2 + .4 * k, sq: -.03 * k }; }), 'l-march': move(t => ({ ...knees(t, 1.6, .8), y: abs(wave(t, 1.6)) * .03 }), { mouth: 'grin' }),
+    'e-far': move(t => ({ bx: -1.95, be: -1.35, bo: -.45, hy: wave(t, 9) * .3, ex: wave(t, 9) * 14, tx: .05 }), EYES), 'e-side': move(t => ({ ex: wave(t, 5) * 46 }), EYES), 'e-up': move(t => ({ ey: -wave(t, 5) * 34 }), EYES), 'e-blink': move(() => ({ ao: .2, bo: .2 }), { ...EYES, eye: t => t % 3 > 1.5 ? 'closed' : 'round' }),
+    'r-jack': move(t => { const k = abs(wave(t, 2)), hop = abs(wave(t, 1)); return { ao: .25 + k * 2.2, bo: .25 + k * 2.2, split: k * .3, y: hop * .16 }; }, { ...SPORT, mouth: 'grin' }), 'r-push': move(t => { const k = hold(t, 3); return { yaw: 1.1, lean: .05 + .1 * k, ax: -1.5 + .75 * k, bx: -1.5 + .75 * k, ae: -.1 - .95 * k, be: -.1 - .95 * k, ao: .12, bo: .12, wr: -1.2 }; }, { ...SPORT, mouth: 'flat', props: ['wall'] }),
+    'r-knees': move(t => ({ ...knees(t, .9, 1.1), y: abs(wave(t, .9)) * .08 }), { ...SPORT, mouth: 'open' }), 'r-back': move(t => { const w = wave(t, 5), k = abs(w); return { yaw: .5, la: up(w) * .75, lb: up(-w) * .75, y: -.2 * k, tx: .1 * k, ax: -.5 * k, bx: -.5 * k, ae: -1.2, be: -1.2 }; }, { ...SPORT, mouth: 'smile' }),
+    'r-situp': move(t => { const k = hold(t, 4); return { ...FLOOR, yaw: .6, tx: -.62 + .72 * k, hx: .1 * (1 - k), ax: -1.3, bx: -1.3, ae: -1.7, be: -1.7, ao: -.2, bo: -.2 }; }, { ...SPORT, mouth: 'flat', props: ['mat'] }), 'r-seat': move(t => { const w = wave(t, 3); return { ...FLOOR, tx: -.12, ty: w * .8, ax: -.8, bx: -.8, ae: -.7, be: -.7, ao: -.35, bo: -.35 }; }, { ...SPORT, mouth: 'smile', props: ['mat'] }),
+    'r-punch': move(t => { const w = wave(t, 1.3), a = up(w), b = up(-w); return { yaw: .65, ty: (b - a) * -.3, ax: -.95 - .5 * a, bx: -.95 - .5 * b, ae: -1.7 + 1.6 * a, be: -1.7 + 1.6 * b, ao: -.05, bo: -.05, y: abs(w) * .03 }; }, { ...SPORT, mouth: 'open', grip: () => -1.7 }),
+    // You have worked long: it sits down and waits for you to do the same.
+    sit: { light: '#ff9f5a', eye: 'half', mouth: 'smile', float: ['puff'], pose: t => ({ ...FLOOR, yaw: .2, tx: -.08 + sin(t * 1.2) * .02, ax: -.35, bx: -.35, ao: .3, bo: .3, hx: .1 + beat(t, 6, 1.6) * .12, hz: sin(t * .7) * .1 }) },
+    med: { like: 'thirsty', light: '#ff8fa8', eye: 'round', mouth: 'smile' },
     idle: { light: '#dfe9ff', eye: 'open', mouth: 'smile', pose: t => {
       const wave = beat(t + 2, 17, 2.6), stretch = beat(t + 9, 29, 3);
       return { hy: sin(t * .4) * .28 + sin(t * .17) * .15, hz: sin(t * .31) * .07, hx: sin(t * .23) * .05, yaw: sin(t * .2) * .12 + .12,
@@ -338,7 +373,7 @@ export function createBot(canvas) {
     diary: { light: '#bf8cff', eye: 'happy', mouth: 'smile', props: ['book'], float: ['heart'], pose: t => ({ yaw: .25, ax: -.95, ae: -.62, ao: -.1, bx: -.95, be: -.62, bo: -.1, hx: .22, hz: sin(t * .9) * .07 }) },
     tick: { light: '#30d158', eye: 'happy', mouth: 'grin', brow: 'up', props: ['board'], pose: t => ({ yaw: .12, ax: -.95, ae: -.62, ao: -.1, bx: -.95, be: -.62, bo: -.1, y: abs(sin(t * 5)) * .1, hz: sin(t * 2.5) * .08 }) },
     focus: { light: '#64d2ff', eye: 'focus', mouth: 'small', props: ['desk'], gear: 'headphones', pose: t => ({ yaw: .78, tx: .07, ax: -.72 + sin(t * 15) * .05, ae: -.92 + sin(t * 15 + 1) * .1, ao: -.3, bx: -.72, be: -.92 + sin(t * 13) * .1, bo: -.3, hx: .18 + sin(t * 4) * .05, hy: -.2, hz: sin(t * 2) * .04 }) },
-    hungry: { light: '#ff9f0a', eye: 'sad', mouth: 'wobble', brow: 'worry', props: ['plate'], pose: t => ({ yaw: .1, ax: -.95, ae: -.62, ao: -.1, bx: -.95, be: -.62, bo: -.1, hx: .2, hz: sin(t * 1.4) * .1, sq: abs(sin(t * 2.2)) * .04 }) },
+    hungry: { light: '#ff9f0a', eye: t => t % 5 < 3.6 ? 'round' : 'happy', mouth: 'tongue', brow: 'up', props: ['plate'], pose: t => ({ yaw: .1, ax: -.95, ae: -.62, ao: -.1, bx: -.95, be: -.62, bo: -.1, hx: .2, hz: sin(t * 1.4) * .1, sq: abs(sin(t * 2.2)) * .04 }) },
     hurry: { near: 1.06, light: '#ff453a', eye: 'wide', mouth: 'open', brow: 'worry', props: ['plate'], float: ['drop', 'drop'], pose: t => ({ yaw: .1 + sin(t * 2.2) * .2, ax: -.95, ae: -.62, ao: -.1, bx: -.95, be: -.62, bo: -.1, hx: -.04, hz: sin(t * 6) * .07, y: abs(sin(t * 6)) * .13, foot: max(0, sin(t * 12)) * .3 }) },
     eyes: { light: '#64d2ff', eye: t => t < .8 ? 'round' : 'closed', mouth: 'smile', pose: t => ({ yaw: .08, hx: .1 + sin(t * 1.5) * .03, ax: -.7, ae: -.95, ao: -.12, bx: -.7, be: -.95, bo: -.12, tx: sin(t * 1.5) * .02, y: sin(t * 1.5) * .025 }) },
     stretch: { light: '#64d2ff', eye: t => t % 6 < 3 ? 'happy' : 'closed', mouth: 'grin', blush: 1, pose: t => { const s = sin(t * PI / 3), up = t % 12 < 6; return up ? { ao: 2.6, bo: 2.6, az: .25, bz: .25, tz: s * .22, hz: s * .18, y: .03 } : { ao: .2, bo: .2, hz: s * .42, hx: cos(t * PI / 3) * .16 }; } },
@@ -484,14 +519,14 @@ export function createBot(canvas) {
 
     // Breathing runs from the chest to the shoulders to the head, and the weight moves slowly from foot to foot.
     const deep = dim < 1 ? 1.6 : 1, breath = sin(clock * 1.7) * deep, later = sin(clock * 1.7 - .7) * deep, lean = (sin(clock * .43) + .5 * sin(clock * .71 + 1)) * drift * (1 - min(1, abs(pose.y) * 6)), sink = min(0, p.y);
-    rig.position.set(gone.x, max(0, p.y), 0); rig.rotation.y = p.yaw; legs.forEach((l, i) => { const m = i ? -1 : 1; l.rotation.x = -m * st * .55; l.position.y = HIP + max(0, m * cos(gone.step)) * .12 * w + max(0, m * sin(stride)) * .09 * spinning; }); torso.position.set(lean * .03, .6 + sink, 0); torso.rotation.set(p.tx, lean * .012, p.tz - lean * .016);
-    feet[1].rotation.x = -p.foot - max(0, p.y) * .35; feet[0].rotation.x = -max(0, p.y) * .35;
+    rig.position.set(gone.x, max(0, p.y) + sin(max(0, p.toe)) * .92 + sin(max(0, p.lean)) * .62, 0); rig.rotation.set(p.lean, p.yaw, 0, 'YXZ'); legs.forEach((l, i) => { const m = i ? -1 : 1; l.rotation.x = -m * st * .55 + (i ? p.lb : p.la); l.rotation.z = -m * p.split; l.position.y = HIP - p.sit * .36 + max(0, m * cos(gone.step)) * .12 * w + max(0, m * sin(stride)) * .09 * spinning; }); torso.position.set(lean * .03, .6 + sink - p.sit * .48, 0); torso.rotation.set(p.tx, lean * .012 + p.ty, p.tz - lean * .016);
+    feet[1].rotation.x = -p.foot - max(0, p.y) * .35 + p.toe - p.lb * (.95 - p.sit * .6); feet[0].rotation.x = -max(0, p.y) * .35 + p.toe - p.la * (.95 - p.sit * .6);
     torso.scale.set(1 + p.sq * .6 + breath * .0035, 1 - p.sq + breath * .006, 1 + p.sq * .6 + breath * .009);
     head.position.y = 1.48 + later * .007; head.rotation.set(p.hx + later * .006 - loose * .22, p.hy, p.hz + lean * .012); antenna.rotation.set(clampTo(whip.x, .6), 0, clampTo(whip.z, .6));
-    const fling = min(.35, abs(speed.yaw) * .05) * drift, holds = S.props?.some(x => !['cap', 'helmet', 'idea', 'chat', 'button', 'timer'].includes(x));
+    const fling = min(.35, abs(speed.yaw) * .05) * drift, holds = S.props?.some(x => !['cap', 'helmet', 'idea', 'chat', 'button', 'timer', 'mat', 'wall'].includes(x));
     for (const [a, q] of [[A, 'a'], [B, 'b']]) {
-      a.shoulder.position.y = .98 + later * .011; a.shoulder.rotation.set(p[q + 'x'] + breath * .006, 0, a.side * (p[q + 'o'] + fling + later * .012 + loose * (holds ? .12 : 1))); a.elbow.rotation.set(p[q + 'e'] * (p[q + 'o'] > 1.2 ? .1 : 1), 0, a.side * p[q + 'z']);
-      a.curl += ((p[q + 'o'] > 1.2 && !(S.sign && a === B) ? -.08 : S.props?.some(x => x === 'desk' || x === 'button') ? .55 : holds || S.sign && a === B ? -1.25 : -.6 + later * .05) - a.curl) * soft; a.fingers.rotation.x = a.curl;
+      a.shoulder.position.y = .98 + later * .011 + p.sh; a.hand.rotation.set(p.wr, 0, a.side * p.wz); a.shoulder.rotation.set(p[q + 'x'] + breath * .006, 0, a.side * (p[q + 'o'] + fling + later * .012 + loose * (holds ? .12 : 1))); a.elbow.rotation.set(p[q + 'e'] * (p[q + 'o'] > 1.2 ? .1 : 1), 0, a.side * p[q + 'z']);
+      a.curl += ((S.grip ? S.grip(t) : p[q + 'o'] > 1.2 && !(S.sign && a === B) ? -.08 : S.props?.some(x => x === 'desk' || x === 'button') ? .55 : holds || S.sign && a === B ? -1.25 : -.6 + later * .05) - a.curl) * soft; a.fingers.rotation.x = a.curl;
     }
 
     antenna.visible = !S.props?.some(n => n === 'cap' || n === 'helmet');
@@ -507,7 +542,7 @@ export function createBot(canvas) {
     // One thing on the head at a time: the sleeping cap first, then the festival hat, then the outfit.
     const hats = HEADGEAR.filter(n => wear[n].visible); if (HEAD_PROP()) hats.forEach(n => { wear[n].visible = false; }); else if (hats.length > 1) wear[outfit].visible = false;
     if (hats.length) antenna.visible = false;
-    flames.forEach((f, i) => f.scale.setScalar(1 + sin(clock * 9 + i * 2) * .15)); flame.scale.set(1, 1.3 + sin(clock * 11) * .2, 1);
+    flames.forEach((f, i) => f.scale.setScalar(1 + sin(clock * 9 + i * 2) * .15)); flame.scale.set(1 + sin(clock * 7) * .05, 1.05 + sin(clock * 11) * .12, 1); flame.rotation.z = sin(clock * 5) * .08;
     if (kt.visible) { kt.position.y = 3.6 + sin(clock * 1.3) * .15; kt.rotation.z = sin(clock * 1.7) * .2; }
     if (props.board.visible) tickMark.scale.setScalar(min(1, max(.01, (t - .5) * 4)));
     if (props.button.visible) knob.position.y = 1.05 - beat(t, .9, .45) * .13;
@@ -530,7 +565,7 @@ export function createBot(canvas) {
 
     if (clock > blinkAt + .2) blinkAt = clock + (Math.random() < .16 ? .06 : 1.8 + Math.random() * 4);
     const shut = clock - blinkAt, b = shut > 0 ? shut < .07 ? 1 - shut / .07 : min(1, (shut - .07) / .13) : 1; // closes fast, opens softer
-    drawFace(eye, mouth, brow, blush, min(1, b), eyes.x + sin(clock * .7) * 3, eyes.y, S.light, t);
+    drawFace(eye, mouth, brow, blush, min(1, b), eyes.x + sin(clock * .7) * 3 + p.ex, eyes.y + p.ey, S.light, t);
 
     floats.forEach(f => {
       if (S.orbit) {

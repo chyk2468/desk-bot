@@ -47,7 +47,7 @@ is('poked too much', play([R([])], { touch: Array(6).fill('tummy') }), 'annoyed'
 const care = o => ({ care: { drinks: 1, goal: 6, thirsty: false, rest: '', worked: 95, ...o } }), chat = id => ({ id, from: 'Ravi', text: 'hi', at: T });
 is('water time, even while working', play([R([S()], care({ thirsty: true }))]), 'thirsty');
 is('a request beats water', play([R([S()], { ...care({ thirsty: true }), asks: [{ waited: 5 }], waiting: 1 })]), 'ask');
-is('break time', play([R([S()], care({ rest: 'long' }))]), 'dance');
+is('break time', play([R([S()], care({ rest: 'long' }))]), 'sit');
 is('WhatsApp message', play([R([], { chats: [] }), R([], { chats: [chat('1')] })]), 'chat');
 is('old WhatsApp at start is not news', play([R([], { chats: [chat('1')] })]), 'idle');
 { const m = createMind(); m.notice(R([], { chats: [] }), T); const a = m.notice(R([], { chats: [chat('1')] }), T + 1e3), b = m.notice(R([], { chats: [chat('2'), chat('1')] }), T + 3e3); assert.equal(a, 'chat'); assert.equal(b, ''); console.log('ok chat       a burst of messages chimes once'); }
@@ -116,7 +116,7 @@ is('mail and WhatsApp together: WhatsApp first', play([R([], { chats: [] }), R([
 says('message without a name', play([R([], { chats: [] }), R([], { chats: [{ id: '1' }] })]), 'chat', 'someone');
 for (const key of ['water', 'rest', 'daily']) is(`reminder switched off: ${key}`, createMind().decide({ st: R([], { ...care({ thirsty: key === 'water', rest: key === 'rest' ? 'long' : '' }), ...L({ nudge: key === 'daily' ? 'stretch' : '' }) }), online: true, list: [], now: T, hour: 9, [key]: 'off' }), 'idle');
 is('water beats a nudge', play([R([], { ...care({ thirsty: true }), ...L({ nudge: 'stretch' }) })]), 'thirsty');
-is('a break beats a nudge', play([R([], { ...care({ rest: 'long' }), ...L({ nudge: 'stretch' }) })]), 'dance');
+is('a break beats a nudge', play([R([], { ...care({ rest: 'long' }), ...L({ nudge: 'stretch' }) })]), 'sit');
 
 // The mess
 const meal = (stage, o) => ({ id: 'lunch', name: 'Lunch', stage, to: T + HR, left: 30, ...o }), dine = (m, st, meal, now = T, o) => m.decide({ st, online: true, list: [], now, hour: 12, meal, ...o });
@@ -244,3 +244,23 @@ console.log('ALL PASSED');
   ok.equal(ai({ ...hi, id: 10 }, T + 240000, deep).mood, 'focus'); ok.equal(ai(null, T + 301000).mood, 'idle', 'too old to say');
   console.log('charger, downloads, letter, AI: ok');
 }
+
+// ---- The body: medicine, sport, coffee, fresh air and days when you are unwell ----
+{ const at = (h, m = 0, s = 0) => new Date(2026, 11, 22, h, m, s).getTime(), B = o => ({ goal: 0, coffee: '', travel: 15, meds: [], sick: false, worked: false, rested: false, done: 0, rests: 0, left: 6, events: {}, ...o });
+  const day = (o = {}, body) => R([], { care: { drinks: 6, goal: 6, worked: 5 }, life: { todos: [{ id: 't', text: 'Buy milk', done: false }], me: { met: true, bed: '23:30' } }, body: B(body), ...o }), m = () => createMind(), ask = (M, st, now, more) => M.decide({ st, online: true, now, hour: new Date(now).getHours(), ...more }), eq = assert.equal;
+  const pill = { id: 'p', text: 'Vitamin D', time: '08:00' }; let d = ask(m(), day(), at(8, 1), { med: pill }); eq(d.mood, 'med'); eq(d.card, 'med'); eq(d.say, 'Time for Vitamin D'); assert.match(d.why, /8:00 AM/);
+  eq(ask(m(), day(), at(8, 1), { med: pill, meal: { id: 'breakfast', name: 'Breakfast', stage: 'start' } }).card, 'med', 'medicine before the meal'); eq(ask(m(), day({ life: { focus: { kind: 'work', left: 60 } } }), at(8, 1), { med: pill }).mood, 'focus', 'it waits for focus time'); { const M = m(); ask(M, day(), at(8)); eq(M.decide({ st: day(), online: false, now: at(8, 1), hour: 8, med: pill }).card, 'med', 'also with the laptop off'); }
+  const gym = { id: 'g', title: 'Gym', start: at(18), end: at(19) }, cal = (...items) => ({ events: { state: 'on', items } }), k = 'g' + gym.start;
+  { const M = m(); eq(ask(M, day(cal(gym)), at(17, 25)).card, undefined); d = ask(M, day(cal(gym)), at(17, 31)); eq(d.card, 'gym'); eq(d.key, k); eq(d.say, 'Gym at 6:00 PM. Leave by 5:45 PM'); eq(ask(M, day(cal(gym)), at(17, 46)).say, 'Time to leave for Gym. It starts at 6:00 PM');
+    eq(ask(M, day(cal(gym), { events: { ['#' + k]: 'going' } }), at(17, 52)).card, undefined, 'answered: no second meeting card'); eq(ask(M, day(cal(gym), { events: { ['#' + k]: 'no' } }), at(18, 5)).mood, 'idle'); eq(ask(M, day(cal(gym), { travel: 40 }), at(17, 10)).say, 'Gym at 6:00 PM. Leave by 5:20 PM');
+    d = ask(M, day(cal(), { events: { ['#' + k]: 'going' } }), at(19, 40)); eq(d.card, 'gymdone'); eq(d.say, 'How was Gym?'); eq(ask(M, day(cal(), { events: { ['#' + k]: 'done' } }), at(19, 41)).card, undefined); eq(ask(M, day(cal()), at(22, 30)).card, undefined, 'hours later it does not ask'); }
+  { const M = m(); ask(M, day(cal(gym)), at(17, 31)); ask(M, day(cal()), at(17, 35)); eq(ask(M, day(cal()), at(19, 10)).card, undefined, 'a cancelled one is not asked about'); eq(ask(m(), day(cal(gym), { sick: true }), at(17, 31)).card, undefined, 'unwell: no gym'); eq(ask(m(), day(cal({ ...gym, title: 'Stand-up' })), at(17, 55)).card, 'meeting', 'a call is still a call'); eq(ask(m(), { ...day(cal(gym)), body: undefined }, at(17, 55)).card, 'meeting', 'an older laptop still warns'); }
+  { const M = m(); d = ask(M, day({}, { coffee: '16:00' }), at(16, 0, 5)); eq(d.mood, 'thirsty'); eq(d.card, undefined); assert.match(d.say, /water instead of coffee/); eq(ask(M, day({}, { coffee: '16:00' }), at(16, 2)).mood, 'idle', 'said once'); const dry = { care: { drinks: 2, goal: 6, thirsty: true } }; assert.match(ask(m(), day(dry, { coffee: '16:00' }), at(17)).say, /^Water, not coffee! Glass 3/); assert.match(ask(m(), day(dry, { coffee: '16:00' }), at(15)).say, /^Water time!/); }
+  const nice = { weather: { code: 'clear', temp: 24, feels: 25, at: at(10) }, care: { drinks: 6, goal: 6, worked: 40 } }; { const M = m(); d = ask(M, day(nice), at(10, 30)); eq(d.mood, 'relieved'); assert.match(d.say, /24° and clear.*fresh air/); eq(d.page, undefined); eq(ask(M, day(nice), at(11)).mood, 'idle', 'once a day'); eq(ask(m(), day({ ...nice, care: { worked: 5 } }), at(10, 30)).mood, 'idle', 'not when you just sat down'); eq(ask(m(), day(nice, { sick: true }), at(10, 30)).mood, 'idle'); eq(ask(m(), day({ ...nice, care: { ...nice.care, rest: 'long' } }), at(10, 30)).mood, 'sit', 'a break comes first'); eq(ask(m(), day({ ...nice, weather: { ...nice.weather, feels: 38 } }), at(10, 30)).mood, 'idle'); }
+  d = ask(m(), day({}, { sick: true }), at(15)); assert.match(d.say, /^Rest today/); eq(d.link, 'body'); assert.match(ask(m(), day({}, { goal: 4, done: 2, rests: 1, left: 1 }), at(18)).say, /^3 of 4 this week/); assert.match(ask(m(), day({}, { goal: 4, done: 2, left: 5 }), at(18)).say, /^Next: Buy milk/, 'days left: no hurry'); assert.match(ask(m(), day({}, { goal: 4, done: 3, left: 1, rested: true }), at(18)).say, /^Next/);
+  console.log('ok  medicine, sport, coffee, fresh air, unwell days'); }
+
+// ---- The guided moves: every one has a name, a line on how, a pose, and a place in a routine ----
+{ const dir = fs.existsSync(path.join(__dirname, 'next')) ? 'next' : 'public', { MOVES, ROUTINES } = require(`./${dir}/moves.js`), bot = fs.readFileSync(path.join(__dirname, dir, 'bot.js'), 'utf8'), used = new Set(Object.values(ROUTINES).flatMap(r => r[3]));
+  for (const [id, [name, how]] of Object.entries(MOVES)) { assert(name && how, id); assert(bot.includes(`'${id}': move(`), id + ' has no pose'); assert(used.has(id), id + ' is in no routine'); } for (const id of used) assert(MOVES[id], id);
+  const long = k => { const [, work, ready, list] = ROUTINES[k]; return (work + ready) * list.length; }; assert.equal(long('quick'), 120); assert.equal(long('desk'), 182); assert.equal(long('room7'), 420); assert(Math.abs(long('room12') - 720) < 40, String(long('room12'))); console.log('ok  guided moves:', used.size); }

@@ -15,8 +15,10 @@
   const when = (ms, now) => (sameDay(ms, now) ? '' : new Date(ms).toLocaleDateString('en-IN', { weekday: 'short' }) + ', ') + clock(ms);
   const around = ms => clock(Math.round(ms / HOUR * 2) / 2 * HOUR);
   const timed = st => (st.events?.items || []).filter(e => !e.allDay);
+  // Sport in the calendar is not a call: it gets a card with the time to leave, and a question afterwards.
+  const isGym = e => /\b(gym|work ?out|yoga|pilates|running|swim(ming)?|football|badminton|fitness|crossfit|zumba|cycling)\b/i.test(e.title || '');
   // Longer blocks are usually "Work" or "Holiday", not a call.
-  const inMeeting = (st, now) => timed(st).find(e => e.start <= now && now < e.end && e.end - e.start <= 2 * HOUR);
+  const inMeeting = (st, now) => timed(st).find(e => e.start <= now && now < e.end && e.end - e.start <= 2 * HOUR && !isGym(e));
   const asleep = (st, now) => new Date(now).getHours() < 6 && st.idle >= ASLEEP;
   const hushed = (st, now) => st.life?.focus?.kind === 'work' || !!inMeeting(st, now) || asleep(st, now);
   const LIMITS = { session: '5-hour', week: 'Weekly' }, SKY = { clear: 'clear', clouds: 'cloudy', rain: 'raining', storm: 'stormy', snow: 'snowing', fog: 'foggy' };
@@ -121,7 +123,7 @@
     }
 
     // Weather worth a word. Each is said once, for 20 seconds, and only to someone at the laptop.
-    function sky(w, now, hour, brief) {
+    function sky(w, now, hour, brief, stuck) {
       if (!w || (w.at && now - w.at > SOON)) return null;
       const storm = w.code === 'storm' ? now : (w.hours || []).find(h => h.code === 'storm' && h.t > now - HOUR && h.t - now <= SOON)?.t;
       if (storm) return tell('storm', now, 20000, 6 * HOUR) ? ['worried', storm <= now ? 'Storm outside. Stay safe' : `Storm around ${around(storm)}. Stay in if you can`, 'storm'] : null;
@@ -129,15 +131,32 @@
       const left = w.rainAt - now, dry = !['rain', 'storm', 'snow'].includes(w.code);
       if (w.rainAt && dry && left > 0 && left <= SOON && tell('rain', now, 20000, 6 * HOUR)) return ['brief', left < 20 * MIN ? 'Rain any minute now. Take an umbrella' : `Rain around ${around(w.rainAt)}. Take an umbrella`, 'rain'];
       if (w.feels >= 40 && hour >= 9 && hour < 18 && tell('hot', now, 20000, 20 * HOUR)) return ['sweat', `Feels like ${Math.round(w.feels)}° outside. Stay cool and drink water`, 'hot'];
+      // Nice outside and sitting for a while: once a day.
+      if (stuck && ['clear', 'clouds'].includes(w.code) && w.feels >= 14 && w.feels <= 33 && hour >= 8 && hour < 17 && !(left > 0 && left <= SOON) && tell('air', now, 20000, 20 * HOUR)) return ['relieved', `${Math.round(w.temp ?? w.feels)}° and ${SKY[w.code]}. Time for fresh air?`];
       return null;
     }
 
-    function choose({ st, online, list = [], now, hour, mail = 'name', chat = 'name', app = 'on', water = 'on', rest = 'on', daily = 'on', meal = null, clock24 = false }) {
+    // Sport from the calendar: when to leave, from 15 minutes before that until you answer, and how it was, up to 3 hours after.
+    function gymCard(st, now, here) {
+      const B = st.body; if (!B) return null; const all = timed(st).filter(isGym), answer = k => B.events?.['#' + k];
+      for (const k in told) if (k.startsWith('gym ') && told[k].start > now && st.events?.state === 'on' && !all.some(e => 'gym ' + e.id + e.start === k)) delete told[k]; // It was moved or cancelled.
+      for (const e of all) {
+        const k = e.id + e.start, leave = e.start - (B.travel ?? 15) * MIN, t = txt(e.title, 'The gym'); if (B.sick || now < leave - 15 * MIN || now >= e.end) continue;
+        if (!told['gym ' + k]) { told['gym ' + k] = { at: now, start: e.start, end: e.end, title: t }; save(); }
+        if (!answer(k) && now < e.start + 10 * MIN) return { mood: 'meeting', say: now < leave ? `${t} at ${clock(e.start)}. Leave by ${clock(leave)}` : `Time to leave for ${t}. It starts at ${clock(e.start)}`, card: 'gym', key: k, link: 'today' };
+      }
+      const past = here && Object.keys(told).find(k => k.startsWith('gym ') && now >= told[k].end && now - told[k].end < 3 * HOUR && [undefined, 'going'].includes(answer(k.slice(4))));
+      return past ? { mood: 'welcome', say: `How was ${told[past].title}?`, card: 'gymdone', key: past.slice(4) } : null;
+    }
+
+    function choose({ st, online, list = [], now, hour, mail = 'name', chat = 'name', app = 'on', water = 'on', rest = 'on', daily = 'on', meal = null, med = null, clock24 = false }) {
       h24 = clock24;
       events = events.filter(e => now < e.until);
       const on = n => events.find(e => e.name === n), M = (mood, say, o) => ({ mood, say, ...o });
       const name = st?.life?.me?.name, eat = () => meal.stage === 'going' ? M('eat', `Enjoy your ${meal.name === 'Snacks' ? 'snack' : meal.name.toLowerCase()}. Tap when back`, { card: 'meal' }) : meal.stage === 'soon' ? M('hurry', `${meal.name} ${meal.name === 'Snacks' ? 'end' : 'ends'} in ${meal.left} min${meal.left === 1 ? '' : 's'} — hurry up!`, { card: 'meal', loud: true })
         : M('hungry', `${meal.name === 'Snacks' ? 'Snack' : meal.name} time${name ? ', ' + txt(name, '', 20) : ''}! Go eat`, { card: 'meal' });
+      const pill = () => M('med', `Time for ${txt(med.text, 'your medicine')}`, { card: 'med', why: `You asked me to remind you at ${clock(hhmm(med.time))}` });
+      if (med && !online && st) { lostAt ||= now; return pill(); }
       if (meal && (!online || !st)) { if (st) lostAt ||= now; return eat(); } // Meals don't need the laptop.
       if (!online) { if (st) lostAt ||= now; return M('offline', "I can't reach your laptop. Is it awake, and on the same network as me?"); }
       if (!st) return M('idle', 'Looking for your laptop…');
@@ -160,8 +179,9 @@
       if (st.talk?.state === 'thinking') return M('think', 'Let me think…');
       if (L?.focusEnded) return M(L.focusEnded === 'work' ? 'proud' : 'welcome', L.focusEnded === 'work' ? 'Focus done! Plus 5 coins. Rest 5 minutes' : 'Break over. Ready when you are');
       // A meeting warns from 10 minutes before until 2 minutes after it starts, unless you said "Got it".
-      meeting = timed(st).find(e => e.start - now <= 10 * MIN && now - e.start < 2 * MIN && !gotIt.has(e.id + e.start)) || null;
+      meeting = timed(st).find(e => e.start - now <= 10 * MIN && now - e.start < 2 * MIN && !(st.body && isGym(e)) && !gotIt.has(e.id + e.start)) || null;
       if (meeting) { const m = Math.ceil((meeting.start - now) / MIN), t = txt(meeting.title, 'Your meeting'); return M('meeting', m > 0 ? `${t} in ${m} minute${m === 1 ? '' : 's'}` : `${t} is starting now`, { card: 'meeting', link: 'today', urgent: m <= 2 }); }
+      const B = st.body, sport = gymCard(st, now, here); if (sport?.card === 'gym') return sport;
       if (question) return question;
       // Battery: loud when it gets low, then a reminder now and then, so it never blocks everything else.
       const b = st.battery, step = b == null || b > 20 || st.plugged ? 0 : b <= 5 ? 3 : b <= 10 ? 2 : 1;
@@ -185,20 +205,24 @@
         const text = `New mail from ${txt(newMail.from, 'someone', 30)}${mail === 'full' && newMail.subject ? ': ' + txt(newMail.subject, '', 60) : ''}${newMail.more ? ` and ${newMail.more} more` : ''}`;
         return M(now - newMail.shown < 2500 ? 'surprised' : 'mail', text, { link: 'mail', from: txt(newMail.from, '', 30) });
       }
+      if (med && !call) return pill();
       if (food) return eat();
-      if (thirsty) return M('thirsty', c.drinks ? `Water time! Glass ${c.drinks + 1} of ${c.goal || 6}` : 'Water time! First small glass of the day', { card: 'water', why: 'Your last glass was over 90 minutes ago. I ask between 10 AM and 9 PM' });
+      const late = B?.coffee && hour >= 5 ? hour * 60 + new Date(now).getMinutes() - hhmm(B.coffee).getHours() * 60 - hhmm(B.coffee).getMinutes() : -1; // minutes since "no more coffee"
+      if (thirsty) return M('thirsty', c.drinks ? `${late >= 0 ? 'Water, not coffee!' : 'Water time!'} Glass ${c.drinks + 1} of ${c.goal || 6}` : 'Water time! First small glass of the day', { card: 'water', why: B?.sick ? 'You are unwell today, so I ask every hour' : 'Your last glass was over 90 minutes ago. I ask between 10 AM and 9 PM' });
 
       // 4. Things that just happened
       if (notes && now > (notes.shown ? notes.shown + 12000 : notes.till)) notes = null;
       if (notes) { notes.shown ||= now; return M(notes.mood, `${txt(notes.from, 'An AI', 24)}: ${txt(notes.text, 'Hello', 120)}`); }
       for (const n of ['relieved', 'dizzy', 'worried', 'trophy', 'helmet', 'welcome', 'charge', 'parcel']) { const e = on(n); if (e && !e.face) return M(n, e.say); }
       const fin = events.find(e => e.finish); if (fin) { if (!busy || now - fin.at < 4000) return M(fin.name, fin.say, { link: 'claude' }); end(fin.name); }
-      const w = here && !call && sky(st.weather, now, hour, nudge === 'brief'); if (w) return M(w[0], w[1], { link: 'today', open: w[2] });
-      if (tired) return M('dance', { long: `You've worked ${c.worked || 90} minutes. Take a little rest`, late: "It's really late. Tiny break, then sleep?", rough: 'Rough patch, huh? Tiny break?' }[c.rest] || 'Tiny break?', { card: 'rest', why: 'You have been at the laptop for a while. Being away for 5 minutes counts as a break' });
+      const w = here && !call && sky(st.weather, now, hour, nudge === 'brief', rest === 'on' && !c.rest && c.worked >= 30 && !B?.sick); if (w) return M(w[0], w[1], { link: 'today', open: w[2] });
+      if (here && !call && late >= 0 && late < 30 && tell('coffee', now, 20000, 20 * HOUR)) return M('thirsty', `It's ${clock(now)}. From now on, water instead of coffee`);
+      if (sport && !call && tell('ask ' + sport.key, now, 15 * MIN, HOUR)) return sport;
+      if (tired) return M('sit', { long: `You've worked ${c.worked || 90} minutes. Take a little rest`, late: "It's really late. Tiny break, then sleep?", rough: 'Rough patch, huh? Tiny break?' }[c.rest] || 'Tiny break?', { card: 'rest', why: 'You have been at the laptop for a while. Being away for 5 minutes counts as a break' });
       if (nudge) {
         const N = { brief: () => ['brief', brief(st, now, hour, me)],
-          eyes: () => ['eyes', 'Close your eyes for 20 seconds'], stretch: () => ['stretch', 'Stretch with me! Arms up, then neck'], wrap: () => ['diary', `Today: ${some(L.done || 0, 'to-do')} and ${some(L.jobs || 0, 'Claude job')} done, ${some(c.drinks || 0, 'glass')} of water`], bed: () => ['bedtime', `Bedtime${me}. Tomorrow is a new day`] };
-        if (Object.hasOwn(N, nudge)) return M(...N[nudge](), { card: nudge === 'eyes' ? undefined : 'nudge', why: { eyes: 'Your eyes need a rest after every 20 minutes at a screen', stretch: 'You have been sitting for an hour', wrap: 'Your bedtime is close, so here is your day', bed: `You told me your bedtime is ${clock(hhmm(L.me?.bed))}` }[nudge], ...(nudge === 'brief' && { link: 'today', open: 'brief' }) });
+          eyes: () => ['eyes', 'Close your eyes for 20 seconds'], stretch: () => ['stretch', 'Time to move! Two minutes with me?'], wrap: () => ['diary', `Today: ${some(L.done || 0, 'to-do')} and ${some(L.jobs || 0, 'Claude job')} done, ${some(c.drinks || 0, 'glass')} of water`], bed: () => ['bedtime', `Bedtime${me}. Tomorrow is a new day`] };
+        if (Object.hasOwn(N, nudge)) return M(...N[nudge](), { card: nudge === 'eyes' ? undefined : 'nudge', why: { eyes: 'Your eyes need a rest after every 20 minutes at a screen', stretch: 'You have been at the laptop for 50 minutes without a break', wrap: 'Your bedtime is close, so here is your day', bed: `You told me your bedtime is ${clock(hhmm(L.me?.bed))}` }[nudge], ...(nudge === 'brief' && { link: 'today', open: 'brief' }) });
       }
       // The first meeting: name, bedtime and what to help with. It steps aside after 10 minutes and asks again the next day.
       if (here && !call && L?.me?.bed && !L.me.met && tell('meet', now, 10 * MIN, 24 * HOUR)) return M('welcome', L.me.name ? `Hi${me}! What should I help you with?` : "Hi! We have not met properly. What's your name?", { card: 'meet' });
@@ -240,9 +264,11 @@
       if (soon <= 60) return { say: `${at}, in ${some(soon, 'minute')}`, link: 'today', about: coming.id };
       if (night && till <= 45) return { say: `Bedtime is at ${clock(bed)}. Start to slow down`, why };
       const waits = mail !== 'off' && st.mail?.state === 'on' ? (st.mail.items || []).filter(i => i.reply).sort((a, b) => a.at - b.at) : [], old = waits.find(i => now - i.at > 24 * HOUR), from = i => txt(i.from, 'someone', 30);
-      const todo = (L.todos || []).find(t => !t.done), glasses = c.drinks || 0, goal = c.goal || 6, due = Math.min(1, (hour + new Date(now).getMinutes() / 60 - 10) / 11) * goal;
+      const B = st.body; if (B?.sick) return { say: 'Rest today. Water, food and sleep come first', why: 'You told me you are unwell. Menu, Body, Unwell today turns it off', link: 'body' };
+      const good = (B?.done || 0) + (B?.rests || 0), todo = (L.todos || []).find(t => !t.done), glasses = c.drinks || 0, goal = c.goal || 6, due = Math.min(1, (hour + new Date(now).getMinutes() / 60 - 10) / 11) * goal;
       const steps = [
         ['move', rest === 'on' && c.worked >= 50 && c.worked < 65, () => ({ say: `You've been sitting for ${c.worked} minutes. Stand up for two`, why: 'Being away from the laptop for 5 minutes fills the Move ring' })],
+        ['move', B?.goal > good && B.goal - good >= B.left && !B.worked && !B.rested && hour >= 17 && hour < 22, () => ({ say: `${good} of ${B.goal} this week. A 7-minute workout fits in today`, link: 'body' })],
         ['sleep', hour >= 20 && c.sleep?.min > 0 && c.sleep.min < 360, () => ({ say: `You slept about ${some(Math.round(c.sleep.min / 60), 'hour')}. Try for bed by ${clock(hhmm(me.bed))}`, why: 'Worked out from when you last used the laptop. Tap the Sleep ring to change it' })],
         ['mail', old, () => ({ say: `Reply to ${from(old)}. It has waited ${some(Math.floor((now - old.at) / (24 * HOUR)), 'day')}`, link: 'mail' })],
         ['water', water === 'on' && c.goal && hour >= 10 && hour < 21 && glasses < goal && glasses < due - 1.5, () => ({ say: `Drink a glass of water. ${glasses} of ${goal} glasses so far`, why: 'Tap the Water ring when you have finished it' })],
