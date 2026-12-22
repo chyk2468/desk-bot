@@ -12,7 +12,7 @@ const srv = http.createServer((q, r) => { let s = ''; q.on('data', d => { s += d
   const b = JSON.parse(s); seen.push(b); const next = script.shift(); if (!next) return send(500, {}); send(...await next(b)); }); });
 const says = content => () => [200, { choices: [{ message: { role: 'assistant', content } }], usage: { total_tokens: 100 } }, { 'x-ratelimit-remaining-requests': '97', 'x-ratelimit-limit-requests': '100' }];
 const calls = (...list) => b => [200, { choices: [{ message: { role: 'assistant', content: null, tool_calls: list.map(([name, a], i) => ({ id: 'c' + seen.length + i, type: 'function', function: { name, arguments: typeof a === 'string' ? a : JSON.stringify(typeof a === 'function' ? a(b) : a) } })) } }] }];
-const desk = b => JSON.parse(/Desk now: (.*)\n/.exec(b.messages.findLast(m => m.role === 'user').content)[1]), results = () => seen.at(-1).messages.filter(m => m.role === 'tool').map(m => JSON.parse(m.content));
+const desk = b => JSON.parse(/Desk now: (.*)\n/.exec(b.messages.findLast(m => m.role === 'user').content)[1]), results = () => seen.at(-1).messages.filter(m => m.role === 'tool').map(m => { const { check, really_done_so_far, ...r } = JSON.parse(m.content); return r; });
 
 (async () => {
   await new Promise(r => srv.listen(0, '127.0.0.1', r)); const url = `http://127.0.0.1:${srv.address().port}`;
@@ -38,7 +38,7 @@ const desk = b => JSON.parse(/Desk now: (.*)\n/.exec(b.messages.findLast(m => m.
   await it('several steps, each checked, then one answer', async () => {
     fresh(); life.act({ did: 'todo', text: 'Call home' }, T); script = [calls(['finish_todo', b => ({ id: desk(b).todos[0].id })]), calls(['start_focus', { minutes: 40 }]), says('**Done!** Focus is on.')];
     const v = await run('ఇంటికి కాల్ చేశాను, ఇప్పుడు 40 నిమిషాలు ఫోకస్'); assert.deepEqual([v.a, v.by, v.steps], ['Done! Focus is on.', BIG, [{ say: '“Call home” is done', ok: true }, { say: 'Focus started for 40 minutes', ok: true }]]);
-    assert(life.view(Date.now()).todos[0].done && life.view(Date.now()).focus.left > 2300); assert.deepEqual(results(), [{ ok: true, result: '“Call home” is done' }, { ok: true, result: 'Focus started for 40 minutes' }]);
+    assert(life.view(Date.now()).todos[0].done && life.view(Date.now()).focus.left > 2300); assert.deepEqual(results(), [{ ok: true, result: '“Call home” is done' }, { ok: true, result: 'Focus started for 40 minutes' }]); assert.deepEqual(JSON.parse(seen.at(-1).messages.at(-1).content).really_done_so_far, ['“Call home” is done', 'Focus started for 40 minutes'], 'the model is told what is really done');
     assert.deepEqual([brain.status().models[0].left, brain.status().last.calls], [97, 3]); });
 
   await it('private things stay home', async () => {
@@ -60,7 +60,7 @@ const desk = b => JSON.parse(/Desk now: (.*)\n/.exec(b.messages.findLast(m => m.
       if (tap !== null) assert(brain.answer(ask.id, tap)); await until(v => v.state === 'done'); assert.equal(life.view(T).todos.length, left); assert.equal(results()[0].ok, tap === true); } });
 
   await it('after reading mail, every change waits for a tap', async () => {
-    fresh(); settings.set({ brain: 'on' }, T); script = [calls(['see_mail', {}]), calls(['open_app', { app: 'youtube' }]), says('ok')]; assert(brain.ask('read my mail')); const { ask } = await until(v => v.state === 'confirm'); assert.equal(ask.text, 'Open YouTube?'); brain.answer(ask.id, false); await until(v => v.state === 'done'); assert.deepEqual(opened, []);
+    fresh(); settings.set({ brain: 'on' }, T); script = [calls(['see_mail', {}]), calls(['open_app', { app: 'youtube' }]), says('ok')]; assert(brain.ask('read my mail')); const { ask } = await until(v => v.state === 'confirm'); assert.equal(ask.text, 'Open YouTube?'); assert.match(ask.why, /mail or calendar/); brain.answer(ask.id, false); await until(v => v.state === 'done'); assert.deepEqual(opened, []);
     script = [calls(['add_todo', { text: 'x' }]), says('ok')]; brain.ask('and now add x'); await until(v => v.state === 'confirm'); brain.clear(); });
 
   await it('a busy, broken or retired model hands over in the middle of the job', async () => {
@@ -69,6 +69,7 @@ const desk = b => JSON.parse(/Desk now: (.*)\n/.exec(b.messages.findLast(m => m.
     script = [says('hi')]; await run('hello there'); assert.equal(seen.at(-1).model, QWEN, 'a resting model is left alone'); });
 
   await it('a badly written call gets one more try', async () => { fresh(); script = [() => [400, { error: { message: 'Invalid tool call generated', failed_generation: { reason: 'x' } } }], says('fine')]; assert.equal((await run('tell me something')).by, BIG); assert.deepEqual(seen.map(b => b.temperature), [.2, .6]); });
+  await it('an empty reply is asked again, in the middle of a job too', async () => { fresh(); script = [says(''), calls(['add_todo', { text: 'tea' }]), says('<think>done?</think>'), says(''), says('Added tea')]; const v = await run('remember tea for me'); assert.deepEqual([v.a, v.by, life.view(T).todos.length], ['Added tea', SMALL, 1]); });
   await it('a short wait is waited out', async () => { fresh(); const busy = () => [429, {}, { 'retry-after': '1' }]; script = [busy, busy, busy, says('back')]; assert.equal((await run('are you there')).a, 'back'); });
   await it('says what is done when the models go away', async () => { fresh(); script = [calls(['add_todo', { text: 'tea' }])]; const v = await run('remember tea and more'); assert.deepEqual([v.a, asked.length], ['Added “tea”. I could not finish the rest.', 0]); });
   await it('stops a model that runs in circles', async () => { fresh(); script = Array.from({ length: 20 }, (_, i) => calls(['add_todo', { text: 'n' + i }], ['add_todo', { text: 'm' + i }])); await run('go wild'); assert.equal(seen.length, 6); assert.equal(life.view(T).todos.length, 8); });

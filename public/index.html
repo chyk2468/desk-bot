@@ -851,7 +851,7 @@ function askPage() {
       const t = st?.talk, mine = t?.id === id; if (!mine && Date.now() - from > 8000) { perform('worried', 'I lost that one. Ask me again', 4000); show('Sorry', things, el('p', { className: 'text', textContent: 'I lost that one, maybe because the laptop restarted.' }), btn('Ask again', askPage)); return; }
       const key = mine && [t.state, t.steps.length, t.ask?.id].join(); if (!mine || key === shown) continue; shown = key; from = Date.now() + 9e5;
       if (t.state === 'thinking') { perform('think', t.steps.length ? 'One moment…' : 'Let me think…'); show('Working on it', null, you(), ...steps(t)); }
-      else if (t.state === 'confirm') { perform('question', 'Is that OK?'); show(t.ask.text, null, you(), ...steps(t), el('div', { className: 'btns' }, btn('No', tap(false, t.ask.id)), btn('Yes', tap(true, t.ask.id), 'go'))); }
+      else if (t.state === 'confirm') { perform('question', 'Is that OK?'); show(t.ask.text, null, t.ask.why ? el('p', { className: 'who', textContent: t.ask.why }) : you(), ...steps(t), el('div', { className: 'btns' }, btn('No', tap(false, t.ask.id)), btn('Yes', tap(true, t.ask.id), 'go'))); }
       else { const good = t.state === 'done'; perform(good ? 'answer' : 'worried', good ? t.steps.length ? 'All done' : 'Here is your answer' : 'Hmm'); say(t.a);
         show(good ? t.by === 'laptop' || !t.steps.length ? 'Here you go' : 'Done' : 'Sorry', things, el('p', { className: 'text', textContent: t.a }), ...(t.by === 'laptop' ? [] : steps(t)), el('div', { className: 'foot' }, el('p', { className: 'who', textContent: BY[t.by] || 'Answered by Groq' }), btn('Ask again', askPage))); send('/api/ask', { clear: 1 }).catch(() => {}); return; }
     }
