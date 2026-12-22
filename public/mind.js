@@ -221,9 +221,13 @@
       if (tired) return M('sit', { long: `You've worked ${c.worked || 90} minutes. Take a little rest`, late: "It's really late. Tiny break, then sleep?", rough: 'Rough patch, huh? Tiny break?' }[c.rest] || 'Tiny break?', { card: 'rest', why: 'You have been at the laptop for a while. Being away for 5 minutes counts as a break' });
       if (nudge) {
         const N = { brief: () => ['brief', brief(st, now, hour, me)],
-          eyes: () => ['eyes', 'Close your eyes for 20 seconds'], stretch: () => ['stretch', 'Time to move! Two minutes with me?'], wrap: () => ['diary', `Today: ${some(L.done || 0, 'to-do')} and ${some(L.jobs || 0, 'Claude job')} done, ${some(c.drinks || 0, 'glass')} of water`], bed: () => ['bedtime', `Bedtime${me}. Tomorrow is a new day`] };
-        if (Object.hasOwn(N, nudge)) return M(...N[nudge](), { card: nudge === 'eyes' ? undefined : 'nudge', why: { eyes: 'Your eyes need a rest after every 20 minutes at a screen', stretch: 'You have been at the laptop for 50 minutes without a break', wrap: 'Your bedtime is close, so here is your day', bed: `You told me your bedtime is ${clock(hhmm(L.me?.bed))}` }[nudge], ...(nudge === 'brief' && { link: 'today', open: 'brief' }) });
+          eyes: () => ['eyes', 'Close your eyes for 20 seconds'], stretch: () => ['stretch', 'Time to move! Two minutes with me?'], wrap: () => ['diary', `Today: ${some(L.done || 0, 'to-do')} and ${some(L.jobs || 0, 'Claude job')} done, ${some(c.drinks || 0, 'glass')} of water`], bed: () => ['bedtime', night(st, now, me)] };
+        if (Object.hasOwn(N, nudge)) return M(...N[nudge](), { card: nudge === 'eyes' ? undefined : 'nudge', why: { eyes: 'Your eyes need a rest after every 20 minutes at a screen', stretch: 'You have been at the laptop for 50 minutes without a break', wrap: 'Your bedtime is close, so here is your day', bed: wakeAt(st, now)?.why || `You told me your bedtime is ${clock(hhmm(L.me?.bed))}` }[nudge], ...(nudge === 'brief' && { link: 'today', open: 'brief' }) });
       }
+      // How was today: from two hours before bedtime, once, and it steps aside. A worry comes back the next day, without its words.
+      const F = st.feel, before = L?.me?.bed ? (hhmm(L.me.bed) - hhmm(`${hour}:${new Date(now).getMinutes()}`)) / MIN : 0, evening = (before + 1440) % 1440 <= 120 || (hour >= 20 || hour < 5) && (1440 - before) % 1440 <= 240;
+      if (F && here && !call && daily === 'on' && evening && !F.asked && tell('mood ' + F.today, now, 15 * MIN, HOUR)) return M('listen', `How was today${me}?`, { card: 'mood', why: 'One tap, or skip it. It stays on your laptop, and no AI sees it' });
+      if (F?.due && here && !call && hour >= 9 && hour < 20 && tell('worry ' + F.today, now, 10 * MIN, 4 * HOUR)) return M('keep', `You left ${F.due === 1 ? 'something' : F.due + ' things'} with me. Look at ${F.due === 1 ? 'it' : 'them'} now?`, { card: 'worry', why: 'You put it down on another day, so I kept it until today' });
       // The first meeting: name, bedtime and what to help with. It steps aside after 10 minutes and asks again the next day.
       if (here && !call && L?.me?.bed && !L.me.met && tell('meet', now, 10 * MIN, 24 * HOUR)) return M('welcome', L.me.name ? `Hi${me}! What should I help you with?` : "Hi! We have not met properly. What's your name?", { card: 'meet' });
       if (L?.focus) return M('stretch', `Rest time: ${Math.ceil((L.focus.left || 0) / 60)} min left`);
@@ -269,6 +273,7 @@
       const steps = [
         ['move', rest === 'on' && c.worked >= 50 && c.worked < 65, () => ({ say: `You've been sitting for ${c.worked} minutes. Stand up for two`, why: 'Being away from the laptop for 5 minutes fills the Move ring' })],
         ['move', B?.goal > good && B.goal - good >= B.left && !B.worked && !B.rested && hour >= 17 && hour < 22, () => ({ say: `${good} of ${B.goal} this week. A 7-minute workout fits in today`, link: 'body' })],
+        ['mind', me.wants?.includes('mind') && !st.feel?.calm && hour >= 13 && hour < 19, () => ({ say: 'One minute of slow breathing fits in here', link: 'mind' })],
         ['sleep', hour >= 20 && c.sleep?.min > 0 && c.sleep.min < 360, () => ({ say: `You slept about ${some(Math.round(c.sleep.min / 60), 'hour')}. Try for bed by ${clock(hhmm(me.bed))}`, why: 'Worked out from when you last used the laptop. Tap the Sleep ring to change it' })],
         ['mail', old, () => ({ say: `Reply to ${from(old)}. It has waited ${some(Math.floor((now - old.at) / (24 * HOUR)), 'day')}`, link: 'mail' })],
         ['water', water === 'on' && c.goal && hour >= 10 && hour < 21 && glasses < goal && glasses < due - 1.5, () => ({ say: `Drink a glass of water. ${glasses} of ${goal} glasses so far`, why: 'Tap the Water ring when you have finished it' })],
@@ -279,6 +284,16 @@
       return coming ? { say: at, link: 'today', about: coming.id } : L.done > 0 && (L.todos || []).length && !st.music?.playing ? { say: 'Your list is done. Well done today' } : null;
     }
 
+    // When the next day starts: an early event tomorrow, or when you usually open the laptop. Unknown until it has seen three mornings.
+    function wakeAt(st, now) {
+      const next = (h, m) => { const t = new Date(now); t.setHours(h, m, 0, 0); if (+t <= now) t.setDate(t.getDate() + 1); return +t; }, early = timed(st).find(e => e.start > now && e.start - now < 16 * HOUR && new Date(e.start).getHours() < 12 && new Date(e.start).getHours() >= 5);
+      const ups = [...st.care?.past || [], st.care || {}].map(p => p.sleep?.to).filter(Boolean).map(t => new Date(t).getHours() * 60 + new Date(t).getMinutes()).sort((a, b) => a - b), mid = ups[ups.length >> 1], usual = ups.length >= 3 ? next(Math.floor(mid / 60), mid % 60) : Infinity, first = early ? early.start - HOUR : Infinity;
+      return Math.min(usual, first) === Infinity ? null : first < usual ? { at: first, why: `${txt(early.title, 'Your first event', 40)} is at ${clock(early.start)}, and I left an hour to get ready` } : { at: usual, why: `You usually start around ${clock(Math.round(usual / 9e5) * 9e5)}` };
+    }
+    function night(st, now, me) {
+      const by = Math.ceil((now + 10 * MIN) / 9e5) * 9e5, wake = wakeAt(st, now), half = wake ? Math.floor((wake.at - by) / HOUR * 2) / 2 : 0, whole = Math.floor(half);
+      return half >= 3 && half <= 11 ? `Asleep by ${clock(by)}, you ${new Date(now).getHours() < 5 ? 'still ' : ''}get ${half % 1 ? whole + '½' : whole} hours` : `Bedtime${me}. Shall we slow down together?`;
+    }
     function brief(st, now, hour, me) {
       const w = st.weather, parts = [], later = timed(st).filter(e => e.start > now && sameDay(e.start, now)).length;
       const todo = (st.life.todos || []).filter(t => !t.done).length, replies = st.mail?.state === 'on' ? (st.mail.items || []).filter(i => i.reply).length : 0;

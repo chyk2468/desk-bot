@@ -16,7 +16,7 @@ Decided in `public/mind.js`, checked in `mind.test.js`. Rows marked *page* are d
 11. Medicine card, then the meal card, then the water card
 12. Fixed, errors, welcome back, Claude finished
 13. Weather: storm, rain soon, very hot; fresh air once a day after 30 minutes of sitting
-14. No more coffee (once), how the gym was (at most once an hour); break card; after the daily nudges, the first meeting
+14. No more coffee (once), how the gym was (at most once an hour); break card; after the daily nudges, how was today, a worry from another day, the first meeting
 15. Meals, eyes, stretch, morning brief, end of day, bedtime
 16. Short asides: past midnight, laptop hot, Claude limit
 17. What Claude is doing; Claude went quiet
@@ -31,11 +31,11 @@ Decided in `public/mind.js`, checked in `mind.test.js`. Rows marked *page* are d
 
 | Field | Meaning for the page |
 |---|---|
-| `card` | `water`, `rest`, `meeting`, `meal`, `med`, `gym`, `gymdone`, `meet` or `nudge`: show its buttons, on any page |
+| `card` | `water`, `rest`, `meeting`, `meal`, `med`, `gym`, `gymdone`, `meet`, `mood`, `worry` or `nudge`: show its buttons, on any page |
 | `why` | Why it says this. Tapping the words shows it. |
 | `about` | The id of the event or to-do in the words, so Home does not show it twice |
 | `page` | Go to this page now: `today`, `claude` (`music` and `mail` are possible names). There for at most 20 seconds and once an hour per reason; go back to Home when it disappears. Ignore it if the screen was touched in the last 60 seconds, a panel or game is open, or a text box is in use. |
-| `link` | Tapping the words opens this page (`mail` is the mail list, `todos` the to-do list). There as long as the words are. |
+| `link` | Tapping the words opens this page (`mail` is the mail list, `todos` the to-do list, `body` and `mind` their menus). There as long as the words are. |
 | `quiet` | No sound and no voice for this mood |
 | `urgent` | May break into a game. Everything else waits until the game ends. |
 
@@ -76,7 +76,16 @@ Use `createMind(localStorage)`, so a refresh does not repeat what was said. `got
 | Eating | eat | Enjoy your lunch. Tap when back | I'm back, then: Ate well, Something small, Skipped | eat | any |
 | Eyes | eyes | Close your eyes for 20 seconds | none | its own | any |
 | Morning brief | brief | Good morning! 31° and cloudy, rain around 5 PM. Today: 2 meetings, 1 to-do | Okay, My to-dos | brief | today |
-| End of day; bedtime | diary; bedtime | Bedtime. Tomorrow is a new day | Okay | its own | any |
+| End of day | diary | Today: 3 to-dos and 2 Claude jobs done, 5 glasses of water | Okay | its own | any |
+| Bedtime | bedtime | Asleep by 11:45 PM, you get 6½ hours (an early event or your usual mornings; without them: Shall we slow down together?) | Wind down with me, 15 more minutes | its own | any |
+| Wind down (*page*) | breathe; keep; bedtime; sleep | One minute of breathing; Anything on your mind for tomorrow?; Tomorrow starts with...; Good night | Leave it with me, Nothing; Good night | soft | a dim clock until a touch, medicine, or the morning |
+| From 2 hours before bedtime to 4 hours after, once | listen, 15 min, again after an hour | How was today, Asha? | five faces, Skip | listen | any |
+| Okay, good or great | relieved or laugh | I'm glad. One good thing from today? | Write it down, Not now | its own | stays |
+| Low or awful | hug, 2 min | Some days are heavy. You wrote on Sunday: "..." | Breathe, Stay with me, Talk to someone | hug | stays |
+| Third hard day in a week | hug | It has been hard for some days. Talking to someone can really help | the same, Talk to someone first | hug | stays |
+| A worry from another day, 9 AM to 8 PM | keep, 10 min, again after 4 hours | You left something with me. Look at it now? (never its words) | Look now, Keep until tomorrow | keep | any |
+| I need a minute; Stay with me (*page*, *server*) | stay | 8 quiet minutes left; I'm here | none; a tap on the words ends it | none | a meeting in 2 minutes or a battery at 5% still comes. Claude asks on the laptop |
+| Slow breathing: in 4 seconds, out 6 | breathe | Breathe in; Breathe out | none; a tap on the words stops it | two soft tones | stays |
 | Focus time | focus | Focus time: 12 min left | none | none | stays |
 | Focus ended | proud | Focus done! Plus 5 coins. Rest 5 minutes | none | proud | stays |
 | WhatsApp | chat | WhatsApp from Ravi and 1 more | none | chat | tap: today |

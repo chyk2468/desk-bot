@@ -27,7 +27,7 @@ module.exports = function createBody(file) {
     event: (b, now) => { if (typeof b.id !== 'string' || !b.id || b.id.length > 200 || !EVENT.includes(b.how)) return false; const k = '#' + b.id, was = d.events[k]; d.events = trim({ ...d.events, [k]: b.how }, 60); if (['done', 'short'].includes(b.how) && !['done', 'short'].includes(was)) add(now, 'gym', b.how === 'short' ? { short: true } : {}); },
   };
   return {
-    save,
+    save, workDays: () => new Set(d.log.filter(x => WORK.includes(x.kind)).map(x => x.day)),
     act(b, now) { if (Number.isFinite(b.at) && b.at <= now && now - b.at < DAY) now = b.at; if (!Object.hasOwn(acts, b.did) || acts[b.did](b, now) === false) return false; save(); return true; },
     view(now) {
       const has = (day, kinds) => d.log.some(x => x.day === day && kinds.includes(x.kind)), about = t => ({ day: dayOf(t), work: has(dayOf(t), WORK), rest: has(dayOf(t), ['rest']), meals: d.meals[dayOf(t)] || {} });

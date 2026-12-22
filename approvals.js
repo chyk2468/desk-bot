@@ -31,6 +31,8 @@ module.exports = {
     return ok;
   },
   list: () => [...pending.values()].map(({ res, at, ...p }) => ({ ...p, waited: Math.round((Date.now() - at) / 1000) })),
+  // Quiet time on the phone: Claude asks on the laptop instead.
+  release() { for (const p of pending.values()) { p.res.writeHead(204); p.res.end(); } pending.clear(); },
   ask(body, res) {
     // No paired phone is watching, so don't make Claude wait for one.
     if (Date.now() - phoneSeen > 15000) { res.writeHead(204); return res.end(); }

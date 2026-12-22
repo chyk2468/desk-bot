@@ -100,8 +100,12 @@ body:has(.sheet:not([hidden])) :is(#ui, #pager, #unmute, #play) { visibility: hi
 #s-sleep { --c: var(--sleep); } #s-move { --c: var(--move); } #s-water { --c: var(--water); }
 #undo { display: inline-flex; align-items: center; margin: 12px 0 0 22px; } .undoing #claude { display: none; }
 #gear, #tabs button { position: relative; } .needs::after { content: ""; position: absolute; top: 8px; right: 7px; width: 11px; height: 11px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 0 2px rgb(12 16 28 / .6); } #tabs .needs::after { top: 50%; right: 16px; margin-top: -5px; }
-/* Slow breathing: only the robot and the words. */
-.breathing :is(#home-top, #middle, #claude, #stats, #pager, #now .glass) { visibility: hidden; } .breathing #p-home .in { justify-content: center; } .breathing :is(#home-top, #middle, #stats) { display: none; } .breathing .tell { grid-column: 1 / -1; } .breathing #say { font-size: 40px; letter-spacing: -.03em; justify-content: center; text-align: center; } .breathing #say::before { display: none; }
+/* Slow breathing and quiet time: only the robot and the words, in a circle that grows and shrinks. */
+.breathing :is(#home-top, #middle, #claude, #stats, #pager, #now .glass) { visibility: hidden; } .breathing #p-home .in { justify-content: center; } .breathing :is(#home-top, #middle, #stats) { display: none; } .breathing .tell { grid-column: 1 / -1; } .breathing #say { font-size: 40px; letter-spacing: -.03em; justify-content: center; text-align: center; } .breathing #say::before { display: none; } .breathing #say { flex-direction: column; gap: 10px; min-height: 250px; } .breathing #say small { font-size: 16px; font-weight: 500; letter-spacing: 0; color: var(--dim); margin: 0; }
+.breathing .tell { position: relative; } .breathing .tell::before { content: ""; position: absolute; left: 50%; top: 50%; width: 300px; height: 300px; margin: -150px; border-radius: 50%; background: radial-gradient(circle, transparent 42%, color-mix(in srgb, var(--tone) 34%, transparent) 70%); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tone) 55%, transparent); transform: scale(.76); opacity: .55; transition: transform 6s cubic-bezier(.4, 0, .4, 1), opacity 6s; pointer-events: none; } .inhale .tell::before { transform: none; opacity: 1; transition-duration: 4s; }
+.still .tell::before { display: none; } .still #say { font-size: 32px; } body.still:not(.night) #dusk { opacity: .3; }
+/* Good night: the clock and a sleeping robot, very dim. Any touch ends it. */
+.goodnight :is(#home-top, #claude, #stats, #pager, #unmute, #now .glass) { visibility: hidden; } .goodnight #say { justify-content: center; } .goodnight .tell { grid-column: 1 / -1; } .goodnight :is(#stats, #claude) { display: none; } body.goodnight #dusk { background: #020100; opacity: .7; }
 /* Evening: warmer and dimmer. Later, more of it. Never over a request from Claude. */
 #dusk { position: fixed; inset: 0; z-index: 8; pointer-events: none; background: #1c0b00; opacity: 0; transition: opacity 1.5s; } .night #dusk { opacity: .2; } .late #dusk { opacity: .42; } .asking #dusk { opacity: 0; }
 /* The 20-second eye break: nothing else on the screen, then one bright flash you notice with your eyes closed. */
@@ -160,7 +164,7 @@ header .round { background: var(--fill); } header .i { width: 21px; height: 21px
 #play-b.grid .i { width: 66px; height: 66px; padding: 19px; border-radius: 50%; background: var(--fill); stroke-width: 1.7; box-shadow: inset 0 1px 1px -.5px rgb(255 255 255 / .5); }
 #play-b.grid .big { font-size: 26px; font-weight: 600; justify-content: center; border-radius: 28px; background: var(--fill); } #play-b.grid .hand { font-size: 60px; justify-content: center; min-height: 130px; border-radius: 34px; background: var(--fill); } #play-b.grid .on .i { background: #fff; color: #1b2233; }
 #play-b.grid .hold { width: 100%; min-height: 50px; flex-direction: row; justify-content: center; border-radius: 99px; background: linear-gradient(var(--red), var(--red)) 0 / 0 100% no-repeat, var(--fill); font-weight: 600; font-size: 17px; touch-action: none; transition: background-size .2s; } #play-b.grid .hold .i { width: 22px; height: 22px; padding: 0; background: none; box-shadow: none; } #play-b.grid .hold:active { background-size: 100% 100%; transition: background-size .8s linear; transform: none; opacity: 1; }
-#play-b.one { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; border-radius: 18px; scrollbar-width: none; } #play-b.one > * { flex: none; } #play-b.one > .text { padding: 0 6px; } /* clear of the round corner */
+#play-b.one { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; border-radius: 18px; scrollbar-width: none; } #play-b.one > * { flex: none; } #play-b.one > :is(.text, .who) { padding: 0 6px; } /* clear of the round corner */
 input { width: 100%; min-height: 50px; border-radius: 16px; border: 0; background: var(--well); color: var(--ink); font: 400 18px -apple-system, system-ui, sans-serif; padding: 0 16px; -webkit-user-select: text; user-select: text; outline-offset: -3px !important; } input::placeholder { color: var(--dim); }
 .line { display: flex; gap: 10px; } .line .go { flex: 0 0 84px; } .wrong { font-size: 16px; font-weight: 600; padding: 0 6px; } .wrong::before { content: "!"; display: inline-grid; place-items: center; width: 20px; height: 20px; margin-right: 8px; border-radius: 50%; background: var(--amber); color: #1c1000; font-size: 14px; font-weight: 800; }
 .list { background: var(--well); border-radius: 20px; padding: 0 16px; }
@@ -186,6 +190,14 @@ select { min-height: 44px; border: 0; border-radius: 99px; background: var(--fil
 .days { width: 100%; border-collapse: collapse; background: var(--well); border-radius: 20px; font-size: 15px; font-variant-numeric: tabular-nums; } .days :is(th, td) { padding: 9px 4px; text-align: right; font-weight: 500; } .days :is(th, td):first-child { text-align: left; padding-left: 16px; font-weight: 600; } .days :is(th, td):last-child { padding-right: 16px; } .days th { font-size: 13px; font-weight: 600; color: var(--dim); } .days tr + tr { border-top: 1px solid var(--line); }
 .list button.item { width: 100%; text-align: left; } .list em { font-style: normal; font-size: 15px; color: var(--dim); }
 .late:not(.asking) .go { background: #8a5426; } /* No bright blue at bedtime. */
+
+/* Mind: faces, skies, people to call */
+.sense .ring { --c: var(--tone); } .sense.none circle + circle { opacity: 0; }
+#card .face { flex: 1; min-height: 72px; padding: 8px 2px 7px; border-radius: 22px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; font-size: 14px; } #card .face .i { width: 28px; height: 28px; stroke-width: 1.8; } #card .face ~ :not(.face) { flex: 0 0 66px; min-height: 72px; padding: 0; border-radius: 22px; background: none; color: var(--dim); font-size: 15px; }
+.skies { flex: none; display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; } .skies span { text-align: center; font-size: 13px; font-weight: 600; color: var(--dim); } .skies button { min-height: 44px; border-radius: 14px; background: var(--well); color: var(--dim); font-size: 14px; display: grid; place-items: center; } .skies .i { width: 27px; height: 27px; color: #fff; } .skies [aria-pressed=true] { box-shadow: inset 0 0 0 2px #fff; }
+.skies .m1 { background: linear-gradient(#2c3348, #4a5268); } .skies .m2 { background: linear-gradient(#3f5674, #66809c); } .skies .m3 { background: linear-gradient(#5d7896, #8ea5ba); } .skies .m4 { background: linear-gradient(#2f78c4, #7db4e4); } .skies .m5 { background: linear-gradient(#0f6fd6, #58b2f5); }
+.sky-day { position: static; min-height: 44px; } .sky-day p { flex: 1; font-size: 18px; font-weight: 600; line-height: 1.25; padding-left: 6px; } .sky-day .pill { flex: none; }
+.call { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 8px 12px 8px 20px; border-radius: 24px; background: var(--well); color: inherit; text-decoration: none; } .call span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .call b { display: block; font-size: 18px; font-weight: 600; } .call small { font-size: 14px; color: var(--dim); } .call strong { font-size: 23px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; -webkit-user-select: text; user-select: text; } .call i { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: var(--green); color: #06210d; } .call .i { width: 23px; height: 23px; }
 
 /* Claude asks */
 #ask { gap: 14px; }
@@ -220,7 +232,8 @@ select { min-height: 44px; border: 0; border-radius: 99px; background: var(--fil
   #play-b.grid:has(.hold) button:not(.hold) { min-height: 82px; } #play-b.grid:has(.hold) button:not(.hold) .i { width: 52px; height: 52px; padding: 14px; }
   #pad button { height: 66px; } #pad { grid-template-columns: repeat(3, 66px); } #now { padding: 10px 16px; min-height: 0; } #cover { width: 190px; height: 190px; } #dial { width: 150px; } }
 @media (orientation: portrait) {
-  #play-b.many button { width: calc((100% - 12px) / 3); } .count { grid-template-columns: 112px 1fr; gap: 16px; } .count .ring, .count .ring svg { width: 112px; } .count .ring b { line-height: 112px; font-size: 46px; } .count h3 { font-size: 23px; } .week { gap: 4px; flex-wrap: wrap; } .week p { flex: 1 0 100%; text-align: left; } .one .btns, .med { flex-wrap: wrap; } .one .btns button { flex: 1 0 auto; } .med input:not([type=time]) { flex: 1 0 100%; } .med input[type=time] { flex: 1; } .med .go { flex: 0 0 110px; }
+  #card { flex-wrap: wrap; } #card button { flex: 1 0 auto; } #card .face { flex: 1 0 17%; } #card .face ~ :not(.face) { flex: 1 0 100%; min-height: 44px; }
+  #play-b.many button { width: calc((100% - 18px) / var(--up)); } .count { grid-template-columns: 112px 1fr; gap: 16px; } .count .ring, .count .ring svg { width: 112px; } .count .ring b { line-height: 112px; font-size: 46px; } .count h3 { font-size: 23px; } .week { gap: 4px; flex-wrap: wrap; } .week p { flex: 1 0 100%; text-align: left; } .one .btns, .med { flex-wrap: wrap; } .one .btns button { flex: 1 0 auto; } .med input:not([type=time]) { flex: 1 0 100%; } .med input[type=time] { flex: 1; } .med .go { flex: 0 0 110px; }
   .three { grid-template-columns: 1fr; } .three > div { display: grid; grid-template-columns: 1fr 170px; align-items: center; padding: 6px 8px 6px 16px; text-align: left; font-size: 17px; } .three span { font-size: 17px; } .three div div { margin: 0; text-align: center; }
   .shell, .flip .shell { flex-direction: column; gap: 0; } .page::before, #bot { flex: 0 0 47%; } .in, #side { margin-top: 0; min-height: 0; } #now { grid-template-columns: 1fr; gap: 14px; } #stats { justify-content: space-around; } .shell .top { flex-wrap: wrap; gap: 2px 12px; } .shell .top h1 { flex: 1; } .shell .top .hint { order: 3; flex: 1 0 100%; justify-content: flex-start; } #date span + span { display: none; }
   #cover { width: 130px; height: 130px; } #dial { width: 130px; } #song, #limits { gap: 18px; } #legend b { font-size: 32px; } #sources, #agenda { grid-template-columns: 1fr; } #agenda { overflow: auto; align-content: start; gap: 8px; }
@@ -351,7 +364,7 @@ function drawRows() {
 function mark() { for (const b of document.querySelectorAll('#rows [data-k]')) b.dataset.v ? b.setAttribute('aria-pressed', cfg[b.dataset.k] === b.dataset.v) : b.setAttribute('aria-checked', cfg[b.dataset.k] === 'on'); }
 // Plays every action in turn, so you can see them without waiting for the real thing.
 let tour = null, shown = null, scene = null;
-const TOUR = [['idle', 'Calm: nothing needs you'], ['work', 'Focused: Claude is writing code'], ['read', 'Reading: Claude is reading files'], ['search', 'Curious: Claude is looking things up'], ['think', 'Thinking: Claude is planning'], ['sit', 'You have worked long, so it sits down'], ['b-lean', 'Moving with you'], ['r-jack', 'A workout together'], ['med', 'Time for your medicine'], ['ask', 'Claude needs your OK'], ['impatient', 'Impatient: waiting over a minute'], ['question', 'Claude asked you a question'], ['quiet', 'Claude went quiet'], ['worried', 'Worried: an error'], ['dizzy', 'Dizzy: three errors in a row'], ['relieved', 'Relieved: it works again'], ['excited', 'Excited: a quick job is done'], ['proud', 'Proud: a long job is done'], ['surprised', 'Surprised: new mail!'], ['mail', 'Opening your new mail'], ['wake', 'Waking up: good morning'], ['charge', 'Powered up: the charger is in'], ['parcel', 'Caught it: a download is done'], ['trophy', 'Your code was merged'], ['helmet', 'Checks failed: time to fix'], ['guilty', 'Guilty: someone waits for your reply'], ['sweat', 'Sweating: laptop works very hard'], ['lowbatt', 'Weak: laptop battery is low'], ['yawn', 'Yawning: it is past midnight'], ['sleep', 'Sleeping: you are away'], ['welcome', 'Happy: you came back'], ['thirsty', 'Thirsty: water time'], ['shy', 'Shy: you petted me'], ['laugh', 'Laughing: that tickles'], ['annoyed', 'Annoyed: too much poking'], ['chat', 'WhatsApp message'], ['dance', 'Break time: dance!'], ['five', 'High five'], ['eat', 'Eating a battery snack'], ['meeting', 'Meeting soon'], ['brief', 'Morning brief'], ['tick', 'To-do done'], ['focus', 'Focus time'], ['hungry', 'Meal time'], ['hurry', 'The meal ends soon'], ['eyes', 'Rest your eyes'], ['stretch', 'Stretch time'], ['diary', 'End of the day'], ['bedtime', 'Bedtime'], ['answer', 'Claude answered'], ['press', 'Laptop button'], ['offline', 'Laptop is offline']];
+const TOUR = [['idle', 'Calm: nothing needs you'], ['work', 'Focused: Claude is writing code'], ['read', 'Reading: Claude is reading files'], ['search', 'Curious: Claude is looking things up'], ['think', 'Thinking: Claude is planning'], ['sit', 'You have worked long, so it sits down'], ['b-lean', 'Moving with you'], ['r-jack', 'A workout together'], ['med', 'Time for your medicine'], ['listen', 'Listening: how was your day?'], ['hug', 'A hug on a hard day'], ['keep', 'It keeps a worry until tomorrow'], ['stay', 'It just sits with you'], ['ask', 'Claude needs your OK'], ['impatient', 'Impatient: waiting over a minute'], ['question', 'Claude asked you a question'], ['quiet', 'Claude went quiet'], ['worried', 'Worried: an error'], ['dizzy', 'Dizzy: three errors in a row'], ['relieved', 'Relieved: it works again'], ['excited', 'Excited: a quick job is done'], ['proud', 'Proud: a long job is done'], ['surprised', 'Surprised: new mail!'], ['mail', 'Opening your new mail'], ['wake', 'Waking up: good morning'], ['charge', 'Powered up: the charger is in'], ['parcel', 'Caught it: a download is done'], ['trophy', 'Your code was merged'], ['helmet', 'Checks failed: time to fix'], ['guilty', 'Guilty: someone waits for your reply'], ['sweat', 'Sweating: laptop works very hard'], ['lowbatt', 'Weak: laptop battery is low'], ['yawn', 'Yawning: it is past midnight'], ['sleep', 'Sleeping: you are away'], ['welcome', 'Happy: you came back'], ['thirsty', 'Thirsty: water time'], ['shy', 'Shy: you petted me'], ['laugh', 'Laughing: that tickles'], ['annoyed', 'Annoyed: too much poking'], ['chat', 'WhatsApp message'], ['dance', 'Break time: dance!'], ['five', 'High five'], ['eat', 'Eating a battery snack'], ['meeting', 'Meeting soon'], ['brief', 'Morning brief'], ['tick', 'To-do done'], ['focus', 'Focus time'], ['hungry', 'Meal time'], ['hurry', 'The meal ends soon'], ['eyes', 'Rest your eyes'], ['stretch', 'Stretch time'], ['diary', 'End of the day'], ['bedtime', 'Bedtime'], ['answer', 'Claude answered'], ['press', 'Laptop button'], ['offline', 'Laptop is offline']];
 function playTour(i = 0) { tour = TOUR[i] || null; render(); if (tour) setTimeout(playTour, 4000, i + 1); }
 $('#rows').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -436,7 +449,7 @@ function turnPage(by) { const l = pages(), p = l[l.findIndex(p => nameOf(p) === 
 $('#pager').onclick = e => { const r = $('#pager').getBoundingClientRect(); turnPage(e.detail && e.clientX < r.x + r.width / 2 - 40 ? -1 : 1); };
 for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { touchedAt = Date.now(); backHome = false; }, true);
 addEventListener('keydown', e => { if (e.target.tagName !== 'INPUT' && /^Arrow(Left|Right)$/.test(e.key)) { e.preventDefault(); turnPage(e.key === 'ArrowLeft' ? -1 : 1); } });
-const openLink = link => link === 'mail' ? openMail() : link === 'todos' ? todos() : link === 'body' ? bodyPage() : link && goTo(link);
+const openLink = link => link === 'mail' ? openMail() : link === 'todos' ? todos() : link === 'body' ? bodyPage() : link === 'mind' ? mindPage() : link && goTo(link);
 $('#date').onclick = () => goTo('today');
 
 const typing = () => document.activeElement?.tagName === 'INPUT' || [...document.querySelectorAll('#play input')].some(i => i.value !== i.defaultValue && !$('#play').hidden);
@@ -604,6 +617,8 @@ function render() {
   if (Date.now() < pokeUntil) { say = pokeText; link = ''; }
   // Something urgent ends a game once. Anything you are typing is left alone.
   if (!now.urgent) brokeFor = ''; else if (card && brokeFor !== mood && scene && !typing()) { brokeFor = mood; return stopPlay(); }
+  // The dim clock ends for your medicine, and in the morning when you are back.
+  if (scene?.look === 'goodnight' && Date.now() - scene.at > 6e5) { const h = new Date().getHours(); if (card === 'med' || h >= 5 && h < 18 && (h >= 9 || st?.idle < 30)) return stopPlay(); }
   // Playing together pauses everything else.
   if (scene && !shown && !now.urgent) { ({ mood, say } = scene); card = scene.card ? 'own' : null; link = ''; quiet = false; }
   if (tour) [mood, say] = tour;
@@ -614,8 +629,8 @@ function render() {
   if (mood === 'eyes' && plain && !shown && !occupied()) eyeBreak(say);
   swap(() => {
     drawCard(tour || shown ? null : card, meal, med, now.key);
-    $('#say small').textContent = card === 'meal' && meal.stage === 'start' ? `Until ${timeOf(meal.to)}` : card && sayWhy ? 'Why?' : '';
-    $('#undo').hidden = !scene?.undo || !!shown; document.body.classList.toggle('undoing', !$('#undo').hidden); document.body.classList.toggle('breathing', scene?.mood === 'breathe' && !shown);
+    $('#say small').textContent = scene?.note && !shown ? scene.note : card === 'meal' && meal.stage === 'start' ? `Until ${timeOf(meal.to)}` : card && sayWhy ? 'Why?' : '';
+    $('#undo').hidden = !scene?.undo || !!shown; document.body.classList.toggle('undoing', !$('#undo').hidden); const look = !shown && (scene?.look || ''); for (const c of ['breathing', 'inhale', 'still', 'goodnight']) document.body.classList.toggle(c, !!look && look.split(' ').includes(c));
     document.body.classList.toggle('long', say.length > 74); document.body.classList.toggle('tip', mood === 'idle' && !scene); // A long message takes the rings' place.
     const s = $('#say span'); if (s.textContent !== say) { s.textContent = say; spring(s, { opacity: 0, transform: 'translateY(7px)' }, { opacity: 1, transform: 'none' }, 450); }
     drawClaude(say.length > 42 && innerHeight < 500 ? list.slice(0, 1) : list, list); // A two-line message needs the room.
@@ -628,7 +643,7 @@ function render() {
   drawToday(); drawMusic(); drawClaudePage(all); drawLinks(); drawSky();
 }
 // Tapping the words opens what they are about, or says why they are there.
-$('#say').onclick = () => { if (scene?.mood === 'breathe') return stopPlay(); if (reopenAsk()) return; if (st && !st.paired) return openPin(); if (sayLink) return openLink(sayLink); if (sayWhy) { pokeText = sayWhy; pokeUntil = Date.now() + 6000; render(); } };
+$('#say').onclick = () => { if (scene?.look) return stopPlay(); if (reopenAsk()) return; if (st && !st.paired) return openPin(); if (sayLink) return openLink(sayLink); if (sayWhy) { pokeText = sayWhy; pokeUntil = Date.now() + 6000; render(); } };
 $('#undo').onclick = () => scene?.undo?.();
 $('#claude').onclick = () => goTo($('#claude li').className ? 'claude' : 'today');
 // Three rings about you, always in the same place. Everything else has its own page or speaks up when it matters.
@@ -786,8 +801,9 @@ async function poll() {
 // ---- Playing together ----
 let sceneTimer = 0, turn = 0, snacks = [];
 const pause = ms => new Promise(r => setTimeout(r, ms));
-// card: its own buttons, [text, what it does, class].
-function perform(mood, say, ms, undo, card) { clearTimeout(sceneTimer); scene = { mood, say, undo, card }; if (ms) sceneTimer = setTimeout(() => { scene = null; render(); }, ms); render(); return ++turn; }
+// card: its own buttons, [text, what it does, class, picture].
+// more: note (small words under it) and look (a class for the whole screen).
+function perform(mood, say, ms, undo, card, more) { clearTimeout(sceneTimer); scene = { mood, say, undo, card, ...more }; if (ms) sceneTimer = setTimeout(() => { scene = null; render(); }, ms); render(); return ++turn; }
 function stopPlay() { turn++; clearTimeout(sceneTimer); scene = null; swap(() => { $('#play').hidden = $('#star').hidden = true; document.body.classList.remove('playing'); }); bot?.lungs(0); render(); }
 function note(f, at = 0, len = .22, vol = .16) {
   if (cfg.sound !== 'full' || audio?.state !== 'running') return; const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
@@ -806,12 +822,14 @@ async function joke() {
   const [ask, answer] = JOKES[n % JOKES.length], me = perform('think', ask); await pause(4500); if (me === turn) perform('laugh', answer, 5000);
 }
 function dance() { [0, 1, 2, 3, 4, 5].forEach(b => [523, 659, 784, 659].forEach((f, i) => note(f * [1, 1.122, .891][Math.floor(b / 2)], b * 2 + i * .5))); perform('dance', 'Dance break! Move with me', 12000); }
-async function breathe() {
-  if (here !== 'home') goTo('home'); // Only the robot and big words. A tap on the words stops it.
-  let me = perform('breathe', 'Slow breathing. Follow me');
-  await pause(1800);
-  for (let i = 0; i < 3; i++) for (const [say, to, ms] of [['Breathe in…', 1, 4000], ['Hold…', 1, 1500], ['And slowly out…', 0, 5000]]) { if (me !== turn) return; bot?.lungs(to); me = perform('breathe', say); await pause(ms); }
-  if (me === turn) perform('relieved', 'Nice. Feeling lighter?', 4500);
+// In for 4 seconds, out for 6. The circle and the robot lead; a tap on the words stops it. True when it was finished.
+async function breathe(min = 1, quietEnd) {
+  if (here !== 'home') goTo('home'); let me = perform('breathe', 'Breathe with me', 0, null, null, { look: 'breathing', note: 'Tap to stop' }); await pause(2200);
+  for (let i = 0; i < min * 6; i++) for (const [words, to, ms] of [['Breathe in', 1, 4000], ['Breathe out', 0, 6000]]) {
+    while (shown && me === turn) await pause(300); if (me !== turn) return false; bot?.lungs(to); sfx(to ? 'in' : 'out');
+    me = perform('breathe', words, 0, null, null, { look: to ? 'breathing inhale' : 'breathing', note: i ? min > 1 ? `${min - Math.floor(i / 6)} min left` : '' : 'Tap to stop' }); await pause(ms);
+  }
+  if (me !== turn) return false; felt({ did: 'calm', min }); if (!quietEnd) perform('relieved', 'Nice. Feeling lighter?', 4500); return true;
 }
 function five() { perform('five', 'High five! Tap me', 7000); }
 function slap() { note(880, 0, .12, .25); note(1320, .07, .2, .2); bot?.act('spin'); perform('excited', 'Yeah! High five!', 2600); }
@@ -822,11 +840,11 @@ function snack() {
 }
 function openPanel(title, back) { $('#play-t').textContent = title; $('#play-back').hidden = !back; $('#play-back').onclick = back; swap(() => { $('#play').hidden = false; document.body.classList.add('playing'); }); }
 function panel(title, buttons, back) {
-  openPanel(title, back); const n = buttons.length; $('#play-b').className = n > 8 ? 'grid many' : 'grid'; $('#play-b').style.setProperty('--cols', n === 4 ? 2 : n < 7 ? 3 : n < 9 ? 4 : 5); $('#play-b').replaceChildren(...buttons.map(([text, run, cls, pic]) => { const b = document.createElement('button'); b.textContent = text; b.insertAdjacentHTML('afterbegin', icon(pic || text)); b.className = cls || ''; b.onclick = run; return b; }));
+  openPanel(title, back); const n = buttons.length; $('#play-b').className = n > 8 ? 'grid many' : 'grid'; $('#play-b').style.setProperty('--up', n > 9 ? 4 : 3); $('#play-b').style.setProperty('--cols', n === 4 ? 2 : n < 7 ? 3 : n < 9 ? 4 : 5); $('#play-b').replaceChildren(...buttons.map(([text, run, cls, pic]) => { const b = document.createElement('button'); b.textContent = text; b.insertAdjacentHTML('afterbegin', icon(pic || text)); b.className = cls || ''; b.onclick = run; return b; }));
 }
 $('#play-x').onclick = stopPlay;
 const solo = f => () => { stopPlay(); f(); };
-function toys() { perform('welcome', "Let's play!", 4000); panel('Play', [['High five', solo(five)], ['Rock paper scissors', rps], ['Catch the star', star], ['Give a snack', solo(snack)], ['Tell a joke', solo(joke)], ['Dance', solo(dance)], ['Slow breathing', solo(breathe)]]); }
+function toys() { perform('welcome', "Let's play!", 4000); panel('Play', [['High five', solo(five)], ['Rock paper scissors', rps], ['Catch the star', star], ['Give a snack', solo(snack)], ['Tell a joke', solo(joke)], ['Dance', solo(dance)], ['Slow breathing', () => breathePage(toys)]]); }
 const score = { you: 0, me: 0 };
 function rps() {
   score.you = score.me = 0; perform('five', 'Pick one!');
@@ -861,7 +879,7 @@ function page(title, back, ...kids) { openPanel(title, back); $('#play-b').class
 function things() {
   if (!st?.paired) return openPin();
   perform('welcome', 'What do you need?', 2500);
-  panel('Menu', [['To-dos', todos], ['Body', bodyPage], ['Focus timer', focusPage], ['Ask me', askPage], ['Calendar', calendar], ['Mail', solo(openMail), '', 'mail'], ['Laptop', laptop], ['Outfits', shop], ['About me', about]]);
+  panel('Menu', [['To-dos', todos], ['Body', bodyPage], ['Mind', mindPage], ['Focus timer', focusPage], ['Ask me', askPage], ['Calendar', calendar], ['Mail', solo(openMail), '', 'mail'], ['Laptop', laptop], ['Outfits', shop], ['About me', about]]);
 }
 $('#menu').onclick = things;
 function todos() {
@@ -890,12 +908,15 @@ let waiting = [], flushing = false; try { waiting = JSON.parse(localStorage.body
 const keepWaiting = () => { try { localStorage.bodyWaiting = JSON.stringify(waiting); } catch {} };
 async function body(b) {
   b = { ...b, at: Date.now() }; const m = st?.body?.meds.find(x => x.id === b.id); if (m && b.did === 'took') m.taken = b.on === false ? '' : dayOf(b.at); if (m && b.did === 'medlater') m.later = b.at + 15 * 60e3;
-  let r; try { r = await send('/api/body', b); } catch { waiting = [...waiting, b].slice(-50); keepWaiting(); render(); return st?.body; }
-  if (!r.ok) { perform('worried', 'That was not saved. Try again', 4000); return null; } st.body = await r.json(); render(); return st.body;
+  return toLaptop('body', b);
+}
+async function toLaptop(to, b) {
+  let r; try { r = await send('/api/' + to, b); } catch { waiting = [...waiting, { ...b, to }].slice(-50); keepWaiting(); render(); return st?.[to]; }
+  if (!r.ok) { perform('worried', 'That was not saved. Try again', 4000); return null; } st[to] = await r.json(); render(); return st[to];
 }
 async function flushBody() {
   if (flushing || !waiting.length || !st?.paired) return; flushing = true;
-  try { while (waiting.length) { const r = await send('/api/body', waiting[0]); if (r.status >= 500) break; waiting.shift(); keepWaiting(); if (r.ok) st.body = await r.json(); } } catch {}
+  try { while (waiting.length) { const { to = 'body', ...b } = waiting[0], r = await send('/api/' + to, b); if (r.status >= 500) break; waiting.shift(); keepWaiting(); if (r.ok) st[to] = await r.json(); } } catch {}
   flushing = false; render();
 }
 const goodDays = (v = st?.body) => (v?.done || 0) + (v?.rests || 0), weekWords = v => v.goal ? `${goodDays(v)} of ${v.goal} this week` : goodDays(v) ? `${goodDays(v)} this week` : 'Nothing yet this week';
@@ -973,6 +994,98 @@ function bodyPlan() {
   const [goal, a] = pickRow('Workouts a week', v.goal, [[0, 'No goal'], ...[1, 2, 3, 4, 5, 6, 7].map(n => [n, n])]), [coffee, b] = pickRow('No coffee after', v.coffee, [['', 'No limit'], ...half]), [travel, c] = pickRow('Way to the gym', v.travel, [[0, 'At home'], ...[5, 10, 15, 20, 30, 45, 60].map(n => [n, `${n} min`])]);
   page('My plan', bodyPage, el('div', { className: 'list' }, a, b, c), el('p', { className: 'who', textContent: 'A rest day you mark counts too. Gym times come from your calendar.' }), btn('Save', async () => { if (await body({ did: 'plan', goal: +goal.value, coffee: coffee.value, travel: +travel.value })) { stopPlay(); perform('shy', "Got it. I'll remember that", 3500); } }, 'go'));
 }
+// ---- Mind: how the day felt, slow breathing, quiet time, worries, good things, someone to talk to. No AI sees any of it. ----
+const FEEL = ['', 'Awful', 'Low', 'Okay', 'Good', 'Great'], SKIES = ['', 'w-storm', 'w-rain', 'w-clouds', 'w-part', 'w-clear'], INDIA = /Kolkata|Calcutta/.test(Intl.DateTimeFormat().resolvedOptions().timeZone);
+const felt = b => { if (b.did === 'mood' || b.did === 'skip') Object.assign(st?.feel || {}, { asked: true }); return toLaptop('feel', { ...b, at: Date.now() }); };
+// Words that must not wait until tomorrow. It only opens the page with people to call; nothing is sent anywhere.
+const URGENT = /\b(suicid\w*|kill(ing)? my ?self|end(ing)? (it all|my life)|(want|wanna|wish|better)\b.{0,14}\b(die|dead)|don'?t want to (live|be here|wake up)|(hurt|harm|cut)(ting|ing)? my ?self|self.?harm|no reason to live|(chani|chachi|chacchi)po\w*)\b|చనిపో|చచ్చిపో|ఆత్మహత్య/i;
+const dayName = day => { const [y, m, d] = day.split('-').map(Number), t = new Date(y, m - 1, d), ago = Math.round((new Date(st.feel.today.split('-')[0], st.feel.today.split('-')[1] - 1, st.feel.today.split('-')[2]) - t) / 864e5); return ago === 0 ? 'today' : ago === 1 ? 'yesterday' : ago < 7 ? `on ${t.toLocaleDateString('en-IN', { weekday: 'long' })}` : `on ${t.toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })}`; };
+const short = (t, n) => { const a = [...t]; return a.length > n ? a.slice(0, n - 1).join('').trim() + '…' : t; }, close = (mood, words, ms = 5000, undo) => { stopPlay(); perform(mood, words, ms, undo); };
+const needFeel = () => { if (!st?.paired) return void openPin(); if (!st.feel) return void perform('worried', 'I need your laptop for this', 3500); return st.feel; };
+function mindPage() {
+  if (!needFeel()) return;
+  panel('Mind', [['How was today', () => { stopPlay(); perform('listen', new Date().getHours() < 17 && new Date().getHours() >= 5 ? 'How is today going?' : 'How was today?', 60000, null, [...faces(), ['Close', stopPlay]]); }], ['Breathe', () => breathePage(mindPage)], ['I need a minute', solo(() => still(10))], ['Stay with me', solo(() => still(30))], ['5 4 3 2 1', ground], ['Put it down', () => worryPage()], ['Good things', goodPage], ['My month', () => monthPage()], ['Talk to someone', () => talkPage()]], things);
+}
+const breathePage = back => panel('Breathe for how long?', [1, 3, 5].map(m => [`${m} min`, solo(() => breathe(m)), 'big']), back);
+const faces = () => [1, 2, 3, 4, 5].map(n => [FEEL[n], () => rate(n), '', 'mood-' + n]);
+async function rate(n) {
+  const F = await felt({ did: 'mood', n }) || {}, undo = () => { felt({ did: 'mood', n: 0 }); perform('idle', 'Okay, taken back', 2500); };
+  if (n > 2) { const words = ['', '', '', 'Okay is fine too', "I'm glad", 'Wonderful!'][n]; return F.good ? perform('relieved', words, 5000, undo) : perform(n === 5 ? 'laugh' : 'relieved', `${words}. One good thing from today?`, 60000, null, [['Write it down', goodPage, 'go'], ['Not now', () => perform('shy', 'Okay. See you tomorrow', 3500)]]); }
+  // A hard day: something good you wrote before, or a person when many days were hard.
+  const old = (F.goods || []).filter(g => g.day !== F.today).at(-1), words = F.heavy ? 'It has been hard for some days. Talking to someone can really help' : `${n === 1 ? "I'm sorry it was so hard" : 'Some days are heavy'}. ${old ? `You wrote ${dayName(old.day)}: “${short(old.text, 46)}”` : "I'm here with you"}`;
+  perform('hug', words, 120000, null, [['Breathe', () => breathe(1), F.heavy ? '' : 'go'], ['Stay with me', () => still(30)], ['Talk to someone', () => talkPage(), F.heavy ? 'go' : '']]);
+}
+// Quiet: 10 minutes for you, or it just sits here. Claude asks on the laptop instead, and no reminder comes. A tap on the words ends it.
+async function still(min) {
+  if (here !== 'home') goTo('home'); felt({ did: 'quiet', min }); const until = Date.now() + min * 60e3, o = { look: 'breathing still', note: 'Tap when you are ready' };
+  let words = min > 10 ? "I'm here. You don't have to talk" : 'Ten quiet minutes. I hold everything', me = perform('stay', words, 0, null, null, o); const calmBy = Date.now() + 9000;
+  while (me === turn && Date.now() < until) { const left = Math.ceil((until - Date.now()) / 60e3), now = min > 10 ? "I'm here" : `${left} quiet minute${left === 1 ? '' : 's'} left`; if (now !== words && Date.now() > calmBy) me = perform('stay', words = now, 0, null, null, o); await pause(250); }
+  if (Date.now() < until) felt({ did: 'quiet', min: 0 }); if (me === turn || !scene) perform('relieved', 'Take it slowly. I am with you', 5000);
+}
+// Five things you see, four you hear, and so on. Every tap fills the ring.
+function ground() {
+  const STEPS = [['g-see', 'things you see', 'Look around slowly'], ['g-hear', 'sounds you hear', 'Near or far away'], ['g-feel', 'things you can touch', 'The desk, your sleeve'], ['g-smell', 'things you smell', 'Or a smell that you like'], ['g-taste', 'thing you taste', 'A sip of water works']];
+  const dial = document.querySelector('.ring svg').cloneNode(true), n = el('b'), title = el('h3'), how = el('p'), box = el('div', { className: 'count sense' }, el('div', { className: 'ring', ariaHidden: 'true' }, dial, n), el('div', { ariaLive: 'polite' }, title, how)); let i = 0, left = 5;
+  const show = () => { const all = 5 - i; box.classList.toggle('none', left === all); n.textContent = left; title.textContent = `${all} ${STEPS[i][1]}`; how.textContent = STEPS[i][2]; dial.lastElementChild.setAttribute('stroke-dasharray', `${(all - left) / all * 100} 200`); };
+  page('5 4 3 2 1', mindPage, box, el('div', { className: 'btns' }, btn('Stop', stopPlay), btn('Found one', () => {
+    note(523 + i * 60, 0, .3, .1); if (--left) return show(); if (++i < 5) { left = 5 - i; perform(STEPS[i][0], `${i + 1} of 5`, 180000); return show(); }
+    close('hug', 'You are here, and that is enough', 6000); felt({ did: 'calm', min: 2 });
+  }, 'go'))); perform(STEPS[0][0], '1 of 5', 180000); show();
+}
+// One line to write, and what is kept below it.
+function writePage(title, back, hint, button, save, empty, list, ...more) {
+  const box = el('input', { placeholder: hint, maxLength: 140, enterKeyHint: 'done' }), error = wrong(''), go = async () => { const text = box.value.trim(); if (!text) { error.textContent = 'Write a few words first'; error.hidden = false; return; } box.value = ''; box.blur(); await save(text); };
+  box.onkeydown = e => { if (e.key === 'Enter') go(); }; page(title, back, el('div', { className: 'line' }, box, btn(button, go, 'go')), error, list.length ? el('div', { className: 'list' }, ...list) : el('p', { className: 'who', textContent: empty }), ...more);
+}
+function worryPage(then) {
+  const F = needFeel(); if (!F) return; const back = then ? null : mindPage, again = () => worryPage(then);
+  const drop = async w => { if (await felt({ did: 'letgo', id: w.id })) again(); };
+  writePage('Put it down', back, 'What is on your mind?', 'Leave it', async text => {
+    if (F.worries.length >= 20) return perform('worried', 'I hold 20 already. Let one go first', 4000);
+    const v = await felt({ did: 'worry', text }); if (!v) return; if (URGENT.test(text)) return talkPage(true); if (then) return then(true);
+    const id = v.worries?.at(-1)?.id; close('keep', "I've got it. It can wait until tomorrow", 7000, () => { felt({ did: 'letgo', id }); perform('idle', 'Okay, taken back', 2500); });
+  }, 'I keep it, and ask you about it tomorrow. Not tonight.', F.worries.map(w => el('div', {}, el('span', { textContent: w.text }), ibtn('To-dos', `Make a to-do: ${w.text}`, async () => { if (await life({ did: 'todo', text: w.text.slice(0, 120) })) { perform('tick', 'It is on your list now', 3000); drop(w); } }), ibtn('check', `Let it go: ${w.text}`, () => { perform('relieved', 'Gone. One less to carry', 3000); drop(w); }))),
+  ...(then ? [btn('Nothing more', () => then())] : F.due ? [btn('Keep until tomorrow', async () => { await felt({ did: 'keep' }); close('keep', 'Okay. I keep it for you', 4000); })] : F.worries.length ? [el('p', { className: 'who', textContent: 'The list makes it a to-do. The tick lets it go.' })] : []));
+}
+function goodPage() {
+  const F = needFeel(); if (!F) return;
+  writePage('Good things', mindPage, 'One good thing from today', 'Keep it', async text => { if (URGENT.test(text)) return talkPage(true); if (await felt({ did: 'good', text })) close('hug', 'Kept. I bring it back on a hard day', 5000); }, 'Small things count: a good tea, a kind word, a bug you fixed.',
+    [...F.goods].reverse().map(g => el('div', {}, el('span', { textContent: g.text }), el('em', { textContent: dayName(g.day).replace(/^on /, '').replace(/^./, c => c.toUpperCase()) }), ibtn('trash', `Remove: ${g.text}`, async () => { if (await felt({ did: 'ungood', id: g.id })) goodPage(); }))));
+}
+// Five weeks of small skies, this week on top, Monday first. No score and no streak.
+const LINKS = { sleep: 'Days after seven hours of sleep felt better', move: 'Days when you moved more felt better', water: 'Days with enough water felt better', sport: 'Days with sport felt better', calm: 'Days with slow breathing felt better' };
+function monthPage(open) {
+  const F = needFeel(); if (!F) return; const now = Date.now(), gone = (new Date(now - 5 * 3600e3).getDay() + 6) % 7, words = el('p', { ariaLive: 'polite' }), change = btn('Change', () => {}, 'pill'), info = el('div', { className: 'foot sky-day' }, words, change); let old = null;
+  const pick = (b, day, n) => { old?.removeAttribute('aria-pressed'); (old = b).setAttribute('aria-pressed', true); const good = F.goods.find(g => g.day === day); words.textContent = `${dayName(day).replace(/^on /, '').replace(/^./, c => c.toUpperCase())}: ${FEEL[n] || 'no answer'}${good ? `. “${short(good.text, 60)}”` : ''}`; change.onclick = () => panel(`How was ${dayName(day).replace(/^on /, '')}?`, [...[1, 2, 3, 4, 5].map(k => [FEEL[k], k, 'mood-' + k]), ['No answer', 0, 'close']].map(([t, k, pic]) => [t, async () => { await felt({ did: 'mood', n: k, day }); monthPage(day); }, '', pic]), () => monthPage(day)); };
+  let first; const cells = Array.from({ length: 35 }, (_, i) => { const ago = gone + 7 * Math.floor(i / 7) - i % 7; if (ago < 0) return el('i'); const day = dayOf(now - ago * 864e5), n = F.moods[day] || 0, b = el('button', { className: 'm' + n, innerHTML: n ? icon(SKIES[n]) : '', ariaLabel: `${dayName(day)}: ${FEEL[n] || 'no answer'}` }); if (!n) b.textContent = day.split('-')[2]; b.onclick = () => pick(b, day, n); if (day === (open || F.today)) first = [b, day, n]; return b; });
+  page('My month', mindPage, info, el('div', { className: 'skies' }, ...[...'MTWTFSS'].map(t => el('span', { textContent: t, ariaHidden: 'true' })), ...cells), el('p', { className: 'text', textContent: F.links.length ? F.links.map(k => LINKS[k]).join('. ') + '.' : F.count < 14 ? `After ${14 - F.count} more answers I can say what goes with your better days.` : 'No clear pattern in your days so far.' }), ...(F.links.length ? [el('p', { className: 'who', textContent: 'A hint from your own taps, not proof.' })] : []), btn('Delete all of it', () => page('Delete all of it?', () => monthPage(), el('p', { className: 'text', textContent: 'Your answers, good things and worries go away for good. The people to call stay.' }), el('div', { className: 'btns' }, btn('Keep it', () => monthPage()), btn('Delete', async () => { if (await felt({ did: 'forget' })) close('relieved', 'Gone. A clean page', 4000); })))));
+  if (first) pick(...first);
+}
+// A person you trust, and a number that is always open. Suggested for India: Tele MANAS, the free line of the Ministry of Health.
+function talkPage(now) {
+  const F = needFeel(); if (!F) return; const help = F.help.phone ? F.help : INDIA ? { name: 'Tele MANAS', phone: '14416', note: 'Free, day and night' } : null;
+  const row = c => el('a', { href: 'tel:' + c.phone.replace(/[^\d+]/g, ''), className: 'call', ariaLabel: `Call ${c.name || c.phone}` }, el('span', {}, el('b', { textContent: c.name || 'Help line' }), el('small', { textContent: c.note || '' })), el('strong', { textContent: c.phone }), el('i', { innerHTML: icon('phone-call') }));
+  page(now ? 'Please talk to someone now' : 'Talk to someone', mindPage, ...(now ? [el('p', { className: 'text', textContent: 'You do not have to carry this alone.' })] : []), ...(F.person.phone ? [row(F.person)] : []), ...(help ? [row(help)] : []), ...(!F.person.phone || !help ? [btn(F.person.phone ? 'Add a help number' : 'Add a person you trust', people)] : []),
+    el('p', { className: 'who', textContent: `In danger right now? Call ${INDIA ? '112' : 'your emergency number'}. No SIM in this phone? Dial it on the one you carry.` }), ...(F.person.phone && help && !now ? [btn('Change the numbers', people)] : []));
+  perform(now ? 'hug' : 'listen', now ? 'I am here with you' : 'A voice helps', now ? 120000 : 8000);
+}
+function people() {
+  const F = st.feel, error = wrong(''), f = {}, row = (k, label, value, o) => el('label', {}, el('span', { textContent: label }), f[k] = el('input', { value, ...o }));
+  page('People to call', () => talkPage(), el('div', { className: 'list' }, row('a', 'A person you trust', F.person.name, { maxLength: 40, placeholder: 'Name' }), row('b', 'Their number', F.person.phone, { type: 'tel', maxLength: 24, placeholder: 'Number' }), row('c', 'Help line', F.help.name, { maxLength: 40, placeholder: INDIA ? 'Tele MANAS' : 'Name' }), row('d', 'Its number', F.help.phone, { type: 'tel', maxLength: 24, placeholder: INDIA ? '14416' : 'Number' })), error,
+    btn('Save', async () => { for (const k of ['b', 'd']) if (f[k].value.trim() && !/^\+?[\d ()-]{3,}$/.test(f[k].value.trim())) { error.textContent = 'A number has only digits, spaces and +'; error.hidden = false; return; } if (await felt({ did: 'person', name: f.a.value, phone: f.b.value }) && await felt({ did: 'help', name: f.c.value, phone: f.d.value })) { for (const i of Object.values(f)) i.value = i.defaultValue; talkPage(); } }, 'go'));
+}
+// Bedtime: one minute of breathing, a place for a worry, the first thing tomorrow and nothing else, then a dim clock.
+async function windDown() {
+  life({ did: 'ok' }); if (!await breathe(1, true)) return; const left = perform('keep', 'Anything on your mind for tomorrow?', 60000, null, [['Leave it with me', () => worryPage(tomorrow), 'go'], ['Nothing', () => tomorrow()]]);
+  await pause(60000); if (left === turn) tomorrow();
+}
+async function tomorrow(kept) {
+  stopPlay(); const E = st?.events, now = Date.now(), day = dayOf(now), first = E?.state === 'on' && E.items.filter(e => !e.allDay && e.start > now && dayOf(e.start) !== day).sort((a, b) => a.start - b.start)[0];
+  const me = perform('bedtime', `${kept ? "I've got it. " : ''}${first ? `Tomorrow starts with ${short(first.title, 34)} at ${timeOf(first.start)}. Nothing before that` : E?.state === 'on' ? 'Nothing is planned for tomorrow morning. Sleep well' : 'Tomorrow can wait. Sleep well'}`, 0, null, [['Good night', goodNight, 'go']]);
+  await pause(45000); if (me === turn) goodNight();
+}
+function goodNight() { if (here !== 'home') goTo('home'); perform('sleep', `Good night${st?.life?.me?.name ? ', ' + short(st.life.me.name, 20) : ''}`, 0, null, null, { look: 'goodnight', at: Date.now() }); }
+addEventListener('pointerdown', () => { if (scene?.look === 'goodnight') setTimeout(stopPlay, 0); }, true);
 // The brain on the laptop does the work (brain.js). This page only shows it: each step as it happens, a Yes or No when it asks, then the answer.
 let asking = 0;
 const BY = { laptop: 'Done on your laptop, no AI needed', claude: 'Answered by Claude' };
@@ -1025,7 +1138,7 @@ function birthday(now) {
   const month = list('Month', Array.from({ length: 12 }, (_, i) => new Date(2024, i, 1).toLocaleDateString('en-IN', { month: 'long' })), m), day = list('Day', Array.from({ length: 31 }, (_, i) => i + 1), d);
   return { box: el('div', { className: 'pair' }, day, month), value: () => month.value && day.value ? `${month.value}-${day.value}` : '' };
 }
-const HELP = { sleep: 'Sleeping well', move: 'Moving more', water: 'Drinking water', focus: 'Study and to-dos', mail: 'Mail I must answer' };
+const HELP = { sleep: 'Sleeping well', move: 'Moving more', mind: 'A calmer mind', water: 'Drinking water', focus: 'Study and to-dos', mail: 'Mail I must answer' };
 function helpWith(now) {
   const on = new Set(now); return { value: () => [...on], box: el('div', { className: 'chips' }, ...Object.entries(HELP).map(([k, t]) => { const b = btn(t, () => { on.delete(k) || on.add(k); b.setAttribute('aria-pressed', on.has(k)); }, 'pill'); b.setAttribute('aria-pressed', on.has(k)); return b; })) };
 }
@@ -1049,7 +1162,7 @@ function helpPage() {
 }
 
 // ---- Its voice. iPhones need one touch first, and it stays silent unless switched on. ----
-const ALOUD = new Set(['wake', 'meeting', 'ask', 'impatient', 'question', 'proud', 'excited', 'mail', 'chat', 'thirsty', 'brief', 'hungry', 'hurry', 'stretch', 'eyes', 'sit', 'med', 'dance', 'diary', 'bedtime', 'lowbatt', 'welcome']);
+const ALOUD = new Set(['wake', 'meeting', 'ask', 'impatient', 'question', 'proud', 'excited', 'mail', 'chat', 'thirsty', 'brief', 'hungry', 'hurry', 'stretch', 'eyes', 'sit', 'med', 'listen', 'dance', 'diary', 'bedtime', 'lowbatt', 'welcome']);
 let spoken = '';
 function say(text) {
   if (cfg.voice !== 'on' || !window.speechSynthesis || !text) return; speechSynthesis.cancel();
@@ -1073,10 +1186,13 @@ function drawCard(card, meal, med, sport) {
     : card === 'med' ? [['Taken', () => { body({ did: 'took', id: med.id }); perform('relieved', 'Good. See you at the next one', 6000, () => { body({ did: 'took', id: med.id, on: false }); perform('idle', 'Okay, taken back', 2500); }); }, 'go'], ['15m later', () => { body({ did: 'medlater', id: med.id }); perform('idle', "Okay, I'll ask again in 15 minutes", 3500); }]]
     : card === 'gym' ? [["I'm going", () => { body({ did: 'event', id: sport, how: 'going' }); perform('welcome', 'Have a good one! I will be here', 4000); }, 'go'], ['Not today', () => { body({ did: 'event', id: sport, how: 'no' }); perform('shy', 'Okay. Rest counts too', 3500); }]]
     : card === 'gymdone' ? [['Done', 'done', 'go'], ['Short one', 'short'], ['Missed it', 'missed']].map(([t, how, cls]) => [t, async () => { const was = goodDays(), v = await body({ did: 'event', id: sport, how }); if (v) how === 'missed' ? perform('shy', 'That happens. Next time', 3500) : cheer(was, how === 'short' ? 'Short still counts.' : 'Strong!'); }, cls])
+    : card === 'mood' ? [...faces(), ['Skip', () => { felt({ did: 'skip' }); perform('idle', 'Okay. Not today', 3000); }]]
+    : card === 'worry' ? [['Look now', () => worryPage(), 'go'], ['Keep until tomorrow', () => { felt({ did: 'keep' }); perform('keep', 'Okay. I keep it for you', 3500); }]]
+    : card === 'nudge' && st.life?.nudge === 'bed' ? [['Wind down with me', windDown, 'go'], ['15 more minutes', () => { life({ did: 'bedlater' }); perform('bedtime', "Okay. I'll come back in 15 minutes", 4000); }]]
     : card === 'nudge' && st.life?.nudge === 'stretch' ? [['Move with me', () => routine('quick'), 'go'], ['Not now', () => { life({ did: 'skip' }); perform('idle', 'Okay, not now', 3000); }]]
     : card === 'nudge' ? [['Okay', () => { life({ did: 'ok' }); perform('welcome', 'Good! I like that', 3000); }, 'go'], ...(st.life?.nudge === 'brief' ? [['My to-dos', () => { life({ did: 'ok' }); todos(); }]] : [])]
     : [...(st.body?.sick ? [] : [['Move', () => routine('quick'), 'go']]), ['Breathe', () => { care('rested'); breathe(); }, st.body?.sick ? 'go' : ''], ['Play', () => { care('rested'); toys(); }], ['Not now', () => { care('notnow'); perform('idle', 'Okay, no break now', 4000); }]];
-  el.replaceChildren(...set.map(([text, run, cls]) => { const b = document.createElement('button'); b.textContent = text; b.className = cls || ''; b.onclick = run; return b; }));
+  el.replaceChildren(...set.map(([text, run, cls, pic]) => { const b = document.createElement('button'); b.innerHTML = icon(pic); b.append(text); b.className = (cls || '') + (pic ? ' face' : ''); b.onclick = run; return b; }));
   if (!scene) bot?.act('peek'); // It leans over to see what came in.
 }
 function mealButtons({ id, stage }) {

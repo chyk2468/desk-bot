@@ -309,6 +309,16 @@ export function createBot(canvas) {
     'r-punch': move(t => { const w = wave(t, 1.3), a = up(w), b = up(-w); return { yaw: .65, ty: (b - a) * -.3, ax: -.95 - .5 * a, bx: -.95 - .5 * b, ae: -1.7 + 1.6 * a, be: -1.7 + 1.6 * b, ao: -.05, bo: -.05, y: abs(w) * .03 }; }, { ...SPORT, mouth: 'open', grip: () => -1.7 }),
     // You have worked long: it sits down and waits for you to do the same.
     sit: { light: '#ff9f5a', eye: 'half', mouth: 'smile', float: ['puff'], pose: t => ({ ...FLOOR, yaw: .2, tx: -.08 + sin(t * 1.2) * .02, ax: -.35, bx: -.35, ao: .3, bo: .3, hx: .1 + beat(t, 6, 1.6) * .12, hz: sin(t * .7) * .1 }) },
+    // For the mind: it sits with you, listens, takes a worry and keeps it, and looks for the five senses.
+    stay: { light: '#ffb98a', eye: t => t % 9 < 6.5 ? 'half' : 'closed', mouth: 'smile', dim: .72, pose: t => { const k = .5 - cos(t / 10 * PI * 2) / 2; return { ...FLOOR, yaw: .25, tx: -.04 - k * .05, sq: -.03 * k, sh: .05 * k, ax: -.5, bx: -.5, ae: -.35, be: -.35, ao: .22, bo: .22, hx: .08 - k * .05, hz: .07 + sin(t * .25) * .06, hy: .12 }; } },
+    listen: { light: '#ff8fa8', eye: t => t % 6 < 4.4 ? 'open' : 'happy', mouth: 'smile', brow: 'up', blush: 1, pose: t => ({ yaw: .12, hz: .2 + sin(t * .8) * .05, hx: .04 + beat(t, 6, 1.4) * .1, hy: .1, ax: -1.05, ae: -1.5, ao: -.35, bx: -1.05, be: -1.5, bo: -.35, y: sin(t * 1.2) * .012 }) },
+    hug: { light: '#ff8fa8', eye: t => t < 1 ? 'happy' : 'closed', mouth: 'smile', blush: 2, float: ['heart', 'heart'], pose: t => { const k = ease(seg(t, .5, 1.6)); return { yaw: .08, ax: -1.15 - .15 * k, bx: -1.15 - .15 * k, ae: -.25 - 1.25 * k, be: -.25 - 1.25 * k, ao: .75 - 1.2 * k, bo: .75 - 1.2 * k, hx: .05 + .14 * k, hz: .1 * k + sin(t * 1.1) * .06 * k, tz: sin(t * 1.1) * .035 * k, sh: .08 * k }; } },
+    keep: { light: '#ffb98a', eye: t => t % 7 < 5 ? 'happy' : 'closed', mouth: 'smile', blush: 1, props: ['parcel'], pose: t => ({ yaw: .12, ax: -.95, ae: -.5, ao: .02, bx: -.95, be: -.5, bo: .02, tx: -.05, hx: .16, hz: .1 + sin(t * .9) * .05, tz: sin(t * .9) * .03 }) },
+    'g-see': move(t => ({ bx: -1.95, be: -1.35, bo: -.45, hy: wave(t, 8) * .55, yaw: wave(t, 8) * .25, tx: .06 }), { light: '#64d2ff', eye: 'round', brow: 'up' }),
+    'g-hear': move(t => ({ bo: 1.35, bz: 2.05, bx: -.35, be: -.3, hz: -.22, hy: -.3 + wave(t, 7) * .12, tz: -.06 }), { light: '#bf8cff', eye: t => t % 6 < 3.6 ? 'side' : 'closed' }),
+    'g-feel': move(t => ({ yaw: .1, ax: -.95, ae: -.8, ao: -.35, bx: -.95 + wave(t, 2.6) * .1, be: -.95, bo: -.4 + wave(t, 2.6) * .1, hx: .26 }), { grip: t => -.3 + wave(t, 2.6) * .3 }),
+    'g-smell': move(t => { const k = hold(t, 6); return { hx: -.2 * k, sq: -.05 * k, sh: .1 * k, ax: -.35, bx: -.35, ao: .3 + .15 * k, bo: .3 + .15 * k }; }, { light: '#30d158', eye: 'closed', blush: 1, float: ['puff'] }),
+    'g-taste': { like: 'eat' },
     med: { like: 'thirsty', light: '#ff8fa8', eye: 'round', mouth: 'smile' },
     idle: { light: '#dfe9ff', eye: 'open', mouth: 'smile', pose: t => {
       const wave = beat(t + 2, 17, 2.6), stretch = beat(t + 9, 29, 3);

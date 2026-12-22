@@ -76,6 +76,6 @@ module.exports = function createCare(file) {
     else return false;
     save(); view = { ...view, ...self(), drinks: d.drinks, thirsty: !!d.dueAt, rest: d.breakAt ? d.why : '' }; return true;
   }
-  return { tick, act, view: () => view, save };
+  return { tick, act, view: () => view, save, past: () => d.past || [] };
 };
 module.exports.dayOf = day;

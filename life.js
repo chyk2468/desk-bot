@@ -8,7 +8,7 @@ const FESTIVALS = { '1-1': 'newyear', '1-14': 'kite', '1-15': 'kite', '1-26': 'f
 const DIWALI = ['2027-10-29', '2028-10-17', '2029-11-5'];
 // The flag days are India's own.
 if (!/Kolkata|Calcutta/.test(Intl.DateTimeFormat().resolvedOptions().timeZone)) { delete FESTIVALS['1-26']; delete FESTIVALS['8-15']; }
-const WANTS = ['sleep', 'move', 'water', 'focus', 'mail'];
+const WANTS = ['sleep', 'move', 'mind', 'water', 'focus', 'mail'];
 const clean = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
 const isTime = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
 
@@ -40,7 +40,7 @@ module.exports = function createLife(file) {
     // One thing at a time, never over a water or break question, and never during focus time.
     if (nudge || !here || busyCard || d.focus?.kind === 'work') return;
     const c = clock(now), bed = mark(d.me.bed), due = (kind, from, len) => !d.said[kind] && c >= from && c < from + len;
-    const kind = due('brief', 0, 420) ? 'brief' : now - lastNudge < GAP ? '' : due('wrap', Math.max(0, bed - 30), 30) ? 'wrap' : due('bed', bed, 240) ? 'bed'
+    const kind = due('brief', 0, 420) ? 'brief' : now - lastNudge < GAP ? '' : due('wrap', Math.max(0, bed - 30), 30) ? 'wrap' : due('bed', bed, 240) && now >= (d.bedAt || 0) ? 'bed'
       : now - stretchAt >= SIT && !sick && (d.skips || 0) < 3 ? 'stretch' : now - eyesAt >= 20 * MIN ? 'eyes' : '';
     if (!kind) { waitAt = 0; return; }
     // Never in the middle of a sentence: it waits for a short pause in typing, but not longer than 10 minutes.
@@ -60,6 +60,8 @@ module.exports = function createLife(file) {
     focus: (b, now) => { const m = Math.min(90, Math.max(5, Math.round(+b.minutes) || 25)); d.focus = { kind: 'work', until: now + m * MIN }; nudge = null; },
     unfocus: () => { d.focus = null; },
     ok: (b, now) => { if (!nudge) return false; nudge = null; lastNudge = now; },
+    // 15 more minutes: bedtime comes back then.
+    bedlater: (b, now) => { if (nudge?.kind !== 'bed') return false; d.bedAt = now + 15 * MIN; delete d.said.bed; return acts.ok(b, now); },
     // "Not now" to moving, three times: no more of it today.
     skip: (b, now) => { if (nudge?.kind === 'stretch') d.skips = (d.skips || 0) + 1; return acts.ok(b, now); },
     wear: b => { if (b.item === '') { d.worn = ''; return; } if (!Object.hasOwn(SHOP, b.item)) return false; if (!d.owned.includes(b.item)) { if (d.coins < SHOP[b.item]) return false; d.coins -= SHOP[b.item]; d.owned.push(b.item); } d.worn = b.item; },
