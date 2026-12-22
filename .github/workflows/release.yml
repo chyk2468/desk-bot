@@ -75,6 +75,11 @@ jobs:
           Check (-not (Test-Path $icon)) 'the icon is gone'
           Check ((Rule).Count -eq 0) 'the phone rule is gone'
           Check (Test-Path "$dir\data\keep.txt") 'a silent uninstall keeps the data'
+      - name: What the installer said
+        if: failure()
+        run: |
+          Get-ChildItem "$env:RUNNER_TEMP\*.log" | ForEach-Object { "== $($_.Name)"; Get-Content $_ | Select-String -NotMatch 'File entry|Dest filename|Time stamp|Installing the file|Successfully installed|Creating directory' | ForEach-Object Line }
+          Get-NetFirewallRule -DisplayName 'Desk Bot*' -ErrorAction SilentlyContinue | ForEach-Object { "$($_.DisplayName) $($_.Action) $(($_ | Get-NetFirewallApplicationFilter).Program)" }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: setup
