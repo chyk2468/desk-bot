@@ -1,7 +1,7 @@
 import {
 	BoxGeometry,
 	Vector3
-} from 'three';
+} from './three.module.js'; // a plain path instead of 'three', so older iPhones without import maps can load it
 
 const _tempNormal = new Vector3();
 

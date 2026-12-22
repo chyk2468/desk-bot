@@ -1,5 +1,5 @@
 // A gallery of candidate characters. Each builder returns a tick(t) for its idle motion.
-import * as THREE from 'three';
+import * as THREE from './vendor/three.module.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 import { RoomEnvironment } from './vendor/RoomEnvironment.js';
 const { sin, cos, abs, PI } = Math;

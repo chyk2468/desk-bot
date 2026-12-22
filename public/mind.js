@@ -2,6 +2,7 @@
 // Short events (an error, a finish, a hello) play once and end. If several things are true, the first rule below wins.
 // design/CASES.md lists every case and the order.
 (function (root) {
+  const { LOCALE, degrees } = typeof window === 'undefined' ? require('./options.js') : root;
   const MIN = 60e3, HOUR = 60 * MIN, LONG_TASK = 300, AWAY = 300, HOLD_THINK = 4000, HOLD_KIND = 5000, SOON = 3 * HOUR, POPUP_WAIT = 10 * MIN, ASLEEP = 1800;
   const mins = s => !(s >= 90) ? 'a minute' : `${Math.round(s / 60)} minutes`;
   const some = (n, w) => `${n} ${w}${n === 1 ? '' : w === 'glass' ? 'es' : 's'}`;
@@ -12,7 +13,7 @@
   const clock = ms => { const d = new Date(ms), h = d.getHours(), m = String(d.getMinutes()).padStart(2, '0'); return h24 ? `${String(h).padStart(2, '0')}:${m}` : `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`; };
   const hhmm = s => { const [h, m] = String(s || '23:30').split(':').map(Number); return new Date(2000, 0, 1, h, m); };
   const sameDay = (a, b) => new Date(a).toDateString() === new Date(b).toDateString();
-  const when = (ms, now) => (sameDay(ms, now) ? '' : new Date(ms).toLocaleDateString('en-IN', { weekday: 'short' }) + ', ') + clock(ms);
+  const when = (ms, now) => (sameDay(ms, now) ? '' : new Date(ms).toLocaleDateString(LOCALE, { weekday: 'short' }) + ', ') + clock(ms);
   const around = ms => clock(Math.round(ms / HOUR * 2) / 2 * HOUR);
   const timed = st => (st.events?.items || []).filter(e => !e.allDay);
   // Sport in the calendar is not a call: it gets a card with the time to leave, and a question afterwards.
@@ -138,9 +139,9 @@
       if (brief || hour < 6 || hour >= 22) return null;
       const left = w.rainAt - now, dry = !['rain', 'storm', 'snow'].includes(w.code);
       if (w.rainAt && dry && left > 0 && left <= SOON && tell('rain', now, 20000, 6 * HOUR)) return ['brief', left < 20 * MIN ? 'Rain any minute now. Take an umbrella' : `Rain around ${around(w.rainAt)}. Take an umbrella`, 'rain'];
-      if (w.feels >= 40 && hour >= 9 && hour < 18 && tell('hot', now, 20000, 20 * HOUR)) return ['sweat', `Feels like ${Math.round(w.feels)}° outside. Stay cool and drink water`, 'hot'];
+      if (w.feels >= 40 && hour >= 9 && hour < 18 && tell('hot', now, 20000, 20 * HOUR)) return ['sweat', `Feels like ${degrees(w.feels, w)} outside. Stay cool and drink water`, 'hot'];
       // Nice outside and sitting for a while: once a day.
-      if (stuck && ['clear', 'clouds'].includes(w.code) && w.feels >= 14 && w.feels <= 33 && hour >= 8 && hour < 17 && !(left > 0 && left <= SOON) && tell('air', now, 20000, 20 * HOUR)) return ['relieved', `${Math.round(w.temp ?? w.feels)}° and ${SKY[w.code]}. Time for fresh air?`];
+      if (stuck && ['clear', 'clouds'].includes(w.code) && w.feels >= 14 && w.feels <= 33 && hour >= 8 && hour < 17 && !(left > 0 && left <= SOON) && tell('air', now, 20000, 20 * HOUR)) return ['relieved', `${degrees(w.temp ?? w.feels, w)} and ${SKY[w.code]}. Time for fresh air?`];
       return null;
     }
 
@@ -335,7 +336,7 @@
       if (parts.length > 2 && parts.join().length > 62) parts.pop(); // Two lines are read, four are not. The mail comes at 11.
       const rain = w?.rainAt > now && sameDay(w.rainAt, now) && w.code !== 'rain' && w.code !== 'storm';
       if (rain && w.rainAt - now <= SOON) told.rain = { at: now - 20000 }; // The brief said it already.
-      return `${hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Hello'}${me}! ${w && Number.isFinite(w.temp) ? `${Math.round(w.temp)}°${SKY[w.code] ? ' and ' + SKY[w.code] : ''}${rain ? `, rain around ${around(w.rainAt)}` : ''}. ` : ''}${parts.length ? 'Today: ' + parts.join(', ') : 'Nothing planned today'}`;
+      return `${hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Hello'}${me}! ${w && Number.isFinite(w.temp) ? `${degrees(w.temp, w)}${SKY[w.code] ? ' and ' + SKY[w.code] : ''}${rain ? `, rain around ${around(w.rainAt)}` : ''}. ` : ''}${parts.length ? 'Today: ' + parts.join(', ') : 'Nothing planned today'}`;
     }
 
     // Adds `page`: open this page now. Only for the first 20 seconds, and for one reason at most once an hour.

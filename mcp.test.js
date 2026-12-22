@@ -15,7 +15,7 @@ const run = (file, extra, stdio) => { const p = spawn('node', [file], { cwd: __d
   assert.equal((await ask('nope')).error.code, -32601); assert.equal((await ask('tools/call', { name: 'constructor' })).error.code, -32602); assert.match((await call('get_desk')).error, /not running/);
 
   run('server.js', { DESK_BOT_TEST: '1', DESK_BOT_DATA: path.join(os.tmpdir(), `deskbot-mcp-${process.pid}.json`) }, 'ignore'); for (let i = 0; i < 50; i++) try { await fetch(B); break; } catch { await new Promise(r => setTimeout(r, 100)); }
-  const { token } = await (await fetch(B + '/api/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"pin":"2468"}' })).json(), phone = t => fetch(B + '/api/status', { headers: { 'X-Token': t || '' } }).then(r => r.json());
+  const { token } = await (await fetch(B + '/api/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"pin":"246810"}' })).json(), phone = t => fetch(B + '/api/status', { headers: { 'X-Token': t || '' } }).then(r => r.json());
   const [todo] = (await call('add_todo', { text: 'Buy milk \u0c2a\u0c3e\u0c32\u0c41' })).todos; assert.equal(todo.text, 'Buy milk \u0c2a\u0c3e\u0c32\u0c41'); assert.equal((await call('edit_todo', { id: todo.id, text: 'Buy curd' })).todos[0].text, 'Buy curd');
   assert.equal((await call('finish_todo', { id: todo.id })).coins, 3); assert.match((await call('finish_todo', { id: todo.id })).error, /did not accept/); assert.deepEqual((await call('remove_todo', { id: todo.id })).todos, []);
   assert.equal((await call('start_focus', { minutes: 25 })).focus.minutes_left, 25); assert.equal((await call('stop_focus')).focus, null);

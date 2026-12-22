@@ -3,19 +3,24 @@
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path');
 const { spawn, execFile } = require('child_process');
 const sessions = require('./claude.js');
-const apps = require('./apps.js');
+const apps = require('./apps.js'), createTiles = require('./apptiles.js');
 const approvals = require('./approvals.js'), gmail = require('./gmail.js'), createCare = require('./care.js'), createLife = require('./life.js'), createBody = require('./body.js'), createFeel = require('./feel.js'), createMailbox = require('./mailbox.js'), asker = require('./ask.js'), createBrain = require('./brain.js'), usage = require('./usage.js'), createFeeds = require('./feeds/index.js'), downloads = require('./downloads.js'), visit = require('./visit.js'), createSettings = require('./settings.js'), clean = require('./feeds/clean.js'), stats = require('./stats.js');
 // DESK_BOT_TEST lets tests answer from this laptop. It never runs on the port the real hook uses.
 const TEST = !!process.env.DESK_BOT_TEST;
-const PORT = TEST ? +process.env.DESK_BOT_PORT || 4748 : 4747, HOTSPOT = '192.168.137.1', WINDOWS = process.platform === 'win32';
+const DATA = path.join(__dirname, 'data');
+if (!TEST) { fs.mkdirSync(DATA, { recursive: true }); try { fs.chmodSync(DATA, 0o700); } catch {} }
 // Inside Docker everyone seems to come from the same address, so the laptop and the phone each get their own door.
-const DOCKER = !!process.env.DESK_BOT_DOCKER, PHONE_PORT = DOCKER ? PORT + 1 : PORT;
+const DOCKER = !!process.env.DESK_BOT_DOCKER;
+const PORT = TEST ? +process.env.DESK_BOT_PORT || 4748 : DOCKER ? 4747 : require('./port.js').choose(DATA), HOTSPOT = '192.168.137.1', WINDOWS = process.platform === 'win32';
+const PHONE_PORT = DOCKER ? PORT + 1 : PORT;
+// Docker may give the two doors other numbers on the outside.
+const OUTSIDE = { [PHONE_PORT]: DOCKER && +process.env.DESK_BOT_PHONE_PORT || PHONE_PORT, [PORT]: DOCKER && +process.env.DESK_BOT_APP_PORT || PORT }, SELF = `http://127.0.0.1:${OUTSIDE[PORT]}`;
 let network = process.env.DESK_BOT_NETWORK; if (!TEST) try { network ||= JSON.parse(fs.readFileSync(path.join(__dirname, 'data', 'config.json'), 'utf8')).network; } catch {}
-const WIFI = !WINDOWS || network === 'wifi', VIRTUAL = /^(vEthernet|docker|br-|veth|virbr|utun|tun|tap|wg)|VirtualBox|VMware|WSL/i;
-const PRIVATE = /^(10(\.\d+){3}|192\.168(\.\d+){2}|172\.(1[6-9]|2\d|3[01])(\.\d+){2})$/, NAME = `${os.hostname().replace(/\.local$/i, '')}.local`.toLowerCase();
-const addresses = () => Object.entries(os.networkInterfaces()).flatMap(([name, list]) => WIFI ? VIRTUAL.test(name) ? [] : list : list.filter(a => a.address === HOTSPOT)).filter(a => a.family === 'IPv4' && PRIVATE.test(a.address)).map(a => a.address);
+const WIFI = !WINDOWS || network === 'wifi', { PRIVATE, addresses: usable } = require('./addresses.js');
+const NAME = `${os.hostname().replace(/\.local$/i, '')}.local`.toLowerCase();
+const addresses = () => usable(os.networkInterfaces(), WIFI ? '' : HOTSPOT);
 // Another website can point its own name at this laptop, but it cannot pretend to be a plain private address.
-function goodHost(host, port) { const [name, p] = String(host).toLowerCase().split(':'); return +p === port && (['localhost', '127.0.0.1'].includes(name) || PRIVATE.test(name) || WIFI && !DOCKER && name === NAME); }
+function goodHost(host, port) { const [name, p] = String(host).toLowerCase().split(':'); return +p === OUTSIDE[port] && (['localhost', '127.0.0.1'].includes(name) || PRIVATE.test(name) || WIFI && !DOCKER && name === NAME); }
 const onLaptop = req => DOCKER ? req.socket.localPort === PORT : req.socket.remoteAddress === '127.0.0.1' || Object.values(os.networkInterfaces()).flat().some(a => a.address === req.socket.remoteAddress);
 const local = req => DOCKER ? onLaptop(req) : req.socket.remoteAddress === '127.0.0.1';
 const PUBLIC = path.join(__dirname, TEST && process.env.DESK_BOT_PUBLIC || 'public');
@@ -27,15 +32,18 @@ FILES.set('/', FILES.get('/index.html'));
 // Auto-start has no window, so keep a small log file.
 if (!TEST) {
   const LOG = path.join(__dirname, 'data', 'bot.log');
-  fs.mkdirSync(path.dirname(LOG), { recursive: true });
-  try { if (fs.statSync(LOG).size > 1e6) fs.renameSync(LOG, LOG + '.old'); } catch {}
+  let size = 0; try { size = fs.statSync(LOG).size; } catch {}
   for (const k of ['log', 'error']) {
     const say = console[k];
-    console[k] = (...a) => { say(...a); try { fs.appendFileSync(LOG, `${new Date().toLocaleString()} ${a.join(' ')}\n`); } catch {} };
+    console[k] = (...a) => { say(...a); const line = `${new Date().toLocaleString()} ${a.join(' ')}\n`;
+      // Whatever a stranger on the network sends, the two files stay small.
+      try { if ((size += line.length) > 1e6) { fs.renameSync(LOG, LOG + '.old'); size = line.length; } fs.appendFileSync(LOG, line); } catch {} };
   }
 }
 
-const care = createCare(TEST ? process.env.DESK_BOT_CARE : path.join(__dirname, 'data', 'care.json'));
+// The apps on the phone's Apps page. A test copy uses made-up apps and starts nothing.
+const tiles = createTiles({ file: TEST ? process.env.DESK_BOT_TILES : path.join(DATA, 'tiles.json'), icons: TEST ? process.env.DESK_BOT_ICONS : path.join(DATA, 'icons'), start: () => apps.older(DATA) }), appDeps = !TEST ? undefined : process.env.DESK_BOT_LOOK ? apps.look : apps.pretend;
+const care = createCare(TEST ? process.env.DESK_BOT_CARE : path.join(__dirname, 'data', 'care.json'), () => settings.view().cfg);
 setInterval(() => { if (Date.now() - deskAt < 15000) care.tick(Date.now(), desk.idle, claude.reduce((n, s) => n + s.errs + (s.fixedAgo !== null && s.fixedAgo < 600 ? s.hard : 0), 0), { bed: life.view(Date.now()).me.bed, guess: process.platform !== 'win32', sick: body.view(Date.now()).sick }); }, 3000);
 setInterval(care.save, 60e3);
 const life = createLife(TEST ? process.env.DESK_BOT_LIFE : path.join(__dirname, 'data', 'life.json'));
@@ -46,11 +54,11 @@ const settings = createSettings(TEST ? process.env.DESK_BOT_SETTINGS : path.join
 const readers = { claude: async (system, words) => { const r = await asker.ask(words, undefined, system); return r.ok ? r.a : ''; }, groq: (system, words) => brain.write(system, words) };
 const mailbox = createMailbox({ file: TEST ? process.env.DESK_BOT_MAIL : path.join(__dirname, 'data', 'mail.json'), box: gmail, ask: () => readers[settings.view().cfg.reader] || null, name: () => life.view(Date.now()).me.name });
 setInterval(() => mailbox.tick(Date.now()), 3000);
-function setCfg(b, now) { const was = settings.view().cfg.reader, ok = settings.set(b, now); if (settings.view().cfg.reader !== was) mailbox.unread(); return ok; }
+function setCfg(b, now) { const was = settings.view().cfg, ok = settings.set(b, now), is = settings.view().cfg; if (is.reader !== was.reader) mailbox.unread(); if (is.news !== was.news) feeds.newsChanged(); return ok; }
 // A test copy stays off the internet and reads no apps unless it is asked to use the real sources.
 const REAL = !TEST || !!process.env.DESK_BOT_USAGE;
 if (REAL) { usage.start(); downloads.start(); }
-const feeds = createFeeds({ port: PORT, city: () => life.view(Date.now()).me.city, gmail, usage, claude: () => ({ at: scanAt, missing: scanAt && !fs.existsSync(sessions.ROOT) }), laptopAt: () => deskAt, skip: TEST && process.env.DESK_BOT_SKIP ? process.env.DESK_BOT_SKIP.split(',') : [] });
+const feeds = createFeeds({ google: `${SELF.slice(7)}/google/connect`, settings: () => settings.view().cfg, city: () => life.view(Date.now()).me.city, gmail, usage, claude: () => ({ at: scanAt, missing: scanAt && !fs.existsSync(sessions.ROOT) }), laptopAt: () => deskAt, skip: TEST && process.env.DESK_BOT_SKIP ? process.env.DESK_BOT_SKIP.split(',') : [] });
 const wasWorking = new Set();
 setInterval(() => {
   if (Date.now() - deskAt < 15000) life.tick(Date.now(), desk.idle, !!(care.view().thirsty || care.view().rest || approvals.count() || feel.quiet(Date.now())), body.view(Date.now()).sick);
@@ -63,22 +71,25 @@ function press(key) {
   return true;
 }
 
+const VERSION = require('./package.json').version, updates = require('./updates.js')(VERSION); if (REAL && !TEST) updates.start();
 let desk = {}, deskAt = 0, cpu = 0, claude = [], scanAt = 0, child;
 const reports = new Map();
 
+let deaf = 0; // how often stats.ps1 ended without a single answer
 function watchDesk() {
-  if (!WINDOWS) { const look = () => stats.read().then(d => { desk = d; deskAt = Date.now(); setTimeout(look, 3000); }); return look(); }
+  // Some work laptops do not allow PowerShell scripts. Then the robot goes by the clock, so reminders still come.
+  if (!WINDOWS || deaf >= 3) { if (deaf === 3) console.error('stats: Windows does not allow the script, so I go by the clock'); const look = () => stats.read().then(d => { desk = d; deskAt = Date.now(); setTimeout(look, 3000); }); return look(); }
   child = spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(__dirname, 'stats.ps1')], { windowsHide: true });
-  let buf = '';
+  let buf = '', heard = false;
   child.stdout.setEncoding('utf8');
   child.stdout.on('data', d => {
     const lines = (buf += d).split('\n');
     buf = lines.pop();
-    for (const l of lines) try { desk = JSON.parse(l); deskAt = Date.now(); } catch {}
+    for (const l of lines) try { desk = JSON.parse(l); deskAt = Date.now(); heard = true; deaf = 0; } catch {}
   });
   child.stderr.on('data', d => console.error('stats:', String(d).trim()));
   child.on('error', e => console.error('stats:', e.message));
-  child.on('close', () => setTimeout(watchDesk, 5000));
+  child.on('close', () => { if (!heard) deaf++; setTimeout(watchDesk, 5000); });
 }
 
 const cpuTimes = () => os.cpus().reduce((a, { times: t }) => {
@@ -101,7 +112,7 @@ catch (e) { console.error('watch:', e.message); }
 // What the robot reacts to. A phone that already has this is answered as soon as it changes.
 const HOLD = 1500;
 const lifeKey = () => { const v = life.view(Date.now()); return [v.nudge, v.focus?.kind, v.focusEnded, v.coins, v.todos.map(t => t.id + t.done + (t.at || '')).join(), v.worn, v.ask?.id, v.facts.length, (gmail.events().items || []).map(e => e.id + e.start).join(), (t => [t.state, t.id, t.steps?.length, t.ask?.id])(brain.view())].join(); };
-const moment = paired => [claude.map(s => s.id + s.state + s.kind + s.errs).join(), approvals.count(), paired ? approvals.list().map(a => a.id).join() : '', paired ? mailbox.key() + feeds.chats.view().map(c => c.id).join() : '', care.view().thirsty, care.view().rest, care.view().drinks, desk.plugged, paired ? `${care.view().moves} ${care.view().sleep?.min} ` + lifeKey() + (downloads.latest()?.id || '') + settings.view().at + (latestNote()?.id || '') : '', paired ? feeds.key(Date.now()) : ''].join('|');
+const moment = paired => [claude.map(s => s.id + s.state + s.kind + s.errs).join(), approvals.count(), paired ? approvals.list().map(a => a.id).join() : '', paired ? mailbox.key() + feeds.chats.view().map(c => c.id).join() : '', care.view().thirsty, care.view().rest, care.view().drinks, desk.plugged, paired ? `${care.view().moves} ${care.view().sleep?.min} ` + lifeKey() + (downloads.latest()?.id || '') + settings.view().at + '.' + tiles.key() + (latestNote()?.id || '') : '', paired ? feeds.key(Date.now()) : ''].join('|');
 function whenChanged(req, known, paired, done) {
   const until = Date.now() + HOLD;
   (function check() {
@@ -135,32 +146,46 @@ function json(res, code, body) {
 function readBody(req, res, done) {
   let s = '';
   req.setEncoding('utf8').on('data', d => { if ((s += d).length > 5e6) req.destroy(); })
-    .on('end', () => { let b; try { b = JSON.parse(s); } catch {} b && typeof b === 'object' ? done(b) : json(res, 400, {}); });
+    .on('end', () => { let b; try { b = JSON.parse(s); } catch {} if (!b || typeof b !== 'object') return json(res, 400, {});
+      // Odd input must never stop the robot.
+      Promise.resolve().then(() => done(b)).catch(e => { console.error('request:', req.url.split('?')[0], e.message); if (!res.headersSent) json(res, 500, {}); }); });
 }
 const fromApp = req => local(req) && req.headers['x-desk-app'] === '1';
 // Something an AI app wants the robot to say. It always carries the name of who said it.
 const MOODS = { hello: 'welcome', happy: 'excited', proud: 'proud', worried: 'worried', thinking: 'think', love: 'shy' }; let note = null;
 function hearNote(b, now) { const text = clean(b.text, 120); if (!text) return false; note = { id: Math.max(now, (note?.id || 0) + 1), text, mood: Object.hasOwn(MOODS, b.mood) ? MOODS[b.mood] : 'welcome', from: clean(b.from, 24) || 'An AI' }; return true; }
 const latestNote = () => note && Date.now() - note.id < 60e3 ? note : null;
-let appAt = 0; // when the laptop app last looked
 // Your days and what you got ready are for the phone only.
 const appLife = () => { const { past, prep, ...rest } = life.view(Date.now()); return rest; };
-const appView = () => ({ pin: approvals.hasPin(), links: DOCKER ? [`http://<this laptop's address>:${PHONE_PORT}`] : [...doors.keys()].filter(a => a !== '127.0.0.1').map(a => `http://${a}:${PORT}`), life: appLife(), care: careFor(false), settings: settings.view(), weather: feeds.weather.view(Date.now()), phone: [...phones.values()].some(p => !p.away), brain: brain.status() });
+const appView = () => ({ pin: approvals.hasPin(), links: DOCKER ? [`http://${process.env.DESK_BOT_ADDRESS || "<this laptop's address>"}:${OUTSIDE[PHONE_PORT]}`] : [...addresses().filter(a => doors.has(a)), ...(WIFI && doors.size > 1 ? [NAME] : [])].map(a => `http://${a}:${PORT}`), life: appLife(), care: careFor(false), settings: settings.view(), weather: feeds.weatherView(Date.now()), version: VERSION, update: updates.latest(), phone: [...phones.values()].some(p => !p.away), brain: brain.status() });
 // The changes the laptop app, AI apps and the brain may make. Never approvals or the PIN.
 function change(b) {
   const now = Date.now(), ok = b.to === 'say' ? hearNote(b, now) : b.to === 'life' ? life.act(b, now) : b.to === 'care' ? ['drank', 'undrank'].includes(b.did) && care.act(b.did, now) : b.to === 'settings' && setCfg(b.set, now);
   if (ok && b.did === 'me') feeds.weather.cityChanged(); return ok;
 }
-const brain = createBrain({ file: TEST ? process.env.DESK_BOT_BRAIN : path.join(__dirname, 'data', 'brain.json'), url: TEST ? process.env.DESK_BOT_GROQ : undefined, ask: asker.ask, press, open: app => apps.open(app, TEST ? apps.pretend : undefined),
+const brain = createBrain({ file: TEST ? process.env.DESK_BOT_BRAIN : path.join(__dirname, 'data', 'brain.json'), url: TEST ? process.env.DESK_BOT_GROQ : undefined, ask: asker.ask, press, open: words => { const t = tiles.match(words); return t && !DOCKER ? apps.open(t, appDeps) : { status: 404, say: 'That app is not on the Apps page. The owner can add it in the laptop window: Settings, then Apps.' }; }, appName: words => tiles.match(words)?.name || '',
   bot: async b => { if (b && !change(b)) throw new Error('Desk Bot did not accept that.'); return appView(); }, look: () => ({ events: gmail.events(), mail: mailbox.view(Date.now()), shareText: settings.view().cfg.reader === 'groq', music: feeds.music.view(Date.now()) }), facts: () => life.view(Date.now()).facts.map(f => f.text) });
 const appTime = require('./apptime.js')(TEST ? '' : path.join(__dirname, 'data', 'apptime.json')), songs = require('./songs.js')(TEST ? '' : path.join(__dirname, 'data', 'songs.json')), { dayOf } = require('./care.js');
 setInterval(() => { if (REAL && Date.now() - deskAt < 15000) appTime.tick(Date.now(), desk.app, desk.idle); }, 2000);
 // The last seven days for the window on this laptop. AI apps use /api/app and never get this. Moods come only when you click Show.
 const week = mood => { const now = Date.now(), c = care.view(), L = life.view(now), old = new Map([...care.past(), c].map(d => [d.day || dayOf(now), d])), done = new Map([...L.past, { ...L }].map(d => [d.day, d])), days = Array.from({ length: 7 }, (_, i) => dayOf(now - (6 - i) * 864e5)), moods = mood ? feel.view(now).moods : {}, t = appTime.view(now);
   return { days: days.map((day, i) => ({ day, sleep: old.get(day)?.sleep?.min || 0, moves: old.get(day)?.moves || 0, drinks: old.get(day)?.drinks || 0, focus: done.get(day)?.mins || 0, laptop: t.days[i], ...(mood && { mood: moods[day] || 0 }) })), moveGoal: c.moveGoal || 8, goal: c.goal || 6, apps: t.apps, since: t.since }; };
-const changeSongs = b => { const now = Date.now(), s = songs.view(); return b.did === 'list' || (b.did === 'add' ? songs.add(b.text, now) : b.did === 'rename' ? songs.rename(b.id, b.text) : b.did === 'remove' ? songs.remove(b.id) : b.did === 'restore' ? songs.restore(b.song, b.at) : b.did === 'play' && !!songs.url(b.id) && (show(songs.url(b.id)), true)); };
+const changeSongs = b => { const now = Date.now(), s = songs.view(); return b.did === 'list' || (b.did === 'add' ? songs.add(b.text, now) : b.did === 'rename' ? songs.rename(b.id, b.text) : b.did === 'remove' ? songs.remove(b.id) : b.did === 'restore' ? songs.restore(b.song, b.at) : b.did === 'play' && !!songs.url(b.id) && show(songs.url(b.id))); };
+async function changeTiles(b) {
+  if (b.did === 'list') return {};
+  if (b.did === 'search') try { return { found: (await apps.search(b.text, appDeps)).map(a => ({ name: a.name, id: a.id })) }; } catch (e) { console.error('apps:', e.message.split('\n')[0]); return { problem: 'Windows did not give its list of apps. Paste a web address instead.' }; }
+  if (b.did === 'add') {
+    const app = b.app ? await apps.byId(String(b.app), appDeps) : null; if (b.app && !app) return { problem: 'That app is not installed on this laptop.' };
+    const r = tiles.add({ app, web: b.web, name: b.name }); if (r.problem) return r;
+    if (tiles.picture(r.tile.id) && await apps.picture(r.tile, tiles.picture(r.tile.id), appDeps)) tiles.changed();
+    return { added: r.tile.id };
+  }
+  if (b.did === 'remove') { const gone = tiles.remove(b.id); return gone ? { gone } : { problem: 'That app is gone already.' }; }
+  const ok = b.did === 'rename' ? tiles.rename(b.id, b.name) : b.did === 'move' ? tiles.move(b.id, +b.by) : b.did === 'restore' && !!b.gone && tiles.restore(b.gone);
+  return ok ? {} : { problem: 'That did not work. Try again.' };
+}
 const fromWindow = req => fromApp(req) && req.headers['x-desk-window'] === '1';
-const show = url => apps.web(url, TEST ? { ...apps.pretend, launch: (f, a) => console.log('would open', a.at(-1)) } : undefined), copy = text => TEST ? Promise.resolve(true) : WINDOWS ? apps.copy(text) : Promise.resolve(false);
+const show = url => !DOCKER && (apps.web(url, TEST ? { ...apps.pretend, launch: (f, a) => console.log('would open', a.at(-1)) } : undefined), true), copy = text => TEST ? Promise.resolve(true) : WINDOWS ? apps.copy(text) : Promise.resolve(false);
 // The calendar page opens filled in, and nothing is saved until you press Save on it.
 const stamp = (ms, day) => { const t = new Date(ms), p = n => String(n).padStart(2, '0'), d = `${t.getFullYear()}${p(t.getMonth() + 1)}${p(t.getDate())}`; return day ? d : `${d}T${p(t.getHours())}${p(t.getMinutes())}00`; };
 const google = {
@@ -177,22 +202,25 @@ function post(req, res, url) {
   }
   // The app window on this laptop: to-dos, water and settings, never approvals or the PIN. Browsers always name the page a POST comes from, so no website can use it.
   if (url === '/api/app') {
-    if (!fromApp(req) || req.headers.origin !== `http://127.0.0.1:${PORT}`) return json(res, 403, {});
+    if (!fromApp(req) || req.headers.origin !== SELF) return json(res, 403, {});
     return readBody(req, res, async b => {
       if (b.to === 'brain') { const problem = await brain.setKey(b.key); return json(res, problem ? 400 : 200, { ...appView(), problem }); }
       json(res, change(b) ? 200 : 400, appView());
     });
   }
   if (url === '/api/week' || url === '/api/songs' && fromWindow(req)) {
-    if (!fromWindow(req) || req.headers.origin !== `http://127.0.0.1:${PORT}`) return json(res, 403, {});
+    if (!fromWindow(req) || req.headers.origin !== SELF) return json(res, 403, {});
     return readBody(req, res, b => { if (url === '/api/songs') return json(res, changeSongs(b) ? 200 : 400, songs.view()); if (b.did === 'forgetapps') appTime.forget(); json(res, 200, week(b.mood === true)); });
+  }
+  // The laptop window edits the Apps page. AI apps and phones never reach this.
+  if (url === '/api/apps') {
+    if (!fromWindow(req) || req.headers.origin !== SELF) return json(res, 403, {});
+    return readBody(req, res, async b => { const r = await changeTiles(b); json(res, r.problem ? 400 : 200, { tiles: tiles.list(), max: tiles.MAX, here: !DOCKER, search: WINDOWS || process.platform === 'darwin', ...r }); });
   }
   // Only a phone may set the PIN or answer, so nothing running on the laptop (Claude included) can approve itself.
   if (laptop && !TEST) return console.log('refused: answer sent from the laptop'), json(res, 403, { error: 'Do this on your phone.' });
   if (!/^application\/json/.test(req.headers['content-type'] || '')) return json(res, 415, {});
-  // On a shared Wi-Fi a stranger must not be the first to choose the PIN, so the owner has to have the laptop app open.
-  if (url === '/api/pair' && (DOCKER || WIFI && !TEST || network === 'wifi') && !approvals.hasPin() && Date.now() - appAt > 30e3) return json(res, 403, { error: 'First open Desk Bot on the laptop, and keep it open.' });
-  if (url === '/api/pair') return readBody(req, res, b => { const r = approvals.pair(String(b.pin)); console.log(`pair ${ip} ${r.error || 'ok'}`); json(res, r.error ? 403 : 200, r); });
+  if (url === '/api/pair') return readBody(req, res, b => { const r = approvals.pair(b.pin, ip, b.code); console.log(`pair ${ip} ${r.error || 'ok'}`); json(res, r.error ? 403 : 200, r); });
   if (url === '/api/care') {
     const paired = approvals.isPaired(req.headers['x-token']);
     // Anyone may press the water and break buttons. Sleep and movement belong to a phone with the PIN.
@@ -218,10 +246,10 @@ function post(req, res, url) {
     if (!approvals.isPaired(req.headers['x-token'])) return json(res, 401, {});
     return readBody(req, res, b => { const ok = setCfg(b, Date.now()); json(res, ok ? 200 : 400, settings.view()); });
   }
-  // Opens one of the laptop apps for the phone. The phone sends only a name; apps.js decides what runs.
+  // Opens one of the owner's tiles. The phone sends only its id; what it starts was chosen in the laptop window.
   if (url === '/api/open') {
     if (!approvals.isPaired(req.headers['x-token'])) return json(res, 401, {});
-    return readBody(req, res, b => apps.open(b.app, TEST ? apps.pretend : undefined).then(r => json(res, r.status, { say: r.say }), () => json(res, 500, { say: 'That did not open. Try again' })));
+    return readBody(req, res, b => { const r = DOCKER ? { status: 404, say: 'Docker cannot open apps' } : apps.open(typeof b.app === 'string' ? tiles.get(b.app) : null, appDeps); json(res, r.status, { say: r.say }); });
   }
   // Mail: who matters, later, done, a first answer, and opening things on the laptop. Nothing here can send a mail.
   if (url === '/api/mail') {
@@ -231,9 +259,9 @@ function post(req, res, url) {
       try {
         if (b.did === 'draft') { const text = await mailbox.draft(b.id, typeof b.how === 'string' ? b.how : ''); return done(!!text, { text }); }
         // Our own pages only: the phone names a mail, and the address is made here.
-        if (b.did === 'signin') { show(`http://127.0.0.1:${PORT}/google/connect${b.read === true ? '?read=1' : ''}`); return done(true); }
-        if (b.did === 'open') { const thread = mailbox.thread(b.id), reply = typeof b.text === 'string' ? b.text.trim().slice(0, 5000) : ''; if (!/^[\w-]{1,64}$/.test(thread)) return done(false); const copied = !!reply && await copy(reply); show(google.mail(thread)); return done(true, { copied }); }
-        if (b.did === 'event') { const e = mailbox.event(b.id); if (!e) return done(false); show(google.event(e)); return done(true); }
+        if (b.did === 'signin') { show(`${SELF}/google/connect${b.read === true ? '?read=1' : ''}`); return done(!DOCKER); }
+        if (b.did === 'open') { const thread = mailbox.thread(b.id), reply = typeof b.text === 'string' ? b.text.trim().slice(0, 5000) : ''; if (!/^[\w-]{1,64}$/.test(thread)) return done(false); const copied = !!reply && await copy(reply); return done(show(google.mail(thread)), { copied }); }
+        if (b.did === 'event') { const e = mailbox.event(b.id); if (!e) return done(false); return done(show(google.event(e))); }
       } catch (e) { console.error('mailbox:', e.message); return done(false); }
       done(mailbox.act(b, now));
     });
@@ -268,7 +296,7 @@ function sendStatus(req, res) {
   let v = 0; try { v = Math.max(...['/', '/bot.js', '/sky.js', '/mind.js', '/icons.js', '/sfx.js', '/meals.js', '/options.js', '/moves.js', '/when.js', '/glass.css', '/glass.js'].filter(f => FILES.has(f)).map(f => fs.statSync(FILES.get(f)).mtimeMs)); } catch {}
   const paired = approvals.isPaired(req.headers['x-token']), waiting = approvals.sessionIds();
   const fresh = Date.now() - deskAt < 15000;
-  return res.end(JSON.stringify({ v, k: moment(paired), cpu, pin: approvals.hasPin(), waiting: approvals.count(), paired, asks: paired ? approvals.list() : [], mail: paired ? mailbox.view(Date.now()) : null, chats: paired ? feeds.chats.view() : [], events: paired ? gmail.events() : null, care: careFor(paired), life: paired ? life.view(Date.now()) : null, body: paired ? body.view(Date.now()) : null, feel: paired ? feelView() : null, talk: paired ? brain.view() : null, download: paired ? downloads.latest() : null, settings: paired ? settings.view() : null, note: paired ? latestNote() : null, usage: paired ? usage.view() : null, ...(paired ? feeds.view(Date.now()) : { weather: null, music: null, beat: null, news: null, github: null, sources: null }),
+  return res.end(JSON.stringify({ v, k: moment(paired), cpu, pin: approvals.hasPin(), waiting: approvals.count(), paired, asks: paired ? approvals.list() : [], mail: paired ? mailbox.view(Date.now()) : null, chats: paired ? feeds.chats.view() : [], events: paired ? gmail.events() : null, care: careFor(paired), life: paired ? life.view(Date.now()) : null, body: paired ? body.view(Date.now()) : null, feel: paired ? feelView() : null, talk: paired ? brain.view() : null, download: paired ? downloads.latest() : null, settings: paired ? settings.view() : null, note: paired ? latestNote() : null, tiles: paired && !DOCKER ? tiles.names() : null, needCode: !!approvals.code(), usage: paired ? usage.view() : null, ...(paired ? feeds.view(Date.now()) : { weather: null, music: null, beat: null, news: null, github: null, sources: null }),
     claude: claude.map(s => ({ ...s, ...(waiting.has(s.id) && { state: 'asking' }), ...(!paired && { title: 'Claude' }) })), ram: Math.round(100 * (1 - os.freemem() / os.totalmem())), ...(fresh ? desk : {}), ...(!paired && { app: '' }) }));
 }
 
@@ -280,14 +308,19 @@ function handle(req, res) {
   if (req.method === 'POST') return post(req, res, url);
   if (req.method !== 'GET') { res.writeHead(405); return res.end(); }
   if (url === '/google/connect' || url === '/google/callback') {
-    if (req.headers.host !== `127.0.0.1:${PORT}`) { res.writeHead(403); return res.end(`Open http://127.0.0.1:${PORT}/google/connect on the laptop`); }
-    return url === '/google/connect' ? gmail.connect(res, `http://127.0.0.1:${PORT}`, new URLSearchParams(query).get('read') === '1') : gmail.callback(res, new URLSearchParams(query));
+    if (`http://${req.headers.host}` !== SELF) { res.writeHead(403); return res.end(`Open ${SELF}/google/connect on the laptop`); }
+    return url === '/google/connect' ? gmail.connect(res, SELF, new URLSearchParams(query).get('read') === '1') : gmail.callback(res, new URLSearchParams(query));
   }
-  if (url === '/api/app') { if (!fromApp(req)) return json(res, 403, {}); if (req.headers['x-desk-window']) appAt = Date.now(); return json(res, 200, appView()); }
+  if (url === '/api/app') { if (!fromApp(req)) return json(res, 403, {}); return json(res, 200, { ...appView(), code: fromWindow(req) ? approvals.code() : null }); }
   if (url === '/api/status') {
     const q = new URLSearchParams(query);
     report(req, q);
     return whenChanged(req, q.get('k'), approvals.isPaired(req.headers['x-token']), () => sendStatus(req, res));
+  }
+  if (url === '/api/icon') {
+    if (!approvals.isPaired(req.headers['x-token'])) return json(res, 401, {});
+    const icon = tiles.icon(String(new URLSearchParams(query).get('id'))); if (!icon) return json(res, 404, {});
+    res.writeHead(200, { 'Content-Type': icon.type, 'Content-Length': icon.body.length, 'X-Content-Type-Options': 'nosniff' }); return res.end(icon.body);
   }
   if (url === '/api/art') {
     if (!approvals.isPaired(req.headers['x-token'])) return json(res, 401, {});
@@ -313,7 +346,7 @@ const doors = new Map();
 function listen(host, port = PORT) {
   const s = http.createServer(handle);
   s.on('error', e => {
-    console.error(`${host}: ${e.code}`);
+    console.error(e.code === 'EADDRINUSE' ? `${host}: another program (or another Desk Bot) already uses port ${port}` : `${host}: ${e.code}`);
     // Another copy of the bot is already running; leave it alone.
     if (host === '127.0.0.1' || DOCKER) process.exit(1);
     doors.delete(host);
@@ -344,7 +377,8 @@ function startHotspot(tries) {
 
 process.on('exit', () => { care.save(); life.save(); child && child.kill(); });
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => process.exit());
-if (!TEST) apps.warm(); // finds the Windows app ids now, so the first tap is quick
+// Tiles carried over from an older version get their pictures now.
+if (!TEST) (async () => { for (const t of tiles.list()) if (!t.icon && await apps.picture(tiles.get(t.id), tiles.picture(t.id))) tiles.changed(); })();
 watchDesk();
 gmail.start();
 feeds.start(REAL);

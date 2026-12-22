@@ -21,7 +21,7 @@ const desk = b => JSON.parse(/Desk now: (.*)\n/.exec(b.messages.findLast(m => m.
   function fresh(key = KEY, o = {}) {
     life = createLife(); care = createCare(); settings = createSettings(null, O); opened = []; pressed = []; asked = []; seen = []; script = []; playing = false; care.tick(T, 0); life.act({ did: 'me', name: 'Asha', city: 'Pune', birthday: '3-21' }, T);
     key ? fs.writeFileSync(file, JSON.stringify({ key })) : fs.rmSync(file, { force: true });
-    brain = createBrain({ file, url, confirmFor: 3000, open: async a => { opened.push(a); return { status: a === 'github' ? 404 : 200, say: 'GitHub is not installed' }; }, press: k => pressed.push(k), look: () => ({ mail, events, music: { playing } }), ask: async q => { asked.push(q); return { ok: true, a: 'Claude here' }; },
+    brain = createBrain({ file, url, confirmFor: 3000, appName: w => ({ netflix: 'Netflix', youtube: 'YouTube', github: 'GitHub' })[w.toLowerCase()] || '', open: async a => { opened.push(a); return { status: a === 'github' ? 404 : 200, say: 'GitHub is not installed' }; }, press: k => pressed.push(k), look: () => ({ mail, events, music: { playing } }), ask: async q => { asked.push(q); return { ok: true, a: 'Claude here' }; },
       bot: async b => { const now = Date.now(); if (b && !(b.to === 'life' ? life.act(b, now) : b.to === 'care' ? care.act(b.did, now) : settings.set(b.set, now))) throw new Error('not accepted'); return { life: life.view(now), care: care.view(), settings: settings.view(), weather: { temp: 27, code: 'clear' } }; }, ...o });
   }
   const until = async f => { for (let i = 0; i < 400; i++) { const v = brain.view(); if (f(v)) return v; await wait(10); } throw new Error('still ' + JSON.stringify(brain.view())); };
@@ -31,7 +31,7 @@ const desk = b => JSON.parse(/Desk now: (.*)\n/.exec(b.messages.findLast(m => m.
 
   await it('plain commands need no AI', async () => {
     fresh(); let v = await run('Add milk to my list and open Netflix, then focus 25'); assert.deepEqual([v.by, v.a, seen.length], ['laptop', 'Added “milk”. Opening Netflix on your laptop. Focus started for 25 minutes.', 0]);
-    assert.equal(life.view(T).todos[0].text, 'milk'); assert.deepEqual(opened, ['netflix']); assert.equal((await run('I drank two glasses of water')).a, 'Water counted: 2 of 6 glasses.');
+    assert.equal(life.view(T).todos[0].text, 'milk'); assert.deepEqual(opened, ['Netflix']); assert.equal((await run('I drank two glasses of water')).a, 'Water counted: 2 of 6 glasses.');
     assert.equal((await run('pause the music')).a, 'Nothing is playing.'); assert.deepEqual(pressed, []); playing = true; await run('pause the music'); assert.deepEqual(pressed, ['play']);
     assert.match((await run("what's next?")).a, /^Secret review, .*at /); assert.match((await run('open github')).a, /not installed/); assert.equal(brain.view().state, 'error'); await run('lock my laptop'); assert.deepEqual(pressed, ['play', 'lock']); });
 
@@ -90,7 +90,7 @@ const desk = b => JSON.parse(/Desk now: (.*)\n/.exec(b.messages.findLast(m => m.
     for (let i = 0; i < 50; i++) try { await fetch(B); break; } catch { await wait(100); }
     const post = (u, b, h) => fetch(B + u, { method: 'POST', headers: { 'Content-Type': 'application/json', ...h }, body: JSON.stringify(b) }), app = { 'X-Desk-App': '1', Origin: B };
     assert.equal((await post('/api/ask', { q: 'focus 25' })).status, 401); assert.equal((await post('/api/app', { to: 'brain', key: KEY })).status, 403);
-    const { token } = await (await post('/api/pair', { pin: '2468' })).json(), me = { 'X-Token': token }, status = t => fetch(B + '/api/status', { headers: { 'X-Token': t || '' } }).then(r => r.json());
+    const { token } = await (await post('/api/pair', { pin: '246810' })).json(), me = { 'X-Token': token }, status = t => fetch(B + '/api/status', { headers: { 'X-Token': t || '' } }).then(r => r.json());
     const bad = await post('/api/app', { to: 'brain', key: 'gsk_' + 'b'.repeat(40) }, app); assert.equal(bad.status, 400); assert.match((await bad.json()).problem, /did not accept/); const good = await post('/api/app', { to: 'brain', key: KEY }, app), text = await good.text(); assert.equal(good.status, 200); assert(!text.includes(KEY)); assert.equal(JSON.parse(text).brain.state, 'on');
     script = [calls(['add_todo', { text: 'tea' }]), calls(['remove_todo', b => ({ id: JSON.parse(b.messages.at(-1).content) && 'none' })]), says('Added tea')]; const { id } = await (await post('/api/ask', { q: 'remember tea for me' }, me)).json(); let st; for (let i = 0; i < 50; i++) { st = await status(token); if (st.talk.state === 'done') break; await wait(50); }
     assert.deepEqual([st.talk.id, st.talk.a, st.life.todos[0].text], [id, 'Added tea', 'tea']); assert.equal((await status()).talk, null); assert(!JSON.stringify(st).includes(KEY)); assert.equal((await post('/api/ask', { clear: 1 }, me)).status, 200); assert.equal((await status(token)).talk.state, 'idle'); assert.equal((await post('/api/ask', { yes: true, id: 5 }, me)).status, 400);

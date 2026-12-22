@@ -13,7 +13,6 @@
 // If the page only half loaded (the laptop was just restarting), load it again as soon as the laptop answers.
 setTimeout(function look() { if (window.alive) return; fetch("/?check").then(r => { if (r.ok) location.reload(); }).catch(() => {}); setTimeout(look, 10000); }, 12000);
 </script>
-<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 <style>
 /* --tone is the robot's light. The page takes it from the robot, so both always show the same status.
    --on-sky and --glass come from sky.js: the ink that reads best on the sky right now, and the tint for panels. */
@@ -21,7 +20,9 @@ setTimeout(function look() { if (window.alive) return; fetch("/?check").then(r =
 :root { --t: max(20px, env(safe-area-inset-top)); --r: max(24px, env(safe-area-inset-right)); --b: max(20px, env(safe-area-inset-bottom)); --l: max(24px, env(safe-area-inset-left));
   --on-sky: #fff; --glass: rgb(18 26 44 / .42); --go: #0071e3; --five: #ff8f66; --week: #b9a2ff; --sleep: #b79bff; --move: #ff9f5a; --water: #64d2ff; --red: #ff5a4f; --green: #32d35f; --amber: #ffb02e; --blue: #4aa8ff;
   --spring: cubic-bezier(.32, .72, 0, 1); transition: --tone 1s; }
-body { --ink: var(--on-sky); --dim: color-mix(in srgb, var(--ink) 88%, transparent); --line: color-mix(in srgb, var(--ink) 16%, transparent); --fill: color-mix(in srgb, var(--ink) 15%, transparent); --well: rgb(0 0 0 / .24); --shade: rgb(0 0 0 / .42); color: var(--ink); }
+body { --ink: var(--on-sky); --dim: rgb(255 255 255 / .88); --line: rgb(255 255 255 / .16); --fill: rgb(255 255 255 / .15); --low: rgb(255 255 255 / .76); --well: rgb(0 0 0 / .24); --shade: rgb(0 0 0 / .42); color: var(--ink); }
+/* iPhones before iOS 16.2 do not know color-mix and keep the plain white above. */
+@supports (color: color-mix(in srgb, red, blue)) { body { --dim: color-mix(in srgb, var(--ink) 88%, transparent); --line: color-mix(in srgb, var(--ink) 16%, transparent); --fill: color-mix(in srgb, var(--ink) 15%, transparent); --low: color-mix(in srgb, var(--ink) 76%, transparent); } }
 .black { --ink: #fff; --glass: rgb(48 50 58 / .62); } .black #sky { display: none; }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 html, body { color-scheme: dark; height: 100%; background: #05070d; overflow: hidden; font: 400 17px/1.3 -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
@@ -45,7 +46,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 #wash { position: fixed; inset: 0; z-index: 0; width: 100%; height: 100%; opacity: 0; }
 #middle { display: flex; align-items: center; justify-content: center; } #middle:has(#unmute:not([hidden])) { justify-content: space-between; }
 #clock { font-size: clamp(4.5rem, 11vw, 7.5rem); font-weight: 600; line-height: .95; letter-spacing: -.045em; white-space: nowrap; font-variant-numeric: tabular-nums; text-box: trim-both cap alphabetic; }
-#clock b { display: inline-block; font-weight: inherit; padding-right: .05em; margin-right: -.05em; background: linear-gradient(var(--ink) 32%, color-mix(in srgb, var(--ink) 76%, transparent) 88%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+#clock b { display: inline-block; font-weight: inherit; padding-right: .05em; margin-right: -.05em; background: linear-gradient(var(--ink) 32%, var(--low) 88%); -webkit-background-clip: text; background-clip: text; color: transparent; }
 #clock small { font-size: .2em; font-weight: 600; letter-spacing: 0; margin-left: .5em; color: var(--dim); }
 #sky { transition: opacity 1.6s ease-out; } .dawn #sky { opacity: .06; transition: none; } /* The robot switches the morning on. */
 #scene { position: fixed; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; }
@@ -117,7 +118,8 @@ body:has(.sheet:not([hidden])) :is(#ui, #pager, #unmute, #play) { visibility: hi
 #apps { flex: 1; min-height: 0; display: flex; flex-wrap: wrap; place-content: center; gap: 20px calc((100% - 396px) / 3); }
 .app { display: grid; justify-items: center; gap: 9px; width: 132px; font-size: 16px; font-weight: 600; text-shadow: 0 1px 12px var(--shade); }
 .app .tile { width: 100px; height: 100px; border-radius: 28px; display: grid; place-items: center; background: rgb(255 255 255 / .13); box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .3), 0 14px 30px -14px rgb(0 0 0 / .7); transition: transform .3s var(--spring), background-color .2s; }
-.app svg { width: 50px; height: 50px; } .app:hover .tile { background: rgb(255 255 255 / .2); } .app:active .tile { transform: scale(.94); }
+.app img { width: 62px; height: 62px; object-fit: contain; border-radius: 14px; } .app .tile b { font-size: 44px; line-height: 1; } .app > :last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #apps.many { overflow-y: auto; scrollbar-width: none; place-content: flex-start center; padding: 4px 0 40px; } #apps .text { max-width: 30ch; text-align: center; text-wrap: balance; }
+.app:hover .tile { background: rgb(255 255 255 / .2); } .app:active .tile { transform: scale(.94); }
 
 
 
@@ -228,7 +230,7 @@ textarea { width: 100%; min-height: 150px; border-radius: 18px; border: 0; backg
 #pad { display: grid; grid-template-columns: repeat(3, 76px); justify-content: space-between; gap: 10px; } #pad button { height: 76px; border-radius: 50%; background: var(--fill); font-size: 30px; } #pad .word { background: none; font-size: 17px; font-weight: 600; }
 
 @media (max-height: 390px) and (orientation: landscape) { .three > div { padding: 4px 6px; } .three div div { margin-top: 0; } #tabs { gap: 1px; } #tabs button { min-height: 44px; }
-  #apps { row-gap: 14px; } .app .tile { width: 86px; height: 86px; border-radius: 24px; } .app svg { width: 43px; height: 43px; }
+  #apps { row-gap: 14px; } .app .tile { width: 86px; height: 86px; border-radius: 24px; } .app img { width: 54px; height: 54px; }
   #play-b.grid:has(.hold) button:not(.hold) { min-height: 82px; } #play-b.grid:has(.hold) button:not(.hold) .i { width: 52px; height: 52px; padding: 14px; }
   #pad button { height: 66px; } #pad { grid-template-columns: repeat(3, 66px); } #now { padding: 10px 16px; min-height: 0; } #cover { width: 190px; height: 190px; } #dial { width: 150px; } }
 @media (orientation: portrait) {
@@ -241,6 +243,25 @@ textarea { width: 100%; min-height: 150px; border-radius: 18px; border: 0; backg
   #sheet { grid-template: auto auto 1fr / 1fr; gap: 10px; } #tabs { flex-direction: row; overflow: auto hidden; }
   #pin { grid-template-columns: 1fr; align-content: center; justify-items: center; text-align: center; padding: var(--t) var(--r); } #pad { width: 260px; }
 }
+/* Small and old phones */
+@media (orientation: portrait) and (max-width: 379px) {
+  #clock { font-size: 64px; } #date { max-width: calc(100% - 150px); overflow: hidden; } .page::before, #bot { flex-basis: 40%; }
+  #apps { gap: 10px 0; } .app { font-size: 14px; } .app .tile { width: 74px; height: 74px; border-radius: 21px; } .app img { width: 46px; height: 46px; }
+  #pin { align-content: start; padding-top: 22px; } #pin h2 { font-size: 23px; padding: 0 48px; } #pin p { font-size: 15px; margin-top: 6px; } #dots { height: 40px; font-size: 28px; margin-top: 2px; } #pad { width: 230px; grid-template-columns: repeat(3, 62px); gap: 8px; } #pad button { height: 62px; font-size: 26px; }
+  #play-b.grid { overflow-y: auto; scrollbar-width: none; } #play-b.grid button { min-height: 92px; font-size: 14px; } #play-b.grid .i { width: 54px; height: 54px; padding: 15px; }
+}
+@media (orientation: portrait) and (max-width: 379px) and (max-height: 600px) {
+  .page::before, #bot { flex-basis: 38%; } #clock { font-size: 52px; } #now { padding: 12px 16px; gap: 10px; } #play-b.grid button { min-height: 76px; }
+}
+@media (orientation: landscape) and (max-height: 361px) {
+  #apps { row-gap: 8px; } .app { gap: 5px; font-size: 14px; width: 104px; } .app .tile { width: 66px; height: 66px; border-radius: 19px; } .app img { width: 42px; height: 42px; }
+  #pin { gap: 20px; padding: 10px 6vw; } #pin h2 { font-size: 24px; } #pad { gap: 6px; } #pad button { height: 58px; } #pad, #pad button { width: auto; } #pad button { width: 58px; }
+  #pin { grid-template-columns: 1fr 190px; padding-right: calc(6vw + 44px); } #clock { font-size: 56px; } #now { gap: 0 10px; padding: 10px 14px; } #stats { gap: 6px; }
+  #play-b.grid { overflow-y: auto; scrollbar-width: none; gap: 4px; } #play-b.grid button { min-height: 74px; font-size: 13px; gap: 4px; } #play-b.grid .i { width: 46px; height: 46px; padding: 12px; }
+}
+/* Too narrow for the words and three rings side by side: the rings wait under Menu > Body. */
+@media (orientation: landscape) and (max-width: 660px) { #stats { display: none; } }
+@media (orientation: landscape) and (max-width: 600px) { #date span + span { display: none; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
 </style>
 <link rel="stylesheet" href="glass.css">
@@ -266,11 +287,6 @@ textarea { width: 100%; min-height: 150px; border-radius: 18px; border: 0; backg
   <section class="page shell" id="p-apps" aria-label="Apps"><div class="in">
     <div class="top"><h1>Apps</h1><div class="hint"><span class="two-line"></span></div><div class="clk" aria-hidden="true"></div></div>
     <div id="apps" role="group" aria-label="Open on your laptop">
-      <button class="app" data-app="netflix" aria-label="Open Netflix on your laptop"><span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#e50914" d="M6.2 1.5h3.3l5.1 12.6V1.5h3.2v21h-3.3L9.4 9.9v12.6H6.2z"/></svg></span><span>Netflix</span></button>
-      <button class="app" data-app="youtube" aria-label="Open YouTube on your laptop"><span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="4.5" width="22" height="15" rx="4.5" fill="#ff0000"/><path d="M10 9.1v5.8l5-2.9z" fill="#fff"/></svg></span><span>YouTube</span></button>
-      <button class="app" data-app="claude" aria-label="Open Claude on your laptop"><span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="#d97757" stroke-width="2.3" stroke-linecap="round" d="M14.0 12.3L21.3 13.3M13.6 13.2L20.2 18.4M12.7 13.9L15.5 20.7M11.7 14.0L10.6 22.3M10.8 13.6L6.2 19.4M10.1 12.7L2.4 15.9M10.0 11.7L2.7 10.7M10.4 10.8L3.8 5.6M11.3 10.1L8.5 3.3M12.3 10.0L13.4 1.7M13.2 10.4L17.8 4.6M13.9 11.3L21.6 8.1"/></svg></span><span>Claude</span></button>
-      <button class="app" data-app="github" aria-label="Open your GitHub page on your laptop"><span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#fff" d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 21.795 24 17.295 24 12c0-6.63-5.37-12-12-12"/></svg></span><span>GitHub</span></button>
-      <button class="app" data-app="mail" aria-label="Open your mail on your laptop"><span class="tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285f4" d="M1.6 20.2h3.8v-9.3L0 6.9v11.7c0 .9.7 1.6 1.6 1.6z"/><path fill="#34a853" d="M18.6 20.2h3.8c.9 0 1.6-.7 1.6-1.6V6.9l-5.4 4z"/><path fill="#fbbc04" d="M18.6 3.9v7L24 6.9V4.7c0-2-2.300-3.200-3.900-2z"/><path fill="#ea4335" d="M5.400 10.900v-7l6.600 4.900 6.600-4.900v7L12 15.800z"/><path fill="#c5221f" d="M0 4.700v2.200l5.400 4v-7L3.900 2.700C2.300 1.500 0 2.700 0 4.700z"/></svg></span><span>Mail</span></button>
     </div>
   </div></section>
   <section class="page shell" id="p-music" aria-label="Music" hidden><div class="in">
@@ -318,7 +334,7 @@ for (const b of document.querySelectorAll('[data-i]')) b.insertAdjacentHTML('aft
 for (const r of document.querySelectorAll('.ring')) r.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 50 50" aria-hidden="true"><circle cx="25" cy="25" r="22"/><circle cx="25" cy="25" r="22" pathLength="100"/></svg>');
 
 // ---- Settings, kept on the phone ----
-const GROUPS = { Look: ['back', 'dusk', 'body', 'side', 'hours'], 'On screen': ['claude', 'stats', 'app', 'visit'], Reminders: ['mail', 'mailtime', 'chat', 'daily', 'water', 'rest'], Sound: ['sound', 'voice'] };
+// Looks, reminders, sounds and apps are changed in the laptop window. The phone keeps a copy, and only what needs the phone itself.
 const sources = Object.assign(document.createElement('div'), { id: 'sources' }); let needy = '';
 const cfg = { ...NORMAL };
 try { Object.assign(cfg, JSON.parse(localStorage.deskbot || '{}')); } catch {}
@@ -353,19 +369,14 @@ function apply() {
   spot = tall ? [.5, .255, .95, .46] : [(from + to) / 2 / innerWidth, .5, (to - from) / innerWidth, 1]; bot?.frame(...spot);
   timeNow = ''; tick(); render(); goTo(here, 'instant');
 }
-let tab = 'Look';
+let tab = 'This phone';
 function drawRows() {
   const row = (label, control) => `<div><span>${label}</span>${control}</div>`, pill = (id, text) => `<button class="pill" id="${id}">${text}</button>`;
-  const control = (k, [label, opts]) => opts.length === 2 && opts[0][0].startsWith('o') ? `<button role="switch" data-k="${k}" aria-label="${label}"></button>`
-    : `<div class="${opts[0][1] ? 'seg' : 'sws'}" role="group" aria-label="${label}">${opts.map(([v, t, s]) => `<button data-k="${k}" data-v="${v}" ${t ? '' : `style="--s:${s}" aria-label="${v}"`}>${t}</button>`).join('')}</div>`;
-  $('#tabs').innerHTML = [...Object.keys(GROUPS), 'Robot', 'Connections'].map(t => `<button aria-pressed="${t === tab}"${t === 'Connections' && needy ? ' class="needs"' : ''}>${t}</button>`).join('');
+  $('#tabs').innerHTML = ['This phone', 'Connections'].map(t => `<button aria-pressed="${t === tab}"${t === 'Connections' && needy ? ' class="needs"' : ''}>${t}</button>`).join('');
   requestAnimationFrame(() => $('#tabs [aria-pressed=true]').scrollIntoView({ block: 'nearest', inline: 'center' }));
   if (tab === 'Connections') return $('#rows').replaceChildren(sources);
-  $('#rows').innerHTML = `<div class="list">${tab === 'Robot' ? row('Allow and Deny from this phone', pill('pair', st?.paired ? 'On' : st?.pin ? 'Enter PIN' : 'Set a PIN')) + row('See everything it can do', pill('tour', 'Play')) + row('Walk to the laptop screen', pill('go', 'Try'))
-    : GROUPS[tab].map(k => row(OPTIONS[k][0], control(k, OPTIONS[k]))).join('') + (tab === 'Sound' ? row('Test the sound', pill('beep', 'Play')) : '')}</div>${tab !== 'Reminders' ? '' : `<h2 class="label">Meal times</h2><div class="list">${row(OPTIONS.mess[0], control('mess', OPTIONS.mess))}${Object.entries(mealTimes(cfg.meals)).map(([id, t]) => row(MEALS[id][0], t.map((v, n) => `<input type="time" data-m="${id}" data-n="${n}" value="${v}" aria-label="${MEALS[id][0]} ${n ? 'ends' : 'starts'}">`).join('to'))).join('')}${row(OPTIONS.lock[0], control('lock', OPTIONS.lock))}</div>`}`;
-  mark();
+  $('#rows').innerHTML = `<div class="list">${row('Allow and Deny from this phone', pill('pair', st?.paired ? 'On' : st?.pin ? 'Enter PIN' : 'Set a PIN')) + row('Test the sound', pill('beep', 'Play')) + row('See everything it can do', pill('tour', 'Play')) + row('Walk to the laptop screen', pill('go', 'Try'))}</div><p class="label">To change apps, looks, reminders and sounds, open Desk Bot on your laptop, then Settings.</p>`;
 }
-function mark() { for (const b of document.querySelectorAll('#rows [data-k]')) b.dataset.v ? b.setAttribute('aria-pressed', cfg[b.dataset.k] === b.dataset.v) : b.setAttribute('aria-checked', cfg[b.dataset.k] === 'on'); }
 // Plays every action in turn, so you can see them without waiting for the real thing.
 let tour = null, shown = null, scene = null;
 const TOUR = [['idle', 'Calm: nothing needs you'], ['work', 'Focused: Claude is writing code'], ['read', 'Reading: Claude is reading files'], ['search', 'Curious: Claude is looking things up'], ['think', 'Thinking: Claude is planning'], ['sit', 'You have worked long, so it sits down'], ['b-lean', 'Moving with you'], ['r-jack', 'A workout together'], ['med', 'Time for your medicine'], ['listen', 'Listening: how was your day?'], ['hug', 'A hug on a hard day'], ['keep', 'It keeps a worry until tomorrow'], ['stay', 'It just sits with you'], ['ask', 'Claude needs your OK'], ['impatient', 'Impatient: waiting over a minute'], ['question', 'Claude asked you a question'], ['quiet', 'Claude went quiet'], ['worried', 'Worried: an error'], ['dizzy', 'Dizzy: three errors in a row'], ['relieved', 'Relieved: it works again'], ['excited', 'Excited: a quick job is done'], ['proud', 'Proud: a long job is done'], ['surprised', 'Surprised: new mail!'], ['mail', 'Opening your new mail'], ['wake', 'Waking up: good morning'], ['charge', 'Powered up: the charger is in'], ['parcel', 'Caught it: a download is done'], ['trophy', 'Your code was merged'], ['helmet', 'Checks failed: time to fix'], ['guilty', 'Guilty: someone waits for your reply'], ['sweat', 'Sweating: laptop works very hard'], ['lowbatt', 'Weak: laptop battery is low'], ['yawn', 'Yawning: it is past midnight'], ['sleep', 'Sleeping: you are away'], ['welcome', 'Happy: you came back'], ['thirsty', 'Thirsty: water time'], ['shy', 'Shy: you petted me'], ['laugh', 'Laughing: that tickles'], ['annoyed', 'Annoyed: too much poking'], ['chat', 'WhatsApp message'], ['dance', 'Break time: dance!'], ['five', 'High five'], ['eat', 'Eating a battery snack'], ['meeting', 'Meeting soon'], ['brief', 'Morning brief'], ['tick', 'To-do done'], ['focus', 'Focus time'], ['hungry', 'Meal time'], ['hurry', 'The meal ends soon'], ['eyes', 'Rest your eyes'], ['stretch', 'Stretch time'], ['diary', 'End of the day'], ['bedtime', 'Bedtime'], ['answer', 'Claude answered'], ['press', 'Laptop button'], ['offline', 'Laptop is offline']];
@@ -376,15 +387,7 @@ $('#rows').onclick = e => {
   if (b.id === 'tour') { $('#sheet').hidden = true; if (!tour) playTour(); return; }
   if (b.id === 'go') { $('#sheet').hidden = true; return goVisit('wave', 'Hi! I came over to say hello', true); }
   if (b.id === 'pair') return st?.paired ? null : openPin();
-  cfg[b.dataset.k] = b.dataset.v || (cfg[b.dataset.k] === 'on' ? 'off' : 'on'); mark();
-  keep(b.dataset.k); apply();
 };
-// A time is taken when you leave the field: the iPhone wheel reports every number it passes.
-$('#rows').addEventListener('focusout', e => {
-  const { m, n } = e.target.dataset; if (!m) return; const old = mealTimes(cfg.meals)[m], now = [...old], row = e.target.closest('.list > div'); now[n] = e.target.value; row.querySelector('.wrong')?.remove();
-  if (now[n] && now[0] < now[1]) { cfg.meals = { ...cfg.meals, [m]: now }; keep('meals'); return render(); }
-  e.target.value = old[n]; row.append(el('p', { className: 'wrong', role: 'alert', textContent: now[n] ? 'It must start before it ends' : 'Pick a time' }));
-});
 $('#tabs').onclick = e => { const b = e.target.closest('button'); if (b) { tab = b.textContent; drawRows(); $('#rows').scrollTop = 0; } };
 $('#gear').onclick = () => { if (needy) tab = 'Connections'; drawRows(); $('#sheet').hidden = false; };
 $('#done').onclick = () => { $('#sheet').hidden = true; };
@@ -399,7 +402,7 @@ const SPRING = (() => {
 })();
 root.style.setProperty('--spring', SPRING);
 const spring = (node, from, to, duration = 600) => calm.matches ? null : node.animate([from, to], { duration, easing: SPRING });
-const timeOf = t => new Date(t).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: cfg.hours !== '24' }).replace(/am|pm/, x => x.toUpperCase());
+const timeOf = t => new Date(t).toLocaleTimeString(LOCALE, { hour: 'numeric', minute: '2-digit', hour12: cfg.hours !== '24' }).replace(/am|pm/, x => x.toUpperCase());
 let timeNow = '';
 function tick() {
   const d = new Date(), h = d.getHours(), text = `${cfg.hours === '24' ? String(h).padStart(2, '0') : h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`, c = $('#clock');
@@ -420,9 +423,9 @@ const dayMinute = t => { const d = new Date(t); return d.getHours() * 60 + d.get
 const isNight = t => { const w = st?.weather, m = dayMinute(t); return m < (w?.sunrise ? dayMinute(w.sunrise) : 375) || m >= (w?.sunset ? dayMinute(w.sunset) : 1095); };
 const skyIcon = (code, t) => icon('w-' + (code === 'clear' && isNight(t) ? 'night' : code === 'clouds' && isNight(t) ? 'cloudnight' : code));
 function drawDate(d = new Date()) {
-  const w = online() ? st.weather : null, b = $('#date'), day = d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' });
+  const w = online() ? st.weather : null, b = $('#date'), day = d.toLocaleDateString(LOCALE, innerWidth < 380 || innerWidth < 660 && innerWidth > innerHeight ? { weekday: 'short', day: 'numeric', month: 'short' } : { weekday: 'long', day: 'numeric', month: 'long' });
   b.replaceChildren(el('span', { textContent: day })); b.ariaLabel = `${day}. Open Today`;
-  if (w) { b.insertAdjacentHTML('beforeend', `<span>${skyIcon(w.code, +d)}</span>`); b.lastChild.append(`${Math.round(w.temp)}°`); }
+  if (w) { b.insertAdjacentHTML('beforeend', `<span>${skyIcon(w.code, +d)}</span>`); b.lastChild.append(degrees(w.temp, w)); }
 }
 
 // ---- The sky ----
@@ -510,7 +513,7 @@ const until = t => { const m = Math.max(1, Math.round((t - Date.now()) / 60e3));
 function drawClaudePage(all) {
   const u = online() && cfg.claude === 'on' ? st.usage : null, parts = [[u?.session, '5-hour limit', 'five', 89], [u?.week, 'Weekly limit', 'week', 65]].filter(p => p[0]);
   once('limits', [u, Math.floor(Date.now() / 60e3), cfg.hours, cfg.claude], () => {
-    const tint = c => `--c:var(--${c})`, full = v => v.pct >= 100 ? 'Used up, resets' : v.pct >= 80 ? 'Almost full, resets' : 'Resets', day = t => new Date(t).toDateString() === new Date().toDateString() ? '' : new Date(t).toLocaleDateString('en-IN', { weekday: 'short' }) + ' ';
+    const tint = c => `--c:var(--${c})`, full = v => v.pct >= 100 ? 'Used up, resets' : v.pct >= 80 ? 'Almost full, resets' : 'Resets', day = t => new Date(t).toDateString() === new Date().toDateString() ? '' : new Date(t).toLocaleDateString(LOCALE, { weekday: 'short' }) + ' ';
     const dial = list => `<svg id="dial" viewBox="0 0 200 200" aria-hidden="true">${list.map(([v, , c, r]) => `<g style="${tint(c)}"><circle class="bg" cx="100" cy="100" r="${r}"/>${v.pct > 0 ? `<circle cx="100" cy="100" r="${r}" pathLength="100" stroke-dasharray="${Math.min(100, +v.pct)} 200"/>` : ''}</g>`).join('')}</svg>`;
     $('#limits').innerHTML = parts.length ? dial(parts) + `<div id="legend">${parts.map(([v, name, c]) => `<div style="${tint(c)}"><b>${Math.round(v.pct)}<small>%</small></b><p><strong>${name}</strong>${v.resets > Date.now() ? `<span>${full(v)} ${day(v.resets)}${timeOf(v.resets)}</span><span>in ${until(v.resets)}</span>` : '<span>used</span>'}</p></div>`).join('')}</div>`
       : dial([[{ pct: 0 }, , 'five', 89], [{ pct: 0 }, , 'week', 65]]) + `<p class="text">${cfg.claude === 'off' ? 'Claude is hidden. Turn it on in Settings.' : 'Your limits show up here after Claude next runs on the laptop.'}</p>`;
@@ -520,7 +523,23 @@ function drawClaudePage(all) {
 }
 
 // ---- Apps ----
-// The apps on the laptop. The phone names one; the laptop decides what runs (apps.js).
+// The apps chosen in the laptop window. The phone sends the id of one; the laptop knows what it starts (apptiles.js).
+const pictures = new Map();
+async function pictureOf(id, img) {
+  if (!pictures.has(id)) pictures.set(id, send0('/api/icon?id=' + id).then(async r => { if (!r.ok) throw 0; return URL.createObjectURL(await r.blob()); }));
+  try { img.src = await pictures.get(id); } catch { pictures.delete(id); }
+}
+const send0 = url => fetch(url, { headers: { 'X-Token': token } });
+function drawApps() {
+  const list = st?.tiles; $('#p-apps').hidden = !!st?.paired && !list; // Docker cannot open anything
+  once('tiles', [list, !!st?.paired], () => {
+    $('#apps').classList.toggle('many', (list || []).length > 6);
+    $('#apps').replaceChildren(...(list || []).map(t => { const b = el('button', { className: 'app', ariaLabel: `Open ${t.name} on your laptop` }), tile = el('span', { className: 'tile' }); b.dataset.app = t.id;
+      if (t.icon) { const img = el('img', { alt: '' }); tile.append(img); pictureOf(t.id, img); } else tile.append(el('b', { textContent: [...t.name][0].toUpperCase() }));
+      b.append(tile, el('span', { textContent: t.name })); return b; }));
+    if (!list?.length) $('#apps').append(el('p', { className: 'text', textContent: st?.paired ? 'No apps yet. Add them in Desk Bot on your laptop: Settings, then Apps' : 'Enter your PIN to see your apps' }));
+  });
+}
 $('#apps').onclick = async e => {
   const b = e.target.closest('button[data-app]'); if (!b) return;
   if (!st?.paired) return openPin();
@@ -569,13 +588,15 @@ async function drawCover(m) {
 
 // ---- Connections ----
 const SOURCE_WORDS = { on: s => s.note || (s.via ? `Working, from ${s.via}` : 'Working'), backup: s => `On backup${s.via ? `: ${s.via}` : ''}${/^The first choice/.test(s.note) ? '' : '. ' + s.note}`, stale: s => s.at ? `Showing the last one, from ${timeOf(s.at)}` : s.note || 'Showing the last one', off: s => s.note || 'Off', setup: s => s.note || 'Needs you to set it up' };
+// Nobody has to use GitHub, Claude or Google. Only a sign-in that ran out asks for you.
+const spare = s => ['github', 'limits', 'claude'].includes(s.id) || ['mail', 'calendar'].includes(s.id) && !/expired/.test(s.note);
 function drawLinks() {
   const list = online() && st.sources || [], rank = ['setup', 'stale', 'backup', 'on', 'off'];
-  const bad = list.filter(s => s.state === 'setup'); needy = bad.map(s => s.name).join(', '); $('#gear').classList.toggle('needs', !!needy); $('#gear').ariaLabel = needy ? `Settings. Needs you: ${needy}` : 'Settings';
+  const bad = list.filter(s => s.state === 'setup' && !spare(s)); needy = bad.map(s => s.name).join(', '); $('#gear').classList.toggle('needs', !!needy); $('#gear').ariaLabel = needy ? `Settings. Needs you: ${needy}` : 'Settings';
   const vitals = online() && cfg.stats === 'on' ? [['CPU', st.cpu], ['RAM', st.ram], ['battery', st.battery]].filter(v => v[1] != null).map(([n, v]) => `${n} ${v}%`).join(', ') : '';
   once('sources', [list, vitals, misses > 3, st?.paired, cfg.hours], () => {
-    const words = (s, state) => state === 'setup' && ['mail', 'calendar'].includes(s.id) && !/google\/connect/.test(s.note) ? 'Connect Google on the laptop: open 127.0.0.1:4747/google/connect and tick both boxes' : s.id === 'laptop' && state === 'on' && vitals || SOURCE_WORDS[state](s);
-    sources.replaceChildren(...[...list].sort((a, b) => rank.indexOf(a.state) - rank.indexOf(b.state)).map(s => { const state = SOURCE_WORDS[s.state] ? s.state : 'off', text = words(s, state), d = el('div', { className: `src ${state}${text.length > 56 ? ' wide' : ''}`, innerHTML: icon('is-' + state) }); d.append(el('div', {}, el('b', { className: 'one-line', textContent: s.name }), el('small', { textContent: text }))); if (s.id === 'weather' && /About me/.test(text)) d.append(el('button', { className: 'pill', textContent: 'Set your city', onclick: about })); if (s.id === 'mail' && state === 'setup' && st?.mail?.state === 'expired') d.append(el('button', { className: 'pill', textContent: 'Sign in on the laptop', onclick: () => signIn() })); return d; }),
+    const words = (s, state) => state === 'setup' && ['mail', 'calendar'].includes(s.id) && !/google\/connect/.test(s.note) ? 'Connect Google on the laptop. The guide on GitHub shows how' : s.id === 'laptop' && state === 'on' && vitals || SOURCE_WORDS[state](s);
+    sources.replaceChildren(...[...list].sort((a, b) => rank.indexOf(a.state) - rank.indexOf(b.state)).map(s => { const state = SOURCE_WORDS[s.state] ? s.state : 'off', text = (s.state === 'setup' && spare(s) ? 'If you use it: ' : '') + words(s, state), d = el('div', { className: `src ${state}${text.length > 56 ? ' wide' : ''}`, innerHTML: icon('is-' + state) }); d.append(el('div', {}, el('b', { className: 'one-line', textContent: s.name }), el('small', { textContent: text }))); if (s.id === 'weather' && /About me/.test(text)) d.append(el('button', { className: 'pill', textContent: 'Set your city', onclick: about })); if (s.id === 'mail' && state === 'setup' && st?.mail?.state === 'expired') d.append(el('button', { className: 'pill', textContent: 'Sign in on the laptop', onclick: () => signIn() })); return d; }),
       ...(list.length ? [] : [el('p', { className: 'text', textContent: !online() ? 'The laptop is offline. I keep trying.' : st.paired ? 'Checking your connections…' : 'Set a PIN to see your connections.' })]));
   });
 }
@@ -619,7 +640,7 @@ function render() {
   if (!tour) follow(card ? '' : now.page || ''); // A card needs its buttons, and those are on Home.
   for (const h of document.querySelectorAll('.hint span')) if (h.textContent !== say) h.textContent = say;
   $('#unmute').hidden = cfg.sound === 'off' || audio?.state === 'running' || !/iPhone|Android/.test(navigator.userAgent);
-  once('date', [online() && st.weather && [st.weather.temp, st.weather.code]], () => drawDate());
+  once('date', [online() && st.weather && [st.weather.temp, st.weather.code, st.weather.f]], () => drawDate());
   drawMusic(); drawClaudePage(all); drawLinks(); drawSky();
 }
 // Tapping the words opens what they are about, or says why they are there.
@@ -655,7 +676,7 @@ function sleepPage() {
 
 // ---- Answering Claude ----
 let token = ''; try { token = localStorage.token || ''; } catch {}
-let digits = '', first = '', audio = null;
+let digits = '', first = '', typed = false, audio = null;
 const skipped = new Set();
 const send = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Token': token }, body: JSON.stringify(body) });
 
@@ -718,10 +739,13 @@ $('#later').onclick = () => { skipped.add(put = shown); drawAsk(); render(); };
 // After "Answer on laptop", a tap on the robot or the words brings the request back.
 function reopenAsk() { if (!put || !(st?.asks || []).some(a => a.id === put)) return false; skipped.delete(put); put = ''; drawAsk(); render(); return true; }
 
+// The first phone brings a code from the laptop window. The square with the QR code carries it, so then nothing has to be typed.
+let code = (/^#(\d{6})$/.exec(location.hash) || [])[1] || ''; if (code) history.replaceState(null, '', location.pathname);
 function openPin(error) {
+  const fresh = !st?.pin, ask = fresh && st?.needCode && !code, of = fresh && st?.needCode && typed ? 1 : 0;
   digits = ''; if (!error) first = '';
-  $('#pin-t').textContent = error || (st?.pin ? 'Enter your PIN' : 'Step 1 of 2: choose a PIN');
-  $('#pin-p').textContent = st?.pin ? 'Needed once on this phone to answer Claude.' : first ? 'Not saved yet. Enter the same digits, then tap OK.' : '4 to 8 digits, then tap OK. It stops others on your network from answering Claude.';
+  $('#pin-t').textContent = error || (!fresh ? 'Enter your PIN' : ask ? 'Step 1 of 3: the code from your laptop' : `Step ${1 + of} of ${2 + of}: choose a PIN`);
+  $('#pin-p').textContent = !fresh ? 'Needed once on this phone to answer Claude.' : ask ? 'Open Desk Bot on your laptop. The code is beside the QR code.' : first ? 'Not saved yet. Enter the same digits, then tap OK.' : '6 to 8 digits, then tap OK. It stops others on your network from using your robot.';
   $('#dots').textContent = ''; $('#pin').hidden = false;
 }
 $('#pad').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8, 9, 'Delete', 0, 'OK'].map(k => `<button ${k === 'OK' || k === 'Delete' ? 'class="word"' : ''}>${k}</button>`).join('');
@@ -731,19 +755,20 @@ $('#pad').onclick = async e => {
   if (k === 'Delete') digits = digits.slice(0, -1);
   else if (k !== 'OK') digits = (digits + k).slice(0, 8);
   else {
-    if (digits.length < 4) return void ($('#pin-t').textContent = 'At least 4 digits');
-    if (!st?.pin && !first) { first = digits; return openPin('Step 2 of 2: type the same PIN again'); }
-    if (!st?.pin && first !== digits) { first = ''; return openPin("Didn't match. Step 1 of 2: choose a PIN"); }
+    if (!st?.pin && st?.needCode && !code) { if (digits.length !== 6) return void ($('#pin-t').textContent = 'The code has 6 digits'); code = digits; typed = true; return openPin(); }
+    const least = st?.pin ? 4 : 6; if (digits.length < least) return void ($('#pin-t').textContent = `At least ${least} digits`);
+    if (!st?.pin && !first) { first = digits; return openPin('Now type the same PIN again'); }
+    if (!st?.pin && first !== digits) { first = ''; return openPin("Didn't match. Choose a PIN"); }
     try {
-      const r = await (await send('/api/pair', { pin: digits })).json();
-      if (!r.token) return openPin(r.error || 'Try again');
+      const r = await (await send('/api/pair', { pin: digits, code })).json();
+      if (!r.token) { if (r.code) { code = ''; first = ''; } return openPin(r.error || 'Try again'); }
       token = r.token; try { localStorage.token = token; } catch {}
       $('#pin').hidden = true; $('#sheet').hidden = true;
       pokeText = 'Done! You can answer Claude from here'; pokeUntil = Date.now() + 4000; render();
     } catch { openPin('No connection. Try again'); }
     return;
   }
-  $('#dots').textContent = '•'.repeat(digits.length);
+  $('#dots').textContent = !st?.pin && st?.needCode && !code ? digits : '•'.repeat(digits.length);
 };
 
 let asked = false, version = 0, lastError = '';
@@ -773,7 +798,7 @@ async function poll() {
     if (!st.paired && !asked && /iPhone|Android/.test(navigator.userAgent)) { asked = true; openPin(); }
   } catch { misses++; }
   clearTimeout(t);
-  drawAsk(); render();
+  drawAsk(); drawApps(); render();
   // The laptop holds each request until something happens, so ask again straight away.
   setTimeout(poll, misses ? 1500 : 50);
 }
@@ -865,7 +890,7 @@ $('#menu').onclick = things;
 // When something is due, in words: "Today, 5:00 PM", "Friday", "30 December". small: only what you need on Home.
 function whenWords(at, allDay, small) {
   const now = new Date(), d = new Date(at), zero = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()), far = Math.round((zero(d) - zero(now)) / 864e5), time = allDay ? '' : timeOf(at);
-  const day = far === 0 ? 'Today' : far === 1 ? 'Tomorrow' : far === -1 ? 'Yesterday' : far > 1 && far < 7 ? d.toLocaleDateString('en-IN', { weekday: small ? 'short' : 'long' }) : d.toLocaleDateString('en-IN', { day: 'numeric', month: small ? 'short' : 'long' });
+  const day = far === 0 ? 'Today' : far === 1 ? 'Tomorrow' : far === -1 ? 'Yesterday' : far > 1 && far < 7 ? d.toLocaleDateString(LOCALE, { weekday: small ? 'short' : 'long' }) : d.toLocaleDateString(LOCALE, { day: 'numeric', month: small ? 'short' : 'long' });
   return small ? far === 0 && time || day : [day, time].filter(Boolean).join(', ');
 }
 const lower = t => t.replace(/^(To|Ye)/, c => c.toLowerCase()), isLate = t => !t.done && !!t.at && t.at < Date.now(), dueWords = (t, small) => isLate(t) ? small ? 'Late' : `Late, ${lower(whenWords(t.at, t.allDay, true))}` : whenWords(t.at, t.allDay, small);
@@ -876,7 +901,7 @@ const dueTag = t => t.at ? [el('em', { textContent: dueWords(t), className: isLa
 const undoTo = (words, b, page) => async () => { await b(); perform('idle', words, 2500); if (!$('#play').hidden) page(); };
 async function dropTodo(t) { if (!await life({ did: 'remove', id: t.id })) return; todos(); perform('idle', 'Removed', 7000, undoTo('It is back', () => life({ did: 'restore', ...t }), todos)); }
 function todos() {
-  const list = byDay(st.life?.todos, Date.now()), box = el('input', { placeholder: 'Like: DBMS Friday 5pm', ariaLabel: 'Add a to-do', maxLength: 160, enterKeyHint: 'done' }), hint = tell('', 'who'), error = wrong('');
+  const list = byDay(st.life?.todos, Date.now()), box = el('input', { placeholder: 'Like: Report Friday 5pm', ariaLabel: 'Add a to-do', maxLength: 160, enterKeyHint: 'done' }), hint = tell('', 'who'), error = wrong('');
   box.oninput = () => { const p = parseWhen(box.value, Date.now()); hint.hidden = !p.at; hint.textContent = p.at ? `${p.text} · ${whenWords(p.at, p.allDay)}` : ''; }; box.oninput();
   const add = async () => { if (!box.value.trim()) return; error.hidden = true; if (await life({ did: 'todo', text: box.value, quick: true })) return todos(); oops(error, list.length >= 50 ? 'The list is full. Remove one first' : 'Not saved. Try again'); };
   box.onkeydown = e => { if (e.key === 'Enter') add(); };
@@ -1078,7 +1103,7 @@ function exercise(last) {
 // The last seven nights as bars on one clock, and the days as numbers.
 const hoursOf = m => m >= 60 ? `${Math.floor(m / 60)} h ${m % 60 ? String(m % 60).padStart(2, '0') : ''}`.trim() : `${m} min`;
 function weekPage() {
-  const c = st.care, v = st.body, by = new Map([...(c.past || []), { day: c.day, drinks: c.drinks, moves: c.moves, sat: c.sat, sleep: c.sleep?.min ? c.sleep : null }].map(d => [d.day, d])), rows = v.days.map((d, i) => { const [y, m, n] = d.day.split('-').map(Number); return { ...d, ...by.get(d.day), name: i === 6 ? 'Today' : new Date(y, m - 1, n).toLocaleDateString('en-IN', { weekday: 'short' }) }; });
+  const c = st.care, v = st.body, by = new Map([...(c.past || []), { day: c.day, drinks: c.drinks, moves: c.moves, sat: c.sat, sleep: c.sleep?.min ? c.sleep : null }].map(d => [d.day, d])), rows = v.days.map((d, i) => { const [y, m, n] = d.day.split('-').map(Number); return { ...d, ...by.get(d.day), name: i === 6 ? 'Today' : new Date(y, m - 1, n).toLocaleDateString(LOCALE, { weekday: 'short' }) }; });
   // Minutes after 6 PM of the evening before, so a night never crosses the edge.
   const at = t => { const d = new Date(t); return (d.getHours() * 60 + d.getMinutes() + 360) % 1440; }, slept = rows.filter(r => r.sleep), [bh, bm] = (st.life?.me?.bed || '23:30').split(':'), bed = (bh * 60 + +bm + 360) % 1440;
   const lo = Math.floor(Math.min(bed, 270, ...slept.map(r => at(r.sleep.from))) / 60), hi = Math.ceil(Math.max(840, ...slept.map(r => at(r.sleep.to))) / 60), every = innerWidth < 500 ? 4 : hi - lo > 13 ? 3 : 2, x = m => `${((m / 60 - lo) / (hi - lo) * 100).toFixed(2)}%`;
@@ -1105,7 +1130,7 @@ const FEEL = ['', 'Awful', 'Low', 'Okay', 'Good', 'Great'], SKIES = ['', 'w-stor
 const felt = b => { if (b.did === 'mood' || b.did === 'skip') Object.assign(st?.feel || {}, { asked: true }); return toLaptop('feel', { ...b, at: Date.now() }); };
 // Words that must not wait until tomorrow. It only opens the page with people to call; nothing is sent anywhere.
 const URGENT = /\b(suicid\w*|kill(ing)? my ?self|end(ing)? (it all|my life)|(want|wanna|wish|better)\b.{0,14}\b(die|dead)|don'?t want to (live|be here|wake up)|(hurt|harm|cut)(ting|ing)? my ?self|self.?harm|no reason to live|(chani|chachi|chacchi)po\w*)\b|చనిపో|చచ్చిపో|ఆత్మహత్య/i;
-const dayName = day => { const [y, m, d] = day.split('-').map(Number), t = new Date(y, m - 1, d), ago = Math.round((new Date(st.feel.today.split('-')[0], st.feel.today.split('-')[1] - 1, st.feel.today.split('-')[2]) - t) / 864e5); return ago === 0 ? 'today' : ago === 1 ? 'yesterday' : ago < 7 ? `on ${t.toLocaleDateString('en-IN', { weekday: 'long' })}` : `on ${t.toLocaleDateString('en-IN', { day: 'numeric', month: 'long' })}`; };
+const dayName = day => { const [y, m, d] = day.split('-').map(Number), t = new Date(y, m - 1, d), ago = Math.round((new Date(st.feel.today.split('-')[0], st.feel.today.split('-')[1] - 1, st.feel.today.split('-')[2]) - t) / 864e5); return ago === 0 ? 'today' : ago === 1 ? 'yesterday' : ago < 7 ? `on ${t.toLocaleDateString(LOCALE, { weekday: 'long' })}` : `on ${t.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' })}`; };
 const short = (t, n) => { const a = [...t]; return a.length > n ? a.slice(0, n - 1).join('').trim() + '…' : t; }, close = (mood, words, ms = 5000, undo) => { stopPlay(); perform(mood, words, ms, undo); };
 const needFeel = () => { if (!st?.paired) return void openPin(); if (!st.feel) return void perform('worried', 'I need your laptop for this', 3500); return st.feel; };
 function mindPage() {
@@ -1218,7 +1243,7 @@ function askPage() {
     if (me === asking) send('/api/ask', { clear: 1 }).catch(() => {});
   };
   box.onkeydown = e => { if (e.key === 'Enter') go(); };
-  page('Ask me', things, el('div', { className: 'line' }, box, btn('Ask', () => go(), 'go')), error, el('div', { className: 'chips' }, ...['Who needs a reply?', 'I have 20 minutes', 'What is next?', 'I drank water', 'Add DBMS Friday 5pm to my list'].map(t => btn(t, () => t.startsWith('Add') ? (box.value = 'Add ', box.focus()) : go(t), 'pill'))), old); box.focus();
+  page('Ask me', things, el('div', { className: 'line' }, box, btn('Ask', () => go(), 'go')), error, el('div', { className: 'chips' }, ...['Who needs a reply?', 'I have 20 minutes', 'What is next?', 'I drank water', 'Add Report Friday 5pm to my list'].map(t => btn(t, () => t.startsWith('Add') ? (box.value = 'Add ', box.focus()) : go(t), 'pill'))), old); box.focus();
   // What you asked before, until the laptop restarts.
   send('/api/ask', { past: 1 }).then(r => r.json()).then(({ past }) => { if (past?.length && old.isConnected) old.append(el('h3', { className: 'label', style: 'margin-bottom: 8px', textContent: 'Before' }), el('div', { className: 'list' }, ...past.slice(-5).reverse().map(p => el('button', { className: 'item', onclick: () => page('Before', askPage, el('p', { className: 'who', textContent: `“${p.q}”` }), el('p', { className: 'text', textContent: p.a }), btn('Ask it again', () => { askPage(); go(p.q); })) }, el('span', { textContent: short(p.q, 40) }), el('em', { textContent: timeOf(p.at) }))))); }).catch(() => {});
 }
@@ -1251,7 +1276,7 @@ function shop() {
 // Day and month, never "3-21". Gives '' until both are picked.
 function birthday(now) {
   const [m, d] = (now || '').split('-'), list = (label, items, v) => { const s = el('select', { ariaLabel: label }, el('option', { value: '', textContent: label }), ...items.map((t, i) => el('option', { value: i + 1, textContent: t }))); s.value = v || ''; return s; };
-  const month = list('Month', Array.from({ length: 12 }, (_, i) => new Date(2024, i, 1).toLocaleDateString('en-IN', { month: 'long' })), m), day = list('Day', Array.from({ length: 31 }, (_, i) => i + 1), d);
+  const month = list('Month', Array.from({ length: 12 }, (_, i) => new Date(2024, i, 1).toLocaleDateString(LOCALE, { month: 'long' })), m), day = list('Day', Array.from({ length: 31 }, (_, i) => i + 1), d);
   return { box: el('div', { className: 'pair' }, day, month), value: () => month.value && day.value ? `${month.value}-${day.value}` : '' };
 }
 const HELP = { sleep: 'Sleeping well', move: 'Moving more', mind: 'A calmer mind', water: 'Drinking water', focus: 'Study and to-dos', mail: 'Mail I must answer' };
@@ -1282,7 +1307,7 @@ const ALOUD = new Set(['wake', 'meeting', 'ask', 'impatient', 'question', 'proud
 let spoken = '';
 function say(text) {
   if (cfg.voice !== 'on' || !window.speechSynthesis || !text) return; speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text); u.lang = 'en-IN'; u.pitch = 1.35; u.rate = 1.02; u.onstart = () => bot?.talk(text.length / 13); u.onend = () => bot?.talk(0); speechSynthesis.speak(u);
+  const u = new SpeechSynthesisUtterance(text); u.lang = LOCALE; u.pitch = 1.35; u.rate = 1.02; u.onstart = () => bot?.talk(text.length / 13); u.onend = () => bot?.talk(0); speechSynthesis.speak(u);
 }
 function speak(mood, text, quiet) { if (mood !== heardMood) { if (heardMood && !quiet) sfx(mood); heardMood = mood; } const key = mood + text; if (key === spoken) return; spoken = key; if (ALOUD.has(mood) && !tour && !quiet) say(text); }
 
@@ -1423,7 +1448,7 @@ addEventListener('touchmove', e => watch(e.touches[0].clientX, e.touches[0].clie
 // The rest of the page works even if 3D can't start.
 import('./bot.js').then(m => { bot = m.createBot($('#scene')); bot.lightning(() => cfg.back === 'sky' && sky?.flash || 0); sessionStorage.retry = 0; skyKey = ''; apply(); })
   .catch(e => {
-    lastError = '3d: ' + e.message;
+    lastError = '3d: ' + e.message; if (/webgl/i.test(e.message)) return; // this device cannot draw 3D
     // Usually the laptop was restarting, so try again a few times.
     const n = +(sessionStorage.retry || 0); if (n < 5) { sessionStorage.retry = n + 1; setTimeout(() => location.reload(), 10000); }
   });

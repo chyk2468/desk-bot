@@ -36,7 +36,7 @@ let srv; const boot = async () => { srv = spawn('node', ['server.js'], { env, cw
 const signIn = async (q = '') => { const to = new URL((await go(B + '/google/connect' + q)).headers.get('location')); return { to, res: await go(`${to.searchParams.get('redirect_uri')}?code=c&state=${to.searchParams.get('state')}`) }; };
 (async () => {
   await boot();
-  const { token } = await (await fetch(B + '/api/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"pin":"2468"}' })).json();
+  const { token } = await (await fetch(B + '/api/pair', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"pin":"246810"}' })).json();
   const status = t => fetch(B + '/api/status', { headers: { 'X-Token': t } }).then(r => r.json());
   assert.equal((await status(token)).mail.state, 'off'); assert.equal((await go(B + '/google/connect')).status, 400); console.log('ok clear message before setup');
   fs.writeFileSync(path.join(dir, 'client_secret_x.json'), JSON.stringify({ installed: { client_id: 'id', client_secret: 's' } }));

@@ -2,6 +2,8 @@
 
 Desk Bot has an MCP server: `mcp.js`. The AI app must run on this laptop. It starts the server by itself, and no key is needed. In the commands below, write the real folder: after the one-line install it is `C:/Users/<you>/desk-bot/mcp.js` on Windows and `~/desk-bot/mcp.js` on Mac and Linux. It needs Node.js on the laptop, also when the bot runs in Docker.
 
+**Installed with Desk-Bot-Setup.exe?** Node.js is inside. In the commands below, replace `node` with `"C:/Users/<you>/AppData/Local/Programs/Desk Bot/runtime/node.exe"` and use `"C:/Users/<you>/AppData/Local/Programs/Desk Bot/mcp.js"`, with the quotes.
+
 **Claude Code**
 
 ```sh

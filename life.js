@@ -7,8 +7,8 @@ const SHOP = { glasses: 30, cap: 40, bow: 40, headphones: 60, crown: 150 };
 const FESTIVALS = { '1-1': 'newyear', '1-14': 'kite', '1-15': 'kite', '1-26': 'flag', '8-15': 'flag', '10-31': 'pumpkin', '12-24': 'xmas', '12-25': 'xmas', '12-31': 'newyear' };
 // Diwali follows the moon, so the dates are listed.
 const DIWALI = ['2027-10-29', '2028-10-17', '2029-11-5'];
-// The flag days are India's own.
-if (!/Kolkata|Calcutta/.test(Intl.DateTimeFormat().resolvedOptions().timeZone)) { delete FESTIVALS['1-26']; delete FESTIVALS['8-15']; }
+// Kite day, Diwali and the flag days are India's own.
+if (!/Kolkata|Calcutta/.test(Intl.DateTimeFormat().resolvedOptions().timeZone)) { for (const day of ['1-14', '1-15', '1-26', '8-15']) delete FESTIVALS[day]; DIWALI.length = 0; }
 const WANTS = ['sleep', 'move', 'mind', 'water', 'focus', 'mail'];
 const PACKS = { exam: ['Hall ticket', 'ID card', 'Pens and a pencil', 'Calculator', 'Water bottle'], interview: ['Two copies of your resume', 'ID card', 'Clothes ready', 'Notebook and pen', 'Phone charged'] };
 const clean = (v, n) => String(v ?? '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);

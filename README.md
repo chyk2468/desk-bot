@@ -11,7 +11,15 @@ No account, no npm packages, and no API key needed. Your data stays on your lapt
 
 ## Install
 
-**Windows 10 or 11** (everything works): open PowerShell and run
+**Windows 10 or 11, 64-bit** (everything works): download [Desk-Bot-Setup.exe](https://github.com/chyk2468/desk-bot/releases/latest/download/Desk-Bot-Setup.exe) and open it. Nothing else is needed.
+
+- Windows may say it does not know this app, because the file is not signed yet. Choose **More info**, then **Run anyway**. Every release also has a `.sha256` file to check the download with.
+- Some Windows 11 laptops have Smart App Control, and some work laptops have rules, that block unsigned files completely. Use the command below there, if you are allowed to.
+- Tick "Let my phone connect". Windows asks once for permission.
+
+Then Desk Bot opens and shows three steps: scan the square with your phone, say who you are, choose the apps for your phone.
+
+Prefer a command? With [Node.js](https://nodejs.org) 22 or newer, open PowerShell and run
 
 ```powershell
 irm https://raw.githubusercontent.com/chyk2468/desk-bot/main/install.ps1 | iex
@@ -33,9 +41,15 @@ cd desk-bot
 docker compose up -d
 ```
 
-Then open http://127.0.0.1:4747/app.html on the laptop. It shows the address to open on the phone. With Docker, use the laptop's own Wi-Fi address and port 4748. On the phone, choose a PIN, then use Share > Add to Home Screen for the full screen.
+Then open http://127.0.0.1:4747/app.html on the laptop. It shows a code and the address for the phone. So that the QR code is right in Docker, start it with the laptop's own Wi-Fi address: `DESK_BOT_ADDRESS=192.168.1.20 docker compose up -d` (PowerShell: `$env:DESK_BOT_ADDRESS = '192.168.1.20'; docker compose up -d`). Ports taken? Set `DESK_BOT_APP_PORT` and `DESK_BOT_PHONE_PORT` the same way. Your files are in the `data` volume: `docker compose cp file.json desk-bot:/app/data/`.
 
-It starts by itself when you sign in. To update, run the same command again (Docker: `git pull`, then `docker compose up -d --build`).
+On the phone, scan the QR code, choose a PIN of 6 to 8 digits, then use Share > Add to Home Screen for the full screen. Any phone with a browser from the last few years works, iPhone or Android.
+
+It starts by itself when you sign in. To update, install the new version over the old one, or run the same command again (Docker: `git pull`, then `docker compose up -d --build`). Your data stays. The laptop window tells you when there is a new version: it asks GitHub once a day and sends nothing about you.
+
+## Make it yours
+
+Everything is changed in the laptop window, under **Settings**: the apps on your phone, reminders and goals, the robot's looks, popups, news, Celsius or Fahrenheit, and what it knows about you. The phone keeps only what needs the phone itself.
 
 ## What works where
 
@@ -43,6 +57,7 @@ It starts by itself when you sign in. To update, run the same command again (Doc
 |---|---|---|---|
 | Robot, weather, news, to-dos, focus, water, meals, games | Yes | Yes | Yes |
 | Gmail and Calendar (your own Google key, see below) | Yes | Yes | Yes |
+| Opening apps from the phone | Yes | Yes (web pages; also apps on Mac) | No |
 | Laptop app, AI apps through [MCP](MCP.md) | Yes | Yes | Yes |
 | Claude sessions | Yes | Yes | Turn on in `compose.yaml` |
 | Claude limits, Claude as the backup answer, Allow / Deny, GitHub, downloads | Yes | Yes | No |
@@ -54,25 +69,27 @@ Tested on Windows 11, and in Linux through Docker. The Mac part has not been tri
 
 ## Safety
 
-- Anyone on the same network can open the page, but sees nothing personal without the PIN. Use 6 digits or more. The first PIN can only be chosen while the app is open on the laptop.
+- Anyone on the same network can open the page, but sees nothing personal without the PIN. The first phone also needs the 6-digit code from the laptop window. Five wrong PINs lock that device for 5 minutes, then longer.
 - The phone talks to the laptop over plain http. Use it on a home network you trust. On a shared or public Wi-Fi, use the laptop's own hotspot on Windows: run `$env:DESK_BOT_NETWORK = 'hotspot'` before installing, or put `{"network":"hotspot"}` in `data/config.json` and restart.
 - Your PIN (scrambled), Google sign-in, to-dos and log are in the `data` folder. Never share it.
 
 ## Everyday things
 
-- Phone can't open the page: if Windows asks about the network, allow Node.js on private networks. Guest Wi-Fi often keeps devices apart.
+- Phone can't open the page: both must be on the same network, and a VPN or guest Wi-Fi often keeps them apart. On Windows, run the installer again and tick "Let my phone connect".
+- The address uses port 4747, or 4757, 4767 or 4777 if another program has it. The choice is kept in `data/port`. Below, 4747 means yours.
+- Your files: `%LOCALAPPDATA%\Programs\Desk Bot\data` after the installer, `desk-bot/data` in your home folder after the command
 - Auto-start off: `powershell -ExecutionPolicy Bypass -File autostart.ps1 -Remove`, or `sh install.sh --remove` on Mac and Linux
 - Forgot the PIN: delete `data/pin.json`, restart, and set a new one on the phone
 - Log: `data/bot.log`
-- `npm run look` photographs all 84 screens with made-up data into `old-look/shots` and names every cut word, button outside the screen and page that is too wide. `npm test` does this for the 17 most crowded ones. Needs Edge or Chrome (`19-long-names` is always named: a very long name stops after two lines)
+- `npm run look` photographs every screen with made-up data into `old-look/shots` and names every cut word, button outside the screen and page that is too wide. `npm test` does this for the most crowded ones, at every phone size. Needs Edge or Chrome (`19-long-names` is always named: a very long name stops after two lines)
 - Tests: `npm test`
 
 ## Allow or deny Claude Code from the phone
 
-Add this to `~/.claude/settings.json`, with the real folder. If the phone is away, Claude Code asks on the laptop as usual.
+Add this to `~/.claude/settings.json`, with the real folder. If the phone is away, Claude Code asks on the laptop as usual. After the Windows installer, replace `node` with the full path of `runtime\node.exe` in Desk Bot's folder, in quotes (see `MCP.md`).
 
 ```json
-{ "hooks": { "PermissionRequest": [{ "hooks": [{ "type": "command", "command": "node /full/path/to/desk-bot/hook/desk-bot-approve.js", "timeout": 300 }] }] } }
+{ "hooks": { "PermissionRequest": [{ "hooks": [{ "type": "command", "command": "node \"/full/path/to/desk-bot/hook/desk-bot-approve.js\"", "timeout": 300 }] }] } }
 ```
 
 ## Gmail
@@ -108,7 +125,7 @@ Overlap check: after changing a pose, step every state in `bot.states` and make 
 
 - `public/mind.js` decides the mood. Every mood has a cause; the first matching rule wins. Tests: `node mind.test.js`
 - Home is about you: three rings (Sleep, Move, Water) that never change place, and one best next step in words. `bestStep()` in `mind.js` picks it: something within the hour, then what you asked help with, then sitting long, a short night, an old mail, water, your list. Claude is on Home only when it needs you. No AI is used for this.
-- `care.js` times water (6 small glasses, 90 minutes apart, every hour on a day you are unwell, 10 AM to 9 PM) and breaks (after 90 minutes of work). Three times "Later" or "Not now" and it backs off. Change the numbers at the top of the file. Tests: `node care.test.js`
+- `care.js` times water (6 small glasses or your own number, 90 minutes apart, every hour on a day you are unwell, 10 AM to 9 PM) and breaks (after 90 minutes of work). Three times "Later" or "Not now" and it backs off. Tests: `node care.test.js`
 - Move counts the times you were away from the laptop for 5 minutes, guided moves you finish, and walks you add with a tap. Sleep is an estimate: from the last use at night (or your bedtime, if the laptop was closed earlier) to the first use in the morning. If it cannot tell, it shows "?"; tap the ring to put it right. Both stay in `data/care.json`, are shown only on a phone with the PIN and in Your week in the laptop window, and are never sent to an AI. On Mac, Linux and Docker the laptop cannot tell when you are away, so you fill them in yourself.
 - Menu > Body: guided moves for neck, back, wrists, legs and eyes, workouts of 7 and 12 minutes, a workout log with your last numbers and your best, a weekly goal (a rest day you mark counts), the last seven nights and days, medicine, and "Unwell today" (rest and water first). `body.js` keeps it in `data/body.json`. Only a phone with the PIN sees it; AI apps never do. It is a companion, not a doctor. Tests: `node body.test.js`
 - Menu > Mind: how today was (one tap, or skip it), slow breathing for 1, 3 or 5 minutes, ten quiet minutes, "Stay with me", 5 4 3 2 1 (five things you see, four you hear, and so on), a place for a worry until tomorrow, good things that come back on a hard day, a month of small skies, and people to call. There is no score and no streak. After 14 answers it can say what goes with your better days: a hint, not proof.
@@ -119,7 +136,7 @@ Overlap check: after changing a pose, step every state in `bot.states` and make 
 - After 50 minutes at the laptop it asks you to move for two minutes, and only when you stop typing for a moment. Three times "Not now" and it stays quiet until tomorrow.
 - Gym, yoga, running and similar events from your calendar get a card with the time to leave (Menu > Body > My plan sets the way there), and a question afterwards: done, short or missed.
 - The eye break fills the phone with a countdown and ends with a bright flash on the phone and the laptop, so it works with the sound off.
-- After sunset the phone gets warmer and dimmer, and more so from an hour before bedtime (Settings > Look). Left alone, it goes back to Home after a minute.
+- After sunset the phone gets warmer and dimmer, and more so from an hour before bedtime (Settings > Robot). Left alone, it goes back to Home after a minute.
 - `notify.ps1` reads WhatsApp notifications from Windows. They stay in memory, go only to phones with the PIN, and are never logged. Windows notifications must be on.
 
 ## Where the weather is for
@@ -145,11 +162,11 @@ A city typed in Menu > About me comes first. With none, `place.ps1` reads the la
 
 ## The Apps page
 
-The Apps page has five tiles. `apps.js` starts the app for each one: Netflix, YouTube and Claude open their installed Windows apps (found by their Start menu names), and GitHub and Gmail open in Chrome. Put the Chrome profile of your mail and your GitHub name in `data/config.json`, for example `{"chrome_profile": "Profile 3", "github": "your-name"}`; without them, the default browser opens GitHub's front page. The day's events are under Menu > Calendar (or tap the date). The phone sends only the name, and only a paired phone can start an app. Tests: `node apps.test.js`
+You choose up to 12 apps in the laptop window: Settings > Apps. Type the name of an installed app (Windows and Mac) or a web address. `apptiles.js` keeps the list in `data/tiles.json` and the pictures in `data/icons`; `apps.js` finds and starts them. The phone sends only a tile's id, only a paired phone can open one, and only the laptop window can change the list. Web pages open in your default browser, or in one Chrome profile if you put `{"chrome_profile": "Profile 3"}` in `data/config.json`. Tests: `node apps.test.js`
 
 ## The laptop app
 
-`Desk Bot` on the Desktop opens `public/app.html` in its own window (icon gone: run `desktop-icon.ps1`). It opens on Your week and can change to-dos, water, focus, songs, outfits and the settings (one place, six parts), never approvals or the PIN.
+`Desk Bot` on the Desktop opens `public/app.html` in its own window (icon gone: run `desktop-icon.ps1`). It opens on Your week and can change to-dos, water, focus, songs, outfits and the settings (one place, seven parts), never approvals or the PIN.
 
 - **Your week**: sleep, movement, water and focus of the last seven days, and your most-used apps. How your days felt stays hidden until you click Show. This page has its own door (`/api/week`) that the AI tools in `mcp.js` do not use. Any program you run on this laptop could still read the files in `data/`.
 - **Most-used apps**: `apptime.js` counts the minutes an app is in front while you are there (no touch for 3 minutes stops the count, also in a film). Names only, never window titles, kept 35 days in `data/apptime.json`; Forget clears it. Windows only.
@@ -165,7 +182,7 @@ After adding a new file to `public`, restart the bot straight away: it only serv
 
 ## Personal features
 
-- To-dos take a day and a time from your words: "DBMS Friday 5pm". `public/when.js` finds it, and the robot tells you ten minutes before. Tap a to-do to change it, move it or focus on it; a tick can be taken back and a removal undone. Tests: `node when.test.js`
+- To-dos take a day and a time from your words: "Report Friday 5pm". `public/when.js` finds it, and the robot tells you ten minutes before. Tap a to-do to change it, move it or focus on it; a tick can be taken back and a removal undone. Tests: `node when.test.js`
 - Focus time starts from a to-do and asks at the end if it is finished. "I have 20 minutes" (Ask me) or "Pick one for me" picks what is due first.
 - An exam, a test, a viva or an interview in your calendar or on your list gets a card the evening before and on the day: your own list of things to take, the place, and when to leave.
 - Menu > About me > What I know: what you told it to remember, whose mail comes first, and all that it keeps, each with Forget. Your week (and a question on Sunday evening) shows seven days in a few numbers.
@@ -193,6 +210,10 @@ Menu > Ask me on the phone takes a question or a job, such as "add revision to m
 
 `mcp.js` lets any AI app on this laptop use the bot. How to connect: `MCP.md`. Tests: `node mcp.test.js`
 
+## Contributing
+
+Ideas, bug reports and changes are welcome: `CONTRIBUTING.md` says how, and `docs/CODE-MAP.md` shows what each file does. Found a security problem? See `SECURITY.md`.
+
 ## Licence
 
-MIT, see `LICENSE`. It includes [Three.js](https://threejs.org) (MIT, `public/vendor/LICENSE`) and icons from [Lucide](https://lucide.dev) (ISC).
+MIT, see `LICENSE`. What others made is listed in `THIRD-PARTY-NOTICES.md`. It includes [Three.js](https://threejs.org) (MIT, `public/vendor/LICENSE`) and icons from [Lucide](https://lucide.dev) (ISC).

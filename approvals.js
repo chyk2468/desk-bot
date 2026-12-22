@@ -3,7 +3,13 @@ const fs = require('fs'), path = require('path'), crypto = require('crypto');
 const FILE = process.env.DESK_BOT_DATA || path.join(__dirname, 'data', 'pin.json');
 let saved = {}; try { saved = JSON.parse(fs.readFileSync(FILE, 'utf8')); } catch {}
 const pending = new Map();
-let wrong = 0, lockedUntil = 0, phoneSeen = 0;
+let phoneSeen = 0;
+// Wrong PINs per device, so a stranger cannot lock the owner out. All of them together have a limit too.
+const tries = new Map(); let all = 0, allUntil = 0;
+const newCode = () => String(crypto.randomInt(1e6)).padStart(6, '0');
+// The first phone needs this code from the laptop window, so nobody else on the network can choose the PIN.
+let code = newCode();
+const NO_CODE = process.env.DESK_BOT_TEST && !process.env.DESK_BOT_CODE;
 
 const sha = t => crypto.createHash('sha256').update(t).digest('hex');
 const hashPin = (pin, salt) => crypto.scryptSync(pin, salt, 32).toString('hex');
@@ -23,6 +29,7 @@ function describe(input) {
 
 module.exports = {
   hasPin: () => !!saved.pin,
+  code: () => saved.pin || NO_CODE ? null : code,
   count: () => pending.size,
   sessionIds: () => new Set([...pending.values()].map(p => p.session)),
   isPaired(token) {
@@ -51,20 +58,27 @@ module.exports = {
     return true;
   },
   // The first PIN sent becomes the PIN. After that it must match.
-  pair(pin) {
-    if (Date.now() < lockedUntil) return { error: 'Too many tries. Wait 5 minutes.' };
-    if (!/^\d{4,8}$/.test(pin)) return { error: 'Use 4 to 8 digits.' };
+  pair(pin, who, given) {
+    const now = Date.now(), me = tries.get(who) || { wrong: 0, locks: 0, until: 0 };
+    if (now < me.until || now < allUntil) return { error: `Too many tries. Wait ${Math.ceil((Math.max(me.until, allUntil) - now) / 60e3)} minutes.` };
+    const miss = error => {
+      if (tries.size > 500) tries.clear();
+      tries.set(who, me);
+      if (++me.wrong >= 5) { me.wrong = 0; me.until = now + 5 * 60e3 * 2 ** Math.min(me.locks++, 8); }
+      if (++all >= 30) { all = 0; allUntil = now + 15 * 60e3; code = newCode(); }
+      return { error };
+    };
     if (!saved.pin) {
+      if (!NO_CODE && !(typeof given === 'string' && same(sha(given), sha(code)))) return { ...miss('Use the code shown in Desk Bot on your laptop.'), code: true };
+      if (typeof pin !== 'string' || !/^\d{6,8}$/.test(pin)) return { error: 'Use 6 to 8 digits.' };
       const salt = crypto.randomBytes(16).toString('hex');
       saved = { salt, pin: hashPin(pin, salt), tokens: [] };
-    } else if (!same(hashPin(pin, saved.salt), saved.pin)) {
-      if (++wrong >= 5) { wrong = 0; lockedUntil = Date.now() + 5 * 60e3; }
-      return { error: 'Wrong PIN.' };
-    }
-    wrong = 0;
+    } else if (typeof pin !== 'string' || !/^\d{4,8}$/.test(pin)) return { error: 'Use 4 to 8 digits.' };
+    else if (!same(hashPin(pin, saved.salt), saved.pin)) return miss('Wrong PIN.');
+    tries.delete(who);
     const token = crypto.randomBytes(32).toString('hex');
     saved.tokens = [...saved.tokens, sha(token)].slice(-5);
-    fs.writeFileSync(FILE, JSON.stringify(saved));
+    fs.writeFileSync(FILE, JSON.stringify(saved), { mode: 0o600 });
     phoneSeen = Date.now();
     return { token };
   },

@@ -14,9 +14,18 @@ node=$(command -v node || true)
 # Started from a downloaded copy: use that folder. Started from the internet: download to your home folder.
 if [ -f "$(dirname "$0")/server.js" ] && [ "$(basename "$0")" = install.sh ]; then dir=$(cd "$(dirname "$0")" && pwd)
 else
-  dir="$HOME/desk-bot"; mkdir -p "$dir"; echo 'Downloading Desk Bot...'
-  curl -fsSL https://github.com/chyk2468/desk-bot/archive/refs/heads/main.tar.gz | tar -xz -C "$dir" --strip-components 1
+  # The newest release, or the main branch while there is none.
+  tag=$(curl -fsSL https://api.github.com/repos/chyk2468/desk-bot/releases/latest 2>/dev/null | sed -n 's/^ *"tag_name": *"\(v[A-Za-z0-9._-]*\)".*/\1/p' || true)
+  ref=heads/main; [ -z "$tag" ] || ref="tags/$tag"
+  dir="$HOME/desk-bot"; mkdir -p "$dir"; echo "Downloading Desk Bot (${ref#*/})..."
+  curl -fsSL "https://github.com/chyk2468/desk-bot/archive/refs/$ref.tar.gz" | tar -xz -C "$dir" --strip-components 1
 fi
+# The bot writes its port on its first start. An older copy has a PIN and no port file: that one is on 4747.
+page() {
+  i=0; while [ $i -lt 10 ] && [ ! -f "$dir/data/port" ] && [ ! -f "$dir/data/pin.json" ]; do sleep 1; i=$((i + 1)); done
+  port=$(head -n 1 "$dir/data/port" 2>/dev/null | tr -d ' \r' || true); case "$port" in ''|*[!0-9]*) port=4747;; esac
+  echo "http://127.0.0.1:$port/app.html"
+}
 if [ "$(uname)" = Darwin ]; then
   mkdir -p "$(dirname "$mac")"
   cat > "$mac" <<END
@@ -30,10 +39,10 @@ if [ "$(uname)" = Darwin ]; then
 <key>RunAtLoad</key><true/><key>KeepAlive</key><true/>
 </dict></plist>
 END
-  launchctl unload "$mac" 2>/dev/null || true; launchctl load "$mac"; sleep 2; open http://127.0.0.1:4747/app.html
+  launchctl unload "$mac" 2>/dev/null || true; launchctl load "$mac"; sleep 2; open "$(page)"
 elif command -v systemctl >/dev/null && systemctl --user show-environment >/dev/null 2>&1; then
   mkdir -p "$(dirname "$unit")"
   printf '[Unit]\nDescription=Desk Bot\n[Service]\nWorkingDirectory=%s\nExecStart="%s" server.js\nEnvironment="PATH=%s"\nRestart=always\nRestartSec=5\n[Install]\nWantedBy=default.target\n' "$dir" "$node" "$PATH" > "$unit"
   systemctl --user daemon-reload; systemctl --user enable desk-bot; systemctl --user restart desk-bot
 else echo "This system has no user services, so start it yourself: cd \"$dir\" && npm start"; exit; fi
-echo 'Done. Open http://127.0.0.1:4747/app.html on this laptop; it shows how to connect your phone.'
+echo "Done. Open $(page) on this laptop; it shows how to connect your phone."

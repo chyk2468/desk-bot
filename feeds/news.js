@@ -19,13 +19,13 @@ function parse(xml, source) {
   return out;
 }
 const INDIA = /Kolkata|Calcutta/.test(Intl.DateTimeFormat().resolvedOptions().timeZone);
-const way = (name, url) => ({ name, get: async s => parse(await net.text(url, s), name) });
-const createNews = ({ pick = w => w } = {}) => createSwitch({ id: 'news', name: 'News', every: 900e3, staleAfter: 12 * 3600e3, timeout: 12e3, good: v => v.length > 0, ways: pick(INDIA ? [
-  way('The Hindu', 'https://www.thehindu.com/news/national/feeder/default.rss'),
-  way('Times of India', 'https://timesofindia.indiatimes.com/rssfeedstopstories.cms'),
-  way('BBC News', 'https://feeds.bbci.co.uk/news/world/asia/india/rss.xml'),
-] : [
-  way('BBC News', 'https://feeds.bbci.co.uk/news/world/rss.xml'),
-  way('The Guardian', 'https://www.theguardian.com/world/rss'),
-]) });
+const way = (name, url, when) => ({ name, when, get: async s => parse(await net.text(url, s), name) });
+// want(): auto (by the time zone), india, world or off.
+const createNews = ({ pick = w => w, want = () => 'auto' } = {}) => { const home = () => want() === 'india' || want() === 'auto' && INDIA, world = () => want() !== 'off' && !home(); return createSwitch({ id: 'news', name: 'News', every: 900e3, staleAfter: 12 * 3600e3, timeout: 12e3, good: v => v.length > 0, ways: pick([
+  way('The Hindu', 'https://www.thehindu.com/news/national/feeder/default.rss', home),
+  way('Times of India', 'https://timesofindia.indiatimes.com/rssfeedstopstories.cms', home),
+  way('BBC News', 'https://feeds.bbci.co.uk/news/world/asia/india/rss.xml', home),
+  way('BBC News', 'https://feeds.bbci.co.uk/news/world/rss.xml', world),
+  way('The Guardian', 'https://www.theguardian.com/world/rss', world),
+]) }); };
 module.exports = { createNews, parse };

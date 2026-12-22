@@ -1,7 +1,7 @@
 // Claude Code PermissionRequest hook: shows the request on the desk bot and returns its answer.
 // Any problem (bot off, phone away, timeout) prints nothing, so the normal laptop prompt decides.
 const http = require('http');
-const PORT = process.env.DESK_BOT_PORT || 4747;
+const PORT = process.env.DESK_BOT_PORT || require('../port.js').read();
 let input = '';
 process.stdin.setEncoding('utf8').on('data', d => input += d).on('end', () => {
   try {

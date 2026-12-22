@@ -8,7 +8,7 @@ import {
  	PointLight,
  	Scene,
  	Object3D,
-} from 'three';
+} from './three.module.js'; // a plain path instead of 'three', so older iPhones without import maps can load it
 
 /**
  * This class represents a scene with a basic room setup that can be used as

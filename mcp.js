@@ -2,7 +2,7 @@
 // Lets any AI app on this laptop use Desk Bot (MCP over stdin and stdout). The AI app starts it: node mcp.js
 // It can do what the laptop app can, plus make the robot say something. It can never answer Claude's permission requests, see the PIN, or read mail.
 const { mealTimes } = require('./public/meals.js'), { createTools, wrong, schema } = require('./tools.js');
-const URL = `http://127.0.0.1:${process.env.DESK_BOT_PORT || 4747}`, VERSIONS = ['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25'];
+const URL = `http://127.0.0.1:${process.env.DESK_BOT_PORT || require('./port.js').read()}`, VERSIONS = ['2024-11-05', '2025-03-26', '2025-06-18', '2025-11-25'];
 
 async function bot(body) {
   let r; try { r = await fetch(URL + '/api/app', { signal: AbortSignal.timeout(8000), ...(body && { method: 'POST', body: JSON.stringify(body) }), headers: { 'X-Desk-App': '1', ...(body && { 'Content-Type': 'application/json', Origin: URL }) } }); }

@@ -22,9 +22,17 @@
     visit: ['Robot visits the laptop screen', [['on', 'On'], ['off', 'Off']]],
     app: ['Name of the app in use', [['on', 'Show'], ['off', 'Hide']]],
     reader: ['Who may read mail text', [['off', 'Nobody'], ['claude', 'Claude'], ['groq', 'Groq']]],
+    glasses: ['Glasses of water a day', ['4', '5', '6', '7', '8', '10', '12'].map(n => [n, n])],
+    movegoal: ['Times to move a day', ['4', '6', '8', '10', '12'].map(n => [n, n])],
+    news: ['News', [['auto', 'Auto'], ['india', 'India'], ['world', 'World'], ['off', 'Off']]],
+    units: ['Temperature', [['auto', 'Auto'], ['c', '°C'], ['f', '°F']]],
     brain: ['Groq may see your mail and calendar', [['off', 'Off'], ['on', 'On']]],
   };
-  const NORMAL = { back: 'sky', dusk: 'on', body: 'silver', side: 'left', hours: '12', claude: 'on', mail: 'name', mailtime: 'each', chat: 'name', water: 'on', rest: 'on', mess: 'on', lock: 'off', meals: {}, sound: 'full', voice: 'off', daily: 'on', stats: 'on', app: 'on', visit: 'on', brain: 'off', reader: 'off' };
+  const NORMAL = { glasses: '6', movegoal: '8', news: 'auto', units: 'auto', back: 'sky', dusk: 'on', body: 'silver', side: 'left', hours: '12', claude: 'on', mail: 'name', mailtime: 'each', chat: 'name', water: 'on', rest: 'on', mess: 'on', lock: 'off', meals: {}, sound: 'full', voice: 'off', daily: 'on', stats: 'on', app: 'on', visit: 'on', brain: 'off', reader: 'off' };
+  // Everything is written in English, so dates are too: the English of this device, or the one of India for owners there.
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone, own = typeof navigator === 'undefined' ? Intl.DateTimeFormat().resolvedOptions().locale : navigator.language;
+  const LOCALE = /Kolkata|Calcutta/.test(zone) ? 'en-IN' : /^en\b/.test(own) ? own : 'en-GB';
+  const degrees = (v, w) => `${Math.round(w?.f ? v * 9 / 5 + 32 : v)}°`;
   const isTime = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
   // Keeps only settings that exist, with values they may have.
   function allowed(o) {
@@ -33,5 +41,5 @@
     if (o.meals && typeof o.meals === 'object') out.meals = Object.fromEntries(['breakfast', 'lunch', 'snacks', 'dinner'].filter(m => Array.isArray(o.meals[m]) && o.meals[m].slice(0, 2).every(isTime) && o.meals[m][0] < o.meals[m][1]).map(m => [m, o.meals[m].slice(0, 2)]));
     return out;
   }
-  Object.assign(root, { BODIES, OPTIONS, NORMAL, allowed });
+  Object.assign(root, { BODIES, OPTIONS, NORMAL, LOCALE, degrees, allowed });
 })(typeof window === 'undefined' ? module.exports : window);

@@ -8,7 +8,6 @@ const fs = require('fs'), { createTools, wrong, schema, text, READ, SAFE, SETTIN
 const MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'];
 const ROUNDS = 6, CALLS = 8, JOB = 60e3, REPLY = 20e3, CONFIRM = 60e3, REMEMBER = 10 * 60e3, SHORT_WAIT = 16e3, WAITS = 3;
 const PRESS = { play: 'Play or pause pressed', next: 'Next song', back: 'Previous song', louder: 'Louder', quieter: 'Quieter', mute: 'Mute pressed' };
-const APPS = { netflix: 'Netflix', youtube: 'YouTube', claude: 'Claude', github: 'GitHub', mail: 'your mail' };
 
 const SYSTEM = `You are the brain of Desk Bot, a small friendly robot on its owner's desk. Always answer in plain, simple English, even when the owner writes in Telugu or another language. At most 50 words, no markdown.
 The owner may ask for several things at once, also in Telugu written with English letters (apu = stop, chey = do, pettu = put, teesey = remove). Do what the owner asks by calling tools, one after another. Before you answer, go through the request again: every part must be done with a tool, or you must say which part is not done. Take to-do ids from "Desk now". Use 25 minutes when a focus length is not given.
@@ -22,7 +21,6 @@ If you cannot know something, such as live news, say so.`;
 const COUNT = { a: 1, one: 1, two: 2, three: 3, 1: 1, 2: 2, 3: 3 };
 const RULES = [
   [/^(?:i(?:'ve| have)? )?(?:just )?(?:drank|had|finished) (?:(a|one|two|three|[1-3]) )?(?:(?:more )?glass(?:es)? of )?water$/i, m => ['drank_water', { glasses: COUNT[(m[1] || 'a').toLowerCase()] }]],
-  [/^(?:open|start|launch) (netflix|youtube|claude|github|(?:my )?(?:g?mail))$/i, m => ['open_app', { app: /mail/i.test(m[1]) ? 'mail' : m[1].toLowerCase() }]],
   [/^(?:start |begin )?(?:a )?focus(?: timer| time)?(?: for)? (\d{1,2}) ?(?:m|mins?|minutes?)?$/i, m => ['start_focus', { minutes: +m[1] }]],
   [/^(?:start|begin) (?:a |the )?focus(?: timer| time)?$/i, () => ['start_focus', { minutes: 25 }]],
   [/^(?:stop|end|cancel) (?:the |my )?(?:focus|timer|focus timer)$/i, () => ['stop_focus', {}]],
@@ -37,16 +35,18 @@ const RULES = [
   [/^what(?:'s| is) (?:next|my next (?:meeting|event)|on my calendar)$/i, () => ['see_calendar', {}]],
   [/^(?:any|do i have any|show my|check my) (?:new )?(?:e?mails?)$|^who needs a reply$/i, () => ['see_mail', {}]],
   [/^what(?:'s| is) on my (?:list|to-?do list)$|^(?:show )?my to-?dos$/i, () => ['see_todos', {}]],
+  // Only names on the owner's own Apps page; "open the discussion" is not an app.
+  [/^(?:open|start|launch) (.{2,40})$/i, (m, appName) => appName(m[1]) && ['open_app', { app: m[1] }]],
 ];
 const tidy = s => s.trim().replace(/^(?:hey |hi )?(?:robot|desk bot)[, ]+/i, '').replace(/^(?:please|can you|could you) /i, '').replace(/[.!?\s]+$/, '').replace(/ please$/i, '').replace(/’/g, "'").replace(/\s+/g, ' ');
-const rule = s => { for (const [re, make] of RULES) { const m = re.exec(s); if (m) return make(m); } return null; };
-function plan(q) {
-  const s = tidy(q), one = rule(s); if (one) return [one];
-  const parts = s.split(/,? (?:and then|and|then) |, /i).map(p => rule(tidy(p))); return parts.length > 1 && parts.length <= CALLS && parts.every(Boolean) ? parts : null;
+const rule = (s, appName) => { for (const [re, make] of RULES) { const m = re.exec(s), r = m && make(m, appName); if (r) return r; } return null; };
+function plan(q, appName = () => '') {
+  const s = tidy(q), one = rule(s, appName); if (one) return [one];
+  const parts = s.split(/,? (?:and then|and|then) |, /i).map(p => rule(tidy(p), appName)); return parts.length > 1 && parts.length <= CALLS && parts.every(Boolean) ? parts : null;
 }
 
 // file: where the key is kept. bot(change): changes the desk and gives it back, or fails. look(): mail, calendar and music right now. ask(q, signal): Claude.
-module.exports = function createBrain({ file, url = 'https://api.groq.com/openai/v1', bot, look, facts = () => [], open, press, ask, confirmFor = CONFIRM }) {
+module.exports = function createBrain({ file, url = 'https://api.groq.com/openai/v1', bot, look, facts = () => [], open, appName = () => '', press, ask, confirmFor = CONFIRM }) {
   let key = ''; try { key = JSON.parse(fs.readFileSync(file, 'utf8')).key || ''; } catch {}
   let job = null, lastId = 0, turns = [], past = [], refused = false, last = null;
   const models = new Map(MODELS.map(id => [id, { until: 0, left: null, limit: null }]));
@@ -59,7 +59,7 @@ module.exports = function createBrain({ file, url = 'https://api.groq.com/openai
   const TOOLS = {
     ...shared,
     drank_water: ['Count water the owner drank.', { glasses: { type: 'integer', minimum: 1, maximum: 6, description: 'How many glasses' } }, async a => { let d; for (let i = 0; i < a.glasses; i++) d = await bot({ to: 'care', did: 'drank' }); return d; }, SAFE],
-    open_app: ['Open an app on the laptop.', { app: text('Which app', { enum: Object.keys(APPS) }) }, async a => { const r = await open(a.app); if (r.status !== 200) throw new Error(r.say || 'That did not open.'); }, SAFE],
+    open_app: ['Open an app from the owner\'s Apps page on the laptop.', { app: text('The name of the app, as the owner said it', { maxLength: 40 }) }, async a => { const r = await open(a.app); if (r.status !== 200) throw new Error(r.say || 'That did not open.'); }, SAFE],
     music: ['Control the music or the volume on the laptop.', { do: text('What to press', { enum: ['play', 'pause', 'next', 'back', 'louder', 'quieter', 'mute'] }) }, a => {
       // Play and pause are one button on the laptop, so look before pressing it.
       const on = !!look().music?.playing; if (a.do === 'pause' && !on) return 'Nothing is playing'; if (a.do === 'play' && on) return 'It is already playing';
@@ -82,7 +82,7 @@ module.exports = function createBrain({ file, url = 'https://api.groq.com/openai
     drank_water: (a, d, now) => [`Count ${a.glasses} glass${a.glasses > 1 ? 'es' : ''} of water`, `Water counted: ${now?.care.drinks || 0} of ${now?.care.goal || 6} glasses`],
     set_meal_time: a => [`Change ${MEALS[a.meal][0].toLowerCase()} to ${a.opens} until ${a.closes}`, `${MEALS[a.meal][0]} is now ${a.opens} to ${a.closes}`],
     change_setting: a => { const [label, opts] = SETTINGS[a.name], v = opts.find(o => o[0] === a.value)?.[1] || a.value; return [`Change “${label}” to ${v}`, `${label}: ${v}`]; },
-    open_app: a => [`Open ${APPS[a.app]}`, `Opening ${APPS[a.app]} on your laptop`], music: a => [`Press ${a.do}`, PRESS[a.do]], lock_laptop: () => ['Lock the laptop', 'Laptop locked'],
+    open_app: a => [`Open ${appName(a.app) || a.app}`, `Opening ${appName(a.app) || a.app} on your laptop`], music: a => [`Press ${a.do}`, PRESS[a.do]], lock_laptop: () => ['Lock the laptop', 'Laptop locked'],
   };
 
   // Runs one tool for a job. Never throws: a problem comes back in words, so the model can put it right.
@@ -179,7 +179,7 @@ module.exports = function createBrain({ file, url = 'https://api.groq.com/openai
   }
 
   async function run(j) {
-    const parts = plan(j.q); let a = '', ok = true;
+    const parts = plan(j.q, appName); let a = '', ok = true;
     if (parts?.every(([name, args]) => !wrong(name, LOCAL[name], args))) {
       j.by = 'laptop'; const said = []; for (const [name, args] of parts) { const r = await step(j, LOCAL, name, args, true); said.push(r.say.replace(/\.$/, '')); ok &&= r.ok; } a = said.join('. ') + '.';
     } else {

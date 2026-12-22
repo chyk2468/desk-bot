@@ -1,0 +1,36 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }}, Node ${{ matrix.node }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ matrix.node }}
+      # The screen check in camera.test.js runs wherever it finds Edge or Chrome, and GitHub's Linux has both.
+      # Letters are a little wider or narrower on each system, so once, on Windows, is enough.
+      - name: All tests, with the screen check
+        if: runner.os == 'Windows' && matrix.node == 24
+        run: npm test
+      - name: All tests, without the screen check
+        if: runner.os != 'Windows' || matrix.node != 24
+        shell: bash
+        run: node --test --test-concurrency=1 test.js $(ls *.test.js | grep -v '^camera')

@@ -16,4 +16,4 @@ function linux(root, now) {
   return { app: '', idle: guess(now), battery: bat ? +get(bat, 'capacity') : null, plugged: !bat || ['Charging', 'Full', 'Not charging'].includes(state) };
 }
 module.exports = { mac, linux,
-  read: async () => process.platform === 'darwin' ? mac(...await Promise.all([run('pmset', ['-g', 'batt']), run('ioreg', ['-c', 'IOHIDSystem', '-d', '4'])]), Date.now()) : linux('/sys/class/power_supply', Date.now()) };
+  read: async () => process.platform === 'win32' ? { app: '', idle: guess(Date.now()), battery: null, plugged: true } : process.platform === 'darwin' ? mac(...await Promise.all([run('pmset', ['-g', 'batt']), run('ioreg', ['-c', 'IOHIDSystem', '-d', '4'])]), Date.now()) : linux('/sys/class/power_supply', Date.now()) };

@@ -1,6 +1,6 @@
 // The 3D robot. Everything is modelled in code, so there is no model file to load.
 // show(state) picks what it acts out, act(name) plays a short one-off move on top.
-import * as THREE from 'three';
+import * as THREE from './vendor/three.module.js';
 import { RoundedBoxGeometry } from './vendor/RoundedBoxGeometry.js';
 
 const { sin, cos, abs, max, min, exp, PI } = Math;

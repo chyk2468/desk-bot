@@ -19,8 +19,8 @@ let srv;
   srv = spawn('node', ['server.js'], { env, cwd: __dirname, stdio: 'ignore' }); await wait(1200);
   assert.deepEqual(await ask('x').done, silent); console.log('ok no paired phone: silent');
   assert.equal((await post('/api/pair', { pin: '12' })).status, 403);
-  const { token } = await (await post('/api/pair', { pin: '2468' })).json(); assert(token);
-  assert(!fs.readFileSync(data, 'utf8').includes('2468') && !fs.readFileSync(data, 'utf8').includes(token)); console.log('ok PIN and token stored only as hashes');
+  const { token } = await (await post('/api/pair', { pin: '246810' })).json(); assert(token);
+  assert(!fs.readFileSync(data, 'utf8').includes('246810') && !fs.readFileSync(data, 'utf8').includes(token)); console.log('ok PIN and token stored only as hashes');
 
   for (const b of ['allow', 'deny']) {
     const h = ask('echo \u202ehi'); await wait(600);
@@ -54,7 +54,7 @@ let srv;
   assert.equal((await post('/api/decide', { id: l.id, behavior: 'allow' }, { 'X-Token': token })).status, 409); long.p.kill(); console.log('ok cut-off request cannot be allowed');
   assert.deepEqual(await ask('x', 'AskUserQuestion').done, silent); console.log('ok questions are left to the laptop');
   assert.equal((await post('/hook/permission', {})).status, 403);
-  for (let i = 0; i < 5; i++) assert.equal((await post('/api/pair', { pin: '0000' })).status, 403);
-  assert.match((await (await post('/api/pair', { pin: '2468' })).json()).error, /Too many/); console.log('ok locks after 5 wrong PINs');
+  for (let i = 0; i < 5; i++) assert.equal((await post('/api/pair', { pin: '000000' })).status, 403);
+  assert.match((await (await post('/api/pair', { pin: '246810' })).json()).error, /Too many/); console.log('ok locks after 5 wrong PINs');
 })().then(() => console.log('ALL PASSED'), e => { console.error('FAILED', e); process.exitCode = 1; })
   .finally(() => { srv && srv.kill(); fs.rmSync(data, { force: true }); });

@@ -6,7 +6,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0c1730">
 <link rel="icon" type="image/png" href="icon.png">
-<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
 <style>
 /* The laptop app: a list of places on the left, the place in the middle, the robot on the right. Same glass and sky as the phone. */
 :root { --ink: #fff; --dim: rgb(255 255 255 / .74); --line: rgb(255 255 255 / .13); --fill: rgb(255 255 255 / .13); --well: rgb(0 0 0 / .24); --glass: rgb(18 26 44 / .42); --on-sky: #fff; --tone: #dfe9ff;
@@ -65,7 +64,8 @@ select { font: inherit; color: var(--ink); background: var(--fill); border: 0; b
 .felt { display: flex; padding: 14px 10px; } .felt > div { flex: 1; min-width: 0; text-align: center; font-size: 12px; font-weight: 600; color: var(--dim); } .felt span { display: grid; place-items: center; height: 30px; } .felt b { display: block; min-height: 17px; font-size: 13px; color: var(--ink); } .felt .i { width: 26px; height: 26px; } .felt p { padding: 6px; font-size: 14px; }
 .meter { height: 5px; margin-top: 7px; border-radius: 9px; background: var(--fill); } .meter i { display: block; height: 100%; border-radius: 9px; background: #7db8ff; } .row.app { flex-wrap: nowrap; } .row.app > span { flex: 0 0 150px; text-align: right; } .foot { margin-top: 14px; align-items: center; } .foot .tip { flex: 1; font-size: 13px; }
 .line textarea { flex: 1; font: inherit; color: var(--ink); height: 46px; min-height: 46px; max-height: 160px; field-sizing: content; border: 0; border-radius: 15px; padding: 12px 16px; background: var(--well); box-shadow: inset 0 0 0 1px var(--line); resize: none; user-select: text; } .line textarea::placeholder { color: rgb(255 255 255 / .6); } .line textarea:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; } .play { color: var(--ink); margin: 0 -4px 0 -8px; }
-.parts { margin: 0 0 16px; } @media (max-width: 1120px) { .parts { display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 22px; } } .parts button { flex: 1 1 auto; padding: 0 8px; white-space: nowrap; } .code { width: 188px; margin: 0 auto 16px; padding: 4px; border-radius: 22px; background: #fff; } .code svg { display: block; width: 100%; }
+.face { width: 38px; height: 38px; border-radius: 10px; background: var(--fill); display: grid; place-items: center; font-weight: 700; font-size: 18px; flex: none; } .face img { width: 30px; height: 30px; object-fit: contain; border-radius: 7px; } .face + .name { display: block; } .bin:disabled { opacity: .25; cursor: default; } .cards.picks { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; } .picks button { min-height: 48px; border-radius: 14px; padding: 6px 12px; } .picks button:disabled { opacity: .4; cursor: default; }
+.parts { margin: 0 0 16px; } @media (max-width: 1120px) { .parts { display: grid; grid-template-columns: repeat(4, 1fr); border-radius: 22px; } } .parts button { flex: 1 1 auto; padding: 0 8px; white-space: nowrap; } .code { width: 188px; margin: 0 auto 16px; padding: 4px; border-radius: 22px; background: #fff; } .code svg { display: block; width: 100%; }
 </style>
 <link rel="stylesheet" href="glass.css">
 </head>
@@ -81,14 +81,14 @@ select { font: inherit; color: var(--ink); background: var(--fill); border: 0; b
 // The first time, the window takes a good size. After that Windows remembers yours.
 try { if (!localStorage.sized) { localStorage.sized = 1; resizeTo(1180, 780); } } catch {}
 const $ = s => document.querySelector(s), el = (tag, o = {}, ...kids) => { const n = Object.assign(document.createElement(tag), o); n.append(...kids.filter(Boolean)); return n; };
-const PLACES = { 'Your week': 'bars', 'To-dos': 'To-dos', 'Focus': 'Focus timer', 'Songs': 'headphones', 'Outfits': 'Outfits', 'Settings': 'settings' }, PARTS = ['Reminders', 'Robot', 'Popups', 'About me', 'Brain', 'Phone'];
-let d = null, here = 'Your week', part = 'Reminders', week = null, weekAt = 0, moods = false, songs = null, misses = 0, gotAt = 0, shownKey = '', bot = null, sky = null, spoken = 0, editing = null;
+const PLACES = { 'Your week': 'bars', 'To-dos': 'To-dos', 'Focus': 'Focus timer', 'Songs': 'headphones', 'Outfits': 'Outfits', 'Settings': 'settings' }, PARTS = ['Apps', 'Reminders', 'Robot', 'Popups', 'About me', 'Brain', 'Phone'];
+let d = null, here = 'Your week', part = 'Apps', apps = null, found = null, seeking = 0, appNote = '', busy = '', guide = 0, week = null, weekAt = 0, moods = false, songs = null, misses = 0, gotAt = 0, shownKey = '', bot = null, sky = null, spoken = 0, editing = null;
 const cfg = () => d.settings.cfg;
 
 // ---- Talking to the bot ----
 async function call(body) {
   const first = !d, r = await fetch('/api/app', body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Desk-App': '1' }, body: JSON.stringify(body) } : { headers: { 'X-Desk-App': '1', 'X-Desk-Window': '1' } });
-  if (!r.ok && r.status !== 400) throw new Error('refused'); const v = await r.json(); d = v; gotAt = Date.now(); misses = 0; if (first && !v.pin) { here = 'Settings'; part = 'Phone'; } return r.ok;
+  if (!r.ok && r.status !== 400) throw new Error('refused'); const v = await r.json(); d = v; gotAt = Date.now(); misses = 0; if (first && !v.pin) guide = 1; return r.ok;
 }
 // Sends a change. Gives true when it was saved.
 async function save(body, words, mood, act) {
@@ -97,6 +97,11 @@ async function save(body, words, mood, act) {
 }
 // Your week and your songs have their own door, which AI apps do not use.
 async function mine(url, body) { const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Desk-App': '1', 'X-Desk-Window': '1' }, body: JSON.stringify(body) }); if (!r.ok && r.status !== 400) throw new Error('refused'); return [r.ok, await r.json()]; }
+// The Apps page of the phone. Only this window can change it.
+async function tile(b, ...talk) {
+  let ok = false, v; try { [ok, v] = await mine('/api/apps', b); } catch { say('That did not work. Try again', 'worried'); return null; }
+  apps = v; appNote = ok ? '' : v.problem || ''; if (ok && talk.length) say(...talk); draw(true); return ok ? v : null;
+}
 async function readWeek(o = {}) { weekAt = Date.now(); try { week = (await mine('/api/week', { mood: moods, ...o }))[1]; } catch {} draw(); }
 async function song(b, ...talk) { let ok = false; try { [ok, songs] = await mine('/api/songs', b); } catch { say('That did not work. Try again', 'worried'); return false; } if (ok && talk.length) say(...talk); draw(true); return ok; }
 const set = (k, v) => save({ to: 'settings', set: { [k]: v } }, OPTIONS[k] ? d.phone ? 'Changed on your phone too' : 'Saved. Your phone gets it when it is back' : 'Saved', 'idle', 'nod');
@@ -135,8 +140,8 @@ addEventListener('keydown', e => {
   if (typing || e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase(), name = Object.keys(PLACES)[+k - 1];
   // Stops the browser from typing the key into the field that the shortcut has just focused.
-  if (/^[1-9]$/.test(k) && name) { e.preventDefault(); here = name; editing = null; draw(true); }
-  else if (k === 'n') { e.preventDefault(); here = 'To-dos'; editing = null; draw(true); add.focus(); }
+  if (/^[1-9]$/.test(k) && name) { e.preventDefault(); guide = 0; here = name; editing = null; draw(true); }
+  else if (k === 'n') { e.preventDefault(); guide = 0; here = 'To-dos'; editing = null; draw(true); add.focus(); }
   else if (k === 'z' && takeBack) { e.preventDefault(); doUndo(); }
 });
 
@@ -150,11 +155,11 @@ function option(k) {
   box.setAttribute('role', 'group'); box.ariaLabel = label; return row(label, box);
 }
 // The square a phone camera reads to open the robot.
-function code(text) { const m = /^http:\/\/[\d.]+:\d+$/.test(text) && qr(text); return m && el('div', { className: 'code', role: 'img', ariaLabel: `QR code for ${text}`, innerHTML: `<svg viewBox="-4 -4 37 37" shape-rendering="crispEdges"><path d="${m.flatMap((r, y) => r.map((on, x) => on ? `M${x} ${y}h1v1h-1z` : '')).join('')}"/></svg>` }); }
+function code(text) { const m = /^http:\/\/[\d.]+:\d+(\/#\d{6})?$/.test(text) && qr(text); return m && el('div', { className: 'code', role: 'img', ariaLabel: 'QR code for your phone', innerHTML: `<svg viewBox="-4 -4 37 37" shape-rendering="crispEdges"><path d="${m.flatMap((r, y) => r.map((on, x) => on ? `M${x} ${y}h1v1h-1z` : '')).join('')}"/></svg>` }); }
 const openTodos = () => (d?.life.todos || []).filter(t => !t.done);
 
 // ---- Places ----
-const add = el('input', { placeholder: 'Add a to-do, like DBMS Friday 5pm, then press Enter', maxLength: 160, ariaLabel: 'New to-do' });
+const add = el('input', { placeholder: 'Add a to-do, like Report Friday 5pm, then press Enter', maxLength: 160, ariaLabel: 'New to-do' });
 async function addTodo() { const text = add.value.trim(); if (!text) return add.focus(); if (d.life.todos.length >= 50) return say('The list is full. Remove one first', 'guilty'); if (await life('todo', { text, quick: true }, 'Added', 'idle', 'nod')) { add.value = ''; } add.focus(); }
 add.onkeydown = e => { if (e.key === 'Enter') addTodo(); };
 function todo(t) {
@@ -170,7 +175,7 @@ function todo(t) {
 }
 // "Today, 5:00 PM", "Friday" or "30 December". Another day is chosen on the phone.
 function due(t) {
-  const d = new Date(t.at), z = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()), n = Math.round((z(d) - z(new Date())) / 864e5), day = n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n > 1 && n < 7 ? d.toLocaleDateString('en-IN', { weekday: 'long' }) : d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long' });
+  const d = new Date(t.at), z = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()), n = Math.round((z(d) - z(new Date())) / 864e5), day = n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n > 1 && n < 7 ? d.toLocaleDateString(LOCALE, { weekday: 'long' }) : d.toLocaleDateString(LOCALE, { day: 'numeric', month: 'long' });
   return (t.at < Date.now() ? 'Late: ' : '') + day + (t.allDay ? '' : `, ${timeOf(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`)}`);
 }
 const fact = el('input', { placeholder: 'Tell it something to remember, then press Enter', maxLength: 140, ariaLabel: 'Something to remember' });
@@ -179,14 +184,23 @@ fact.onkeydown = e => { if (e.key === 'Enter') addFact(); };
 const songBox = el('textarea', { rows: 1, placeholder: 'A song, a link, or a list', ariaLabel: 'New songs' }); songBox.maxLength = 20000;
 async function addSongs() { const had = songs?.length || 0; if (!songBox.value.trim()) return songBox.focus(); if (await song({ did: 'add', text: songBox.value })) { songBox.value = ''; const n = songs.length - had; say(n === 1 ? 'Added' : `${n} songs added`, 'proud', 'nod'); } else say('Already there, or not a song I can open', 'guilty'); songBox.focus(); }
 songBox.onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addSongs(); } };
-const FEEL = ['No answer', 'Awful', 'Low', 'Okay', 'Good', 'Great'], hm = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}`, dayName = (day, weekday = 'long') => new Date(day + 'T12:00').toLocaleDateString('en-IN', { weekday });
+const FEEL = ['No answer', 'Awful', 'Low', 'Okay', 'Good', 'Great'], hm = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60}` : ''}`, dayName = (day, weekday = 'long') => new Date(day + 'T12:00').toLocaleDateString(LOCALE, { weekday });
 // One small chart: seven days, one colour, the number of a day when you point at it.
 function chart(name, key, colour, words, goal) {
   const v = week.days.map(d => d[key]), had = v.filter(Boolean), top = Math.max(...v, goal || 0, 1), avg = had.length ? had.reduce((a, b) => a + b) / had.length : 0, head = had.length ? words(avg) : ['–', 'nothing yet'];
   return el('figure', { className: 'chart', style: `--c:${colour}` }, el('figcaption', {}, el('span', { textContent: name }), el('b', { textContent: head[0] }), el('small', { textContent: head[1] })),
     el('div', { className: 'bars' }, ...week.days.map((d, i) => { const say = `${i === 6 ? 'Today' : dayName(d.day)}: ${v[i] ? words(v[i])[0] : key === 'sleep' ? 'not known' : 'none'}`; return el('div', { className: i === 6 ? 'now' : '', title: say, tabIndex: 0, ariaLabel: say, role: 'img' }, el('i', {}, el('u', { style: `height:${Math.round(100 * v[i] / top)}%` })), dayName(d.day, 'narrow')); })));
 }
+const appBox = el('input', { placeholder: 'An app on this laptop, or a web address', maxLength: 500, ariaLabel: 'App or web address', spellcheck: false });
+async function seek() { const mine0 = ++seeking; let v; try { v = (await mine('/api/apps', { did: 'search', text: appBox.value }))[1]; } catch { return; } if (mine0 !== seeking) return; found = v.found || []; apps = v; if (v.problem) appNote = v.problem; draw(true); }
+let seekTimer; appBox.oninput = () => { appNote = ''; clearTimeout(seekTimer); if (/^\S+\.\S+$/.test(appBox.value.trim())) { found = null; seeking++; return draw(true); } seekTimer = setTimeout(seek, 250); };
+appBox.onkeydown = e => { if (e.key === 'Enter') addApp(); };
+async function putApp(b, name) { if (busy) return; busy = name; draw(true); const ok = await tile({ did: 'add', ...b }, `${name} is on your phone`, 'proud', 'nod'); busy = ''; if (ok) { appBox.value = ''; found = null; seek(); } draw(true); }
+function addApp() { const v = appBox.value.trim(); if (!v) return appBox.focus(); if (/^\S+\.\S+$/.test(v) || /^https?:/i.test(v)) return putApp({ web: v }, 'It'); if (found?.length) return putApp({ app: found[0].id }, found[0].name); appNote = 'Nothing on this laptop has that name. A web address works too, like github.com'; draw(true); }
 const VIEWS = {
+  // The first start: phone, you, apps. Every step can be skipped, and all of it is in Settings later.
+  'Welcome': () => { const [name, text] = [['Phone'], ['About me'], ['Apps']][guide - 1], [, ...kids] = VIEWS[name](), last = guide === 3;
+    return [`Step ${guide} of 3: ${['put the robot on your phone', 'tell it about you', 'choose apps for your phone'][guide - 1]}`, ...kids, el('div', { className: 'line', style: 'margin-top:18px' }, btn(last ? 'Finish' : guide === 1 && !d.phone ? 'Skip for now' : 'Next', () => { guide = last ? 0 : guide + 1; if (last) { here = 'Your week'; say('All set. Have a good day!', 'proud', 'spin'); } $('#body').scrollTop = 0; draw(true); }, last || d.phone || guide === 2 ? 'go' : ''))]; },
   'Your week': () => { if (!week) return ['One moment…']; const n = x => String(Math.round(x * 10) / 10), most = Math.max(...week.apps.map(a => a.mins), 1), asked = moods && week.days.some(d => d.mood);
     return ['The last seven days. The big number is a usual day', el('div', { className: 'charts' }, chart('Sleep', 'sleep', '#b79bff', x => [hm(Math.round(x)), 'a night'], 480), chart('Movement', 'moves', '#ff9f5a', x => [n(x), `of ${week.moveGoal} moves`], week.moveGoal), chart('Water', 'drinks', '#64d2ff', x => [n(x), `of ${week.goal} glasses`], week.goal), chart('Focus', 'focus', '#5ed68a', x => [hm(Math.round(x)), 'a day'])),
       title('How your days felt'), moods ? el('div', { className: 'list felt' }, ...(asked ? week.days.map((d, i) => el('div', { title: `${i === 6 ? 'Today' : dayName(d.day)}: ${FEEL[d.mood]}` }, d.mood ? el('span', { innerHTML: icon('mood-' + d.mood) }) : el('span', { textContent: '–' }), el('b', { textContent: d.mood ? FEEL[d.mood] : '' }), dayName(d.day, 'short'))) : [el('p', { textContent: 'No answers this week. The robot asks on the phone in the evening.' })])) : list(row('Hidden, in case someone looks at your screen', btn('Show', () => { moods = true; readWeek(); }))),
@@ -195,25 +209,37 @@ const VIEWS = {
   'Songs': () => { if (!songs) { song({ did: 'list' }); return ['One moment…']; } return [songs.length ? `${songs.length} song${songs.length > 1 ? 's' : ''}. Click one to play it` : 'Paste your whole list, one song on each line', el('div', { className: 'line' }, songBox, btn('Add', addSongs, 'go')),
     songs.length ? list(...songs.map((s, i) => el('div', { className: 'row' }, el('button', { className: 'bin play', title: 'Play', ariaLabel: `Play: ${s.name}`, innerHTML: icon('Play / pause'), onclick: () => song({ did: 'play', id: s.id }, 'Opening it. Enjoy!', 'music', 'dance') }), el('button', { className: 'name text', textContent: s.name, onclick: () => song({ did: 'play', id: s.id }, 'Opening it. Enjoy!', 'music', 'dance') }), el('button', { className: 'bin', title: 'Remove', ariaLabel: `Remove: ${s.name}`, innerHTML: icon('trash'), onclick: async () => { if (await song({ did: 'remove', id: s.id }, 'Removed', 'idle')) toast(`Removed “${s.name.slice(0, 40)}”`, () => song({ did: 'restore', song: s, at: i }, 'Back on the list', 'relieved')); } })))) : el('p', { className: 'empty', textContent: 'No songs yet. Paste your list above.' }), el('p', { className: 'tip', style: 'margin-top:14px', textContent: 'A name opens a YouTube search. A YouTube or Spotify link opens that song.' })]; },
   'Settings': () => { const [sub, ...kids] = VIEWS[part](), tabs = el('div', { className: 'seg parts' }, ...PARTS.map(p => { const b = el('button', { textContent: p, onclick: () => { part = p; editing = null; draw(true); $('#body').scrollTop = 0; } }); b.ariaPressed = String(p === part); return b; })); tabs.setAttribute('role', 'group'); tabs.ariaLabel = 'Parts of the settings'; return [sub, tabs, ...kids]; },
+  'Apps': () => { if (!apps) { tile({ did: 'list' }); return ['One moment…']; } const n = apps.tiles.length, more = !/^\S+\.\S+$/.test(appBox.value.trim()) && found?.filter(a => !apps.tiles.some(t => t.name === a.name));
+    if (!apps.here) return ['Docker cannot open apps on your computer. Install Desk Bot without Docker for this page'];
+    return [n ? `${n} of ${apps.max}. Tap one on the phone and it opens here` : 'Tap one on the phone and it opens on this laptop',
+      el('div', { className: 'line' }, appBox, btn(busy ? 'Adding…' : 'Add', addApp, 'go')), appNote && el('p', { className: 'wrong', role: 'alert', textContent: appNote }),
+      more?.length > 0 && title(appBox.value.trim() ? 'On this laptop' : 'Some you have'), more?.length > 0 && el('div', { className: 'cards picks' }, ...more.map(a => el('button', { textContent: a.name, disabled: !!busy, onclick: () => putApp({ app: a.id }, a.name) }))),
+      n && title('On your phone'), n && list(...apps.tiles.map((t, i) => { let name;
+        if (editing === t.id) { name = el('input', { className: 'edit', value: t.name, maxLength: 24, ariaLabel: 'Change the name' }); let over = false; const end = async keep => { if (over) return; over = true; editing = null; const v = name.value.trim(); if (keep && v && v !== t.name) await tile({ did: 'rename', id: t.id, name: v }, 'Changed', 'idle', 'nod'); else draw(true); };
+          name.onkeydown = e => { if (e.key === 'Enter') end(true); if (e.key === 'Escape') end(false); }; name.onblur = () => end(true); requestAnimationFrame(() => { name.focus(); name.select(); }); }
+        else name = el('button', { className: 'name text', title: 'Click to change', textContent: t.name, onclick: () => { editing = t.id; draw(true); } }, t.web && el('small', { textContent: t.web.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') }));
+        const go = (by, pic, word) => el('button', { className: 'bin', title: word, ariaLabel: `${word}: ${t.name}`, disabled: !apps.tiles[i + by], innerHTML: `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${pic}"/></svg>`, onclick: () => tile({ did: 'move', id: t.id, by }) });
+        return el('div', { className: 'row' }, el('div', { className: 'face' }, t.icon ? el('img', { src: t.icon, alt: '' }) : [...t.name][0].toUpperCase()), name, go(-1, 'm6 15 6-6 6 6', 'Move up'), go(1, 'm6 9 6 6 6-6', 'Move down'),
+          el('button', { className: 'bin', title: 'Remove', ariaLabel: `Remove: ${t.name}`, innerHTML: icon('trash'), onclick: async () => { const v = await tile({ did: 'remove', id: t.id }, 'Removed', 'idle'); if (v) toast(`Removed “${t.name}”`, () => tile({ did: 'restore', gone: v.gone }, 'Back on the page', 'relieved')); } })); }))]; },
   // The first thing a new owner sees: how to get the robot onto a phone.
-  'Phone': () => [d.phone ? 'Your phone is connected' : 'Put the robot on a phone. Keep this window open while you do it', d.links.length && code(d.links[0]),
-    el('ol', { className: 'list steps' }, ...[["Put the phone on the same Wi-Fi as this laptop, or on this laptop's hotspot"], ["Point the phone's camera at the square, or type this in its browser", ...(d.links.length ? d.links : ['Waiting for a network'])], [d.pin ? 'Enter your PIN' : 'Choose a PIN, 4 to 8 digits'], ['Share, then Add to Home Screen, makes it fill the whole screen']]
+  'Phone': () => [d.phone ? 'Your phone is connected' : 'Put the robot on a phone. Keep this window open while you do it', d.links.length && code(d.links[0] + (d.code ? `/#${d.code}` : '')),
+    el('ol', { className: 'list steps' }, ...[["Put the phone on the same Wi-Fi as this laptop, or on this laptop's hotspot"], ["Point the phone's camera at the square, or type this in its browser", ...(d.links.length ? d.links : ['Waiting for a network'])], [d.pin ? 'Enter your PIN' : d.code ? 'If the phone asks for a code, type this one. Then choose a PIN, 6 to 8 digits' : 'Choose a PIN, 6 to 8 digits', ...(!d.pin && d.code ? [d.code] : [])], ['Share, then Add to Home Screen, makes it fill the whole screen'], ['Keep the screen on. iPhone: Settings, Display & Brightness, Auto-Lock, Never. Android: Settings, Display, Screen timeout, the longest time'], ['Not opening? A VPN, a guest Wi-Fi or the Windows firewall can be in the way. Your laptop and phone must be on the same network']]
       .map(([words, ...links]) => el('li', { className: 'row' }, el('div', { className: 'name' }, words, ...links.map(a => el('b', { textContent: a }))))))],
   'To-dos': () => { const all = d.life.todos, open = byDay(openTodos(), Date.now()), done = all.filter(t => t.done); return [all.length ? `${open.length} left, ${done.length} done today` : 'They show on your phone too, on Today',
     el('div', { className: 'line' }, add, btn('Add', addTodo, 'go')), all.length && el('div', { className: 'bar', role: 'progressbar', ariaLabel: 'To-dos done today', ariaValueMin: 0, ariaValueMax: all.length, ariaValueNow: done.length }, el('i', { style: `width:${Math.round(100 * done.length / all.length)}%` })), open.length || done.length ? null : el('p', { className: 'empty', textContent: 'Nothing to do. Add your first one above.' }), open.length && list(...open.map(todo)), done.length && title('Done today'), done.length && list(...done.map(todo))]; },
   'Focus': () => { const f = d.life.focus; return f ? [f.kind === 'work' ? 'Only Claude and meetings can interrupt you' : 'Your short rest', el('div', { id: 'left' }), el('p', { className: 'mid', textContent: f.kind === 'work' ? 'left to focus' : 'left to rest' }), btn('Stop the timer', () => life('unfocus', {}, 'Stopped', 'idle'))]
     : ['The robot holds back popups until the time is up', el('div', { className: 'cards' }, ...[15, 25, 45, 60].map(m => el('button', { onclick: () => life('focus', { minutes: m }, `${m} minutes. Let's go!`, 'focus') }, el('span', { style: 'font-size:30px;line-height:1', textContent: m }), el('small', { textContent: 'minutes' }))))]; },
   'Reminders': () => { const c = d.care, times = mealTimes(cfg().meals), cups = el('div', { className: 'glasses', ariaLabel: `${c.drinks || 0} of ${c.goal || 6} glasses` }, ...Array.from({ length: c.goal || 6 }, (_, i) => el('i', { className: i < (c.drinks || 0) ? 'full' : '' })));
-    return ['Water, meals, breaks and bedtime', title('Water today'), list(row(`${c.drinks || 0} of ${c.goal || 6} glasses`, [cups, btn('Drank one', drink)]), option('water')),
-      title('Meal times'), list(option('mess'), ...Object.entries(times).map(([id, t]) => meal(id, t)), option('lock')), title('Breaks and sleep'), list(option('rest'), option('daily')), title('Body and mind'), list(row('Workouts, medicine, moods and worries', el('span', { textContent: 'On the phone' }), 'Tap the menu, then Body or Mind. Your week shows a little of it here'))]; },
-  'Robot': () => ['How it looks, and what your phone shows', list(option('body'), option('back'), option('dusk'), option('side'), option('hours')), title('On screen'), list(...['claude', 'stats', 'app', 'visit'].map(option))],
+    return ['Water, meals, breaks and bedtime', title('Water today'), list(option('glasses'), row(`${c.drinks || 0} of ${c.goal || 6} glasses`, [cups, btn('Drank one', drink)]), option('water')),
+      title('Meal times'), list(option('mess'), ...Object.entries(times).map(([id, t]) => meal(id, t)), option('lock')), title('Breaks and sleep'), list(option('movegoal'), option('rest'), option('daily')), title('Body and mind'), list(row('Workouts, medicine, moods and worries', el('span', { textContent: 'On the phone' }), 'Tap the menu, then Body or Mind. Your week shows a little of it here'))]; },
+  'Robot': () => ['How it looks, and what your phone shows', list(option('body'), option('back'), option('dusk'), option('side'), option('hours')), title('On screen'), list(...['news', 'units', 'claude', 'stats', 'app', 'visit'].map(option)), d.version && el('p', { className: 'tip', style: 'margin-top:14px' }, d.update ? `Version ${d.version}. ` : `Desk Bot ${d.version}`, d.update && el('a', { href: d.update.url, target: '_blank', rel: 'noopener', textContent: `Version ${d.update.version} is out. Download it` }))],
   'Outfits': () => { const L = d.life; return [`${L.coins} coins. Finish to-dos and focus time to earn more`, el('div', { className: 'cards' }, ...Object.entries({ glasses: 'Glasses', cap: 'Cap', bow: 'Bow tie', headphones: 'Headphones', crown: 'Crown' }).map(([k, t]) => {
     const has = L.owned.includes(k), on = L.worn === k, b = el('button', { innerHTML: icon(k), onclick: () => on ? life('wear', { item: '' }, 'Back to plain me', 'idle') : !has && L.coins < L.shop[k] ? say(`${L.shop[k] - L.coins} more coins needed`, 'guilty') : life('wear', { item: k }, 'How do I look?', 'proud', 'spin') }, el('span', { textContent: t }), el('small', { textContent: on ? 'Wearing' : has ? 'Yours' : `${L.shop[k]} coins` })); b.ariaPressed = String(on); return b; }))]; },
   'Popups': () => ['How much popups tell, and how loud it is', title('Popups'), list(option('mail'), option('mailtime'), option('chat')), title('Mail text'), list(option('reader'), row('What it does', null, 'It says in one line what a mail wants, and writes a first answer you send yourself. Only the one you choose gets the text')), title('Sound'), list(option('sound'), option('voice'))],
   'About me': () => { const m = d.life.me, f = {}, error = el('p', { className: 'wrong', textContent: 'Not saved. Try again', hidden: true }); error.setAttribute('role', 'alert');
     const field = (k, label, o, small) => row(label, f[k] = el('input', { value: m[k] || '', ariaLabel: label, ...o }), small);
     const [bm, bd] = (m.birthday || '').split('-'), pick = (label, items, v) => { const s = el('select', { ariaLabel: label }, el('option', { value: '', textContent: label }), ...items.map((t, i) => el('option', { value: i + 1, textContent: t }))); s.value = v || ''; return s; };
-    const month = pick('Month', Array.from({ length: 12 }, (_, i) => new Date(2024, i, 1).toLocaleDateString('en-IN', { month: 'long' })), bm), day = pick('Day', Array.from({ length: 31 }, (_, i) => i + 1), bd);
+    const month = pick('Month', Array.from({ length: 12 }, (_, i) => new Date(2024, i, 1).toLocaleDateString(LOCALE, { month: 'long' })), bm), day = pick('Day', Array.from({ length: 31 }, (_, i) => i + 1), bd);
     return ['The robot uses this to greet you', list(field('name', 'Your name', { maxLength: 40 }), field('city', 'City for the weather', { maxLength: 40, placeholder: 'Where the laptop is' }), row('Birthday', el('div', { className: 'times' }, day, month)), row('Bedtime', timeBox(f.bed = el('input', { type: 'time', value: m.bed, ariaLabel: 'Bedtime' })))), error,
       el('div', { className: 'line', style: 'margin-top:16px' }, btn('Save', async () => { error.hidden = true; if (!await life('me', { birthday: month.value && day.value ? `${month.value}-${day.value}` : '', ...Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value.trim()])) }, "Got it. I'll remember that", 'shy')) error.hidden = false; }, 'go')),
       title('What it remembers'), el('div', { className: 'line' }, fact, btn('Keep', addFact, 'go')), (d.life.facts || []).length && list(...d.life.facts.map(f => row(f.text, el('button', { className: 'bin', title: 'Forget', ariaLabel: `Forget: ${f.text}`, innerHTML: icon('trash'), onclick: () => life('unfact', { id: f.id }, 'Forgotten', 'idle') }))))]; },
@@ -246,11 +272,12 @@ function tickFocus() { const b = $('#left'), f = d?.life.focus; if (!b || !f) re
 
 // ---- Drawing. Only when something changed, and never under your fingers. ----
 function draw(now) {
-  rest(); if (!d) return; const typing = $('#body').contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement !== add, { left, ...focus } = d.life.focus || {};
-  const key = JSON.stringify([here, part, moods, here === 'Your week' && week, songs, editing, d.pin, d.links, { ...d.life, focus: d.life.focus && focus, nudge: 0 }, d.care.drinks, d.settings, d.phone, keyNote, { ...d.brain, models: d.brain.models.map(m => [m.left, m.rests > 0]) }]); if (key === shownKey || typing && !now) return; const moved = !shownKey.startsWith(`["${here}"`); shownKey = key; dress(); if (moved && here === 'Your week' && Date.now() - weekAt > 5000) readWeek(); if (here !== 'Your week') moods = false;
-  $('nav').replaceChildren(...Object.entries(PLACES).map(([name, pic]) => { const b = el('button', { innerHTML: icon(pic), onclick: () => { if (here === name) return; here = name; editing = null; draw(true); } }, name, name === 'To-dos' && openTodos().length ? el('b', { textContent: openTodos().length }) : null); if (name === here) b.setAttribute('aria-current', 'page'); return b; }), el('p', { className: 'keys', textContent: `1–${Object.keys(PLACES).length} places · N new to-do · Z\u00a0undo` }), el('div', { id: 'phone', className: d.phone ? 'on' : '' }, el('i'), d.phone ? 'Phone connected' : 'Phone not connected'));
-  const adding = document.activeElement === add, [sub, ...kids] = VIEWS[here](), top = $('#body').scrollTop; $('#place h1').textContent = here; $('#sub').textContent = sub; $('#body').replaceChildren(...kids.filter(Boolean)); $('#body').scrollTop = moved ? 0 : top; tickFocus();
-  if (adding || moved && here === 'To-dos') add.focus();
+  rest(); if (!d) return; const typing = $('#body').contains(document.activeElement) && /^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement.tagName) && document.activeElement !== add && document.activeElement !== appBox, { left, ...focus } = d.life.focus || {};
+  const key = JSON.stringify([here, guide, d.code, d.update, apps, found, appNote, busy, part, moods, here === 'Your week' && week, songs, editing, d.pin, d.links, { ...d.life, focus: d.life.focus && focus, nudge: 0 }, d.care.drinks, d.settings, d.phone, keyNote, { ...d.brain, models: d.brain.models.map(m => [m.left, m.rests > 0]) }]); if (key === shownKey || typing && !now) return; const moved = !shownKey.startsWith(`["${here}",${guide},`); shownKey = key; dress(); if (moved && here === 'Your week' && Date.now() - weekAt > 5000) readWeek(); if (here !== 'Your week') moods = false;
+  $('nav').replaceChildren(...Object.entries(PLACES).map(([name, pic]) => { const b = el('button', { innerHTML: icon(pic), onclick: () => { if (here === name && !guide) return; guide = 0; here = name; editing = null; draw(true); } }, name, name === 'To-dos' && openTodos().length ? el('b', { textContent: openTodos().length }) : null); if (name === here && !guide) b.setAttribute('aria-current', 'page'); return b; }), el('p', { className: 'keys', textContent: `1–${Object.keys(PLACES).length} places · N new to-do · Z\u00a0undo` }), el('div', { id: 'phone', className: d.phone ? 'on' : '' }, el('i'), d.phone ? 'Phone connected' : 'Phone not connected'));
+  const adding = [add, appBox].find(b => document.activeElement === b), [sub, ...kids] = VIEWS[guide ? 'Welcome' : here](), top = $('#body').scrollTop; $('#place h1').textContent = guide ? 'Welcome' : here; $('#sub').textContent = sub; $('#body').replaceChildren(...kids.filter(Boolean)); $('#body').scrollTop = moved ? 0 : top; tickFocus();
+  if (adding || moved && here === 'To-dos') (adding || add).focus();
+  if (!found && !busy && $('#body').contains(appBox) && !appBox.value && apps?.search) { found = []; seek(); }
 }
 </script>
 </body>

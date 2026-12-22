@@ -22,7 +22,7 @@ while ($true) {
   } catch {}
   $b = [System.Windows.Forms.SystemInformation]::PowerStatus
   $pct = $null
-  if ($b.BatteryLifePercent -le 1) { $pct = [math]::Round($b.BatteryLifePercent * 100) }
+  if ($b.BatteryLifePercent -le 1 -and -not ($b.BatteryChargeStatus -band [System.Windows.Forms.BatteryChargeStatus]::NoSystemBattery)) { $pct = [math]::Round($b.BatteryLifePercent * 100) }
   # If the bot is gone, stop too.
   try { [Console]::WriteLine((@{ app = $app; idle = [Desk]::Idle(); battery = $pct; plugged = ("$($b.PowerLineStatus)" -eq 'Online') } | ConvertTo-Json -Compress)) } catch { exit }
   Start-Sleep -Seconds 3

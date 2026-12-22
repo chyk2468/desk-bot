@@ -1,0 +1,71 @@
+name: Something does not work
+description: Tell us what went wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Please leave out your PIN, keys, mail and anything from the `data` folder.
+        For a security problem, use the private form instead: https://github.com/chyk2468/desk-bot/security/advisories/new
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we make it happen again?
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version of Desk Bot
+      placeholder: 1.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: The computer
+      options:
+        - Windows 11
+        - Windows 10
+        - Mac
+        - Linux
+        - Docker
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How did you install it?
+      options:
+        - Desk-Bot-Setup.exe
+        - The one-line command
+        - Docker
+        - git clone
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and browser
+      placeholder: iPhone XR, Safari
+  - type: textarea
+    id: more
+    attributes:
+      label: Picture or log lines
+      description: The log is data/bot.log. Read the lines before you paste them and take out anything private.
+  - type: checkboxes
+    id: private
+    attributes:
+      label: Before you send
+      options:
+        - label: There is nothing private in the text or the pictures
+          required: true

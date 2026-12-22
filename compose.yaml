@@ -5,9 +5,13 @@ services:
     environment:
       # Your time zone, for example Asia/Kolkata or Europe/London. Bedtime and water reminders follow it.
       TZ: ${TZ:-UTC}
+      # This laptop's own Wi-Fi address, for the QR code, for example 192.168.1.20.
+      DESK_BOT_ADDRESS: ${DESK_BOT_ADDRESS:-}
+      DESK_BOT_APP_PORT: ${DESK_BOT_APP_PORT:-4747}
+      DESK_BOT_PHONE_PORT: ${DESK_BOT_PHONE_PORT:-4748}
     ports:
-      - "127.0.0.1:4747:4747" # the laptop app. Keep the 127.0.0.1, or anyone on your Wi-Fi can use it.
-      - "4748:4748" # the phone
+      - "127.0.0.1:${DESK_BOT_APP_PORT:-4747}:4747" # the laptop app. Keep the 127.0.0.1, or anyone on your Wi-Fi can use it.
+      - "${DESK_BOT_PHONE_PORT:-4748}:4748" # the phone
     volumes:
       - data:/app/data
       # Claude Code sessions on the robot (read only): take away the # below.

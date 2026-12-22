@@ -6,14 +6,15 @@ const MIN = 60e3, HOUR = 60 * MIN, GOAL = 6, MOVES = 8, EVERY = 90 * MIN, FROM =
 // A day starts at 5 AM, so a late night still belongs to the day before.
 const day = now => { const t = new Date(now - 5 * 3600e3); return `${t.getFullYear()}-${t.getMonth() + 1}-${t.getDate()}`; };
 
-module.exports = function createCare(file) {
+module.exports = function createCare(file, wants = () => ({})) {
   let d = {}; try { d = JSON.parse(fs.readFileSync(file, 'utf8')); } catch {}
   const save = () => { if (file) try { fs.writeFileSync(file, JSON.stringify(d)); } catch (e) { console.error('care:', e.message); } };
   let view = {};
+  const goal = () => +wants().glasses || GOAL;
   const isTime = v => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
   // The last time the clock showed hh:mm before `now`.
   const lastTime = (hm, now) => { const t = new Date(now); t.setHours(...hm.split(':').map(Number), 0, 0); if (+t > now) t.setDate(t.getDate() - 1); return +t; };
-  const self = () => ({ moves: d.moves || 0, moveGoal: MOVES, sleep: d.sleep || null, sat: Math.round((d.sat || 0) / MIN), past: (d.past || []).slice(-6) });
+  const self = () => ({ moves: d.moves || 0, moveGoal: +wants().movegoal || MOVES, sleep: d.sleep || null, sat: Math.round((d.sat || 0) / MIN), past: (d.past || []).slice(-6) });
 
   // A pause between two uses of the laptop is either the night or a walk away from the desk.
   function away(from, to, bed) {
@@ -44,7 +45,7 @@ module.exports = function createCare(file) {
 
     // Water: from the last glass, or half an hour after the day starts.
     const next = Math.max(d.last ? d.last + (o.sick ? 60 * MIN : EVERY) : d.first + 30 * MIN, d.snooze || 0);
-    const wanted = here && hour >= FROM && hour < TO && d.drinks < GOAL && now >= next;
+    const wanted = here && hour >= FROM && hour < TO && d.drinks < goal() && now >= next;
     if (!wanted) { d.wantAt = null; d.dueAt = null; }
     else {
       d.wantAt ||= now;
@@ -61,12 +62,12 @@ module.exports = function createCare(file) {
     else if (!d.breakAt && idle >= 5) { d.breakAt = now; d.why = why; }
     else if (d.breakAt && now - d.breakAt > 5 * MIN) { d.breakAt = null; d.breakQuiet = now + BREAK_QUIET; }
 
-    view = { day: d.day, drinks: d.drinks, goal: GOAL, thirsty: !!d.dueAt, rest: d.breakAt ? d.why : '', worked: Math.round(worked / MIN), ...self() };
+    view = { day: d.day, drinks: d.drinks, goal: goal(), thirsty: !!d.dueAt, rest: d.breakAt ? d.why : '', worked: Math.round(worked / MIN), ...self() };
     return view;
   }
   function act(what, now, b = {}) {
     if (d.day !== day(now) && ['drank', 'moved', 'slept'].includes(what)) newDay(now);
-    if (what === 'drank') { d.drinks = Math.min(GOAL, (d.drinks || 0) + 1); d.last = now; d.snooze = null; d.laters = 0; d.dueAt = d.wantAt = null; }
+    if (what === 'drank') { d.drinks = Math.min(goal(), (d.drinks || 0) + 1); d.last = now; d.snooze = null; d.laters = 0; d.dueAt = d.wantAt = null; }
     // Said "Later" three times: it takes the hint.
     else if (what === 'later') { d.laters = (d.laters || 0) + 1; d.snooze = now + (d.laters < 3 ? 20 : 120) * MIN; d.dueAt = d.wantAt = null; }
     else if (what === 'rested') { d.breakAt = null; d.breakQuiet = now + BREAK_QUIET; }
