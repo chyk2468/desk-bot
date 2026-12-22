@@ -37,6 +37,7 @@ input { font: inherit; color: var(--ink); background: var(--fill); border: 0; bo
 [role=switch] { width: 50px; height: 30px; border-radius: 99px; background: rgb(255 255 255 / .22); position: relative; flex: none; } [role=switch]::after { content: ""; position: absolute; inset: 3px auto 3px 3px; width: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 5px rgb(0 0 0 / .3); transition: transform .35s var(--spring); } [role=switch][aria-checked=true] { background: var(--green); } [role=switch][aria-checked=true]::after { transform: translateX(20px); }
 .seg { display: flex; background: var(--fill); border-radius: 99px; padding: 3px; } .seg button { min-height: 32px; padding: 0 14px; border-radius: 99px; font-size: 14px; font-weight: 500; } .seg [aria-pressed=true] { background: #fff; color: #10141f; }
 .sws { display: flex; gap: 4px; } .sws button { width: 38px; height: 38px; border-radius: 50%; background: var(--s) content-box; padding: 6px; } .sws [aria-pressed=true] { box-shadow: inset 0 0 0 2.5px #fff; }
+.tip { color: var(--dim); font-size: 14px; margin: 0 4px; } .tip a { color: #8cc8ff; } .row > span { color: var(--dim); font-size: 14px; font-variant-numeric: tabular-nums; }
 .empty { padding: 44px 20px; text-align: center; color: var(--dim); } .wrong { color: #ffb1ab; font-size: 14px; margin: 8px 4px; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; } .cards button { background: var(--well); border-radius: 18px; min-height: 112px; padding: 16px 10px; display: grid; justify-items: center; align-content: center; gap: 8px; font-weight: 600; } .cards button:hover { background: rgb(0 0 0 / .34); } .cards .i { width: 28px; height: 28px; } .cards small { color: var(--dim); font-weight: 500; font-size: 13px; } .cards [aria-pressed=true] { box-shadow: inset 0 0 0 2px #fff; }
 #left { font: 600 76px/1 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; letter-spacing: -.04em; font-variant-numeric: tabular-nums; text-align: center; padding: 40px 0 8px; } .mid { text-align: center; color: var(--dim); margin-bottom: 26px; } .mid + .btn { display: block; margin: 0 auto; }
@@ -69,7 +70,7 @@ main > nav { animation: rise .6s var(--spring) both; } main > section { animatio
 // The first time, the window takes a good size. After that Windows remembers yours.
 try { if (!localStorage.sized) { localStorage.sized = 1; resizeTo(1180, 780); } } catch {}
 const $ = s => document.querySelector(s), el = (tag, o = {}, ...kids) => { const n = Object.assign(document.createElement(tag), o); n.append(...kids.filter(Boolean)); return n; };
-const PLACES = { 'To-dos': 'To-dos', 'Focus': 'Focus timer', 'Reminders': 'Calendar', 'Robot': 'settings', 'Outfits': 'Outfits', 'On screen': 'Laptop', 'Popups and sound': 'Louder', 'About me': 'About me', 'Phone': 'Phone' };
+const PLACES = { 'To-dos': 'To-dos', 'Focus': 'Focus timer', 'Reminders': 'Calendar', 'Robot': 'settings', 'Outfits': 'Outfits', 'On screen': 'Laptop', 'Popups and sound': 'Louder', 'About me': 'About me', 'Brain': 'Ask me', 'Phone': 'Phone' };
 let d = null, here = 'To-dos', misses = 0, gotAt = 0, shownKey = '', bot = null, sky = null, spoken = 0, editing = null;
 const cfg = () => d.settings.cfg;
 
@@ -172,6 +173,22 @@ const VIEWS = {
     return ['The robot uses this to greet you', list(field('name', 'Your name', { maxLength: 40 }), field('city', 'City for the weather', { maxLength: 40, placeholder: 'Where the laptop is' }), field('birthday', 'Birthday', { placeholder: 'month-day, like 3-21' }), field('bed', 'Bedtime', { type: 'time' })), error,
       el('div', { className: 'line', style: 'margin-top:16px' }, btn('Save', async () => { error.hidden = true; if (!await life('me', Object.fromEntries(Object.entries(f).map(([k, i]) => [k, i.value.trim()])), "Got it. I'll remember that", 'shy')) error.hidden = false; }, 'go'))]; },
 };
+// The key stays on this laptop. It is typed here once and never shown again.
+const keyBox = el('input', { type: 'password', placeholder: 'Paste your Groq key, then press Enter', maxLength: 200, autocomplete: 'off', spellcheck: false, ariaLabel: 'Groq key' });
+let keyNote = '', trying = false;
+async function saveKey(k) {
+  if (trying || k === undefined && !(k = keyBox.value.trim())) return keyBox.focus(); trying = true; keyNote = ''; say('Let me try it…', 'think'); let ok = false; try { ok = await call({ to: 'brain', key: k }); keyNote = d.problem || ''; } catch { keyNote = 'Not saved. Try again.'; }
+  trying = false; keyBox.value = ''; keyBox.blur(); say(ok ? k ? 'My brain is on!' : 'Key removed' : 'That did not work', ok ? k ? 'proud' : 'idle' : 'worried', ok && k ? 'spin' : ''); draw(true);
+}
+keyBox.onkeydown = e => { if (e.key === 'Enter') saveKey(); };
+const MODEL = { 'openai/gpt-oss-120b': ['GPT-OSS 120B', 'Thinks best, asked first'], 'openai/gpt-oss-20b': ['GPT-OSS 20B', 'Takes over when the first is busy'], 'qwen/qwen3.8-27b': ['Qwen 3.8 27B', 'Last one before Claude'] };
+VIEWS.Brain = () => { const B = d.brain, on = B.state === 'on', L = B.last, WHO = { laptop: 'The laptop, no AI', claude: 'Claude' };
+  return [on ? 'On. Ask from the phone: Menu, then Ask me' : 'It does simple commands now. With a Groq key it can understand anything and use its tools',
+    title('Groq key'), !on && el('div', { className: 'line' }, keyBox, btn('Save', () => saveKey(), 'go')), keyNote && el('p', { className: 'wrong', role: 'alert', textContent: keyNote }), B.state === 'refused' && !keyNote && el('p', { className: 'wrong', textContent: 'Groq no longer accepts the saved key. Paste a new one.' }),
+    on ? list(row('Saved on this laptop', btn('Remove', () => saveKey('')), 'It is never shown again and never sent to your phone')) : el('p', { className: 'tip' }, 'Make a free key at ', el('a', { href: 'https://console.groq.com/keys', target: '_blank', rel: 'noopener', textContent: 'console.groq.com/keys' }), '. It is tried first, then kept only on this laptop.'),
+    title('Who answers'), list(row('Plain commands', el('span', { textContent: 'Always on' }), 'Water, focus, to-dos, music, apps. No AI, works at once'), ...B.models.map(m => row(MODEL[m.id]?.[0] || m.id, el('span', { textContent: !on ? 'Needs the key' : m.rests ? 'Resting' : m.left === null ? 'Ready' : `${m.left} of ${m.limit} left today` }), MODEL[m.id]?.[1])), row('Claude', el('span', { textContent: 'Backup' }), 'Talks when Groq cannot. It does not use tools')),
+    title('What Groq gets'), list(option('brain'), row('Always', null, 'Your question, open to-dos, water, focus, meal times, bedtime and weather. Not your name, city or birthday')),
+    L && title('Last job'), L && list(row(WHO[L.by] || MODEL[L.by]?.[0] || 'Groq', el('span', { textContent: `${(L.ms / 1000).toFixed(1)} s` }), `${L.steps} step${L.steps === 1 ? '' : 's'}, ${L.calls} question${L.calls === 1 ? '' : 's'} to Groq`))]; };
 function meal(id, t) {
   const boxes = t.map((v, n) => el('input', { type: 'time', value: v, ariaLabel: `${MEALS[id][0]} ${n ? 'ends' : 'starts'}` }));
   for (const b of boxes) b.onblur = () => { const now = boxes.map(x => x.value); if (now.join() === t.join()) return; if (!now[0] || !now[1] || now[0] >= now[1]) { boxes.forEach((x, n) => { x.value = t[n]; }); return say('It must start before it ends', 'worried'); } set('meals', { ...cfg().meals, [id]: now }); };
@@ -183,7 +200,7 @@ function tickFocus() { const b = $('#left'), f = d?.life.focus; if (!b || !f) re
 // ---- Drawing. Only when something changed, and never under your fingers. ----
 function draw(now) {
   rest(); if (!d) return; const typing = $('#body').contains(document.activeElement) && document.activeElement.tagName === 'INPUT' && document.activeElement !== add, { left, ...focus } = d.life.focus || {};
-  const key = JSON.stringify([here, editing, d.pin, d.links, { ...d.life, focus: d.life.focus && focus, nudge: 0 }, d.care.drinks, d.settings, d.phone]); if (key === shownKey || typing && !now) return; const moved = !shownKey.startsWith(`["${here}"`); shownKey = key; dress();
+  const key = JSON.stringify([here, editing, d.pin, d.links, { ...d.life, focus: d.life.focus && focus, nudge: 0 }, d.care.drinks, d.settings, d.phone, keyNote, { ...d.brain, models: d.brain.models.map(m => [m.left, m.rests > 0]) }]); if (key === shownKey || typing && !now) return; const moved = !shownKey.startsWith(`["${here}"`); shownKey = key; dress();
   $('nav').replaceChildren(...Object.entries(PLACES).map(([name, pic]) => { const b = el('button', { innerHTML: icon(pic), onclick: () => { if (here === name) return; here = name; editing = null; draw(true); } }, name, name === 'To-dos' && openTodos().length ? el('b', { textContent: openTodos().length }) : null); if (name === here) b.setAttribute('aria-current', 'page'); return b; }), el('p', { className: 'keys', textContent: '1–9 places · N new to-do · Z undo' }), el('div', { id: 'phone', className: d.phone ? 'on' : '' }, el('i'), d.phone ? 'Phone connected' : 'Phone not connected'));
   const adding = document.activeElement === add, [sub, ...kids] = VIEWS[here](), top = $('#body').scrollTop; $('#place h1').textContent = here; $('#sub').textContent = sub; $('#body').replaceChildren(...kids.filter(Boolean)); $('#body').scrollTop = moved ? 0 : top; tickFocus();
   if (adding || moved && here === 'To-dos') add.focus();

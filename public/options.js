@@ -19,8 +19,9 @@
     stats: ['CPU, RAM, battery', [['on', 'Show'], ['off', 'Hide']]],
     visit: ['Robot visits the laptop screen', [['on', 'On'], ['off', 'Off']]],
     app: ['Name of the app in use', [['on', 'Show'], ['off', 'Hide']]],
+    brain: ['Groq may see your mail and calendar', [['off', 'Off'], ['on', 'On']]],
   };
-  const NORMAL = { back: 'sky', body: 'silver', side: 'left', hours: '12', claude: 'on', mail: 'name', chat: 'name', water: 'on', rest: 'on', mess: 'on', lock: 'off', meals: {}, sound: 'full', voice: 'off', daily: 'on', stats: 'on', app: 'on', visit: 'on' };
+  const NORMAL = { back: 'sky', body: 'silver', side: 'left', hours: '12', claude: 'on', mail: 'name', chat: 'name', water: 'on', rest: 'on', mess: 'on', lock: 'off', meals: {}, sound: 'full', voice: 'off', daily: 'on', stats: 'on', app: 'on', visit: 'on', brain: 'off' };
   const isTime = v => /^([01]\d|2[0-3]):[0-5]\d$/.test(v);
   // Keeps only settings that exist, with values they may have.
   function allowed(o) {

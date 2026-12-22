@@ -155,6 +155,9 @@ input { width: 100%; min-height: 50px; border-radius: 16px; border: 0; backgroun
 .list > * { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 4px 0; } .list > * + * { border-top: 1px solid var(--line); }
 .list span { flex: 1; min-width: 0; overflow-wrap: anywhere; } .list time { flex: 0 0 124px; color: var(--dim); font-size: 15px; }
 .list .round { margin: 0 -10px; color: var(--dim); } .list button.tick::before { content: ""; width: 24px; height: 24px; border: 2px solid var(--dim); border-radius: 50%; }
+.did { background: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0 22px; } .did > * { min-height: 38px; } .did span { flex: 0 1 auto; } .did > * + * { border: 0; } .did i.round { width: 28px; height: 28px; margin: 0; flex: none; background: var(--green); color: #06210d; } .did .no i.round { background: var(--fill); color: var(--dim); } .did i .i { width: 16px; height: 16px; stroke-width: 3; }
+.who:first-child { padding: 4px 8px 0; } .who { color: var(--dim); font-size: 16px; overflow-wrap: anywhere; } .foot { position: sticky; bottom: 0; display: flex; align-items: center; gap: 14px; } .foot .who { flex: 1; } .foot .soft { flex: none; padding: 0 24px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .list i.tick { color: var(--green); } .list .off span { color: var(--dim); text-decoration: line-through; }
 .list input::-webkit-date-and-time-value { text-align: right; } .list input { flex: 0 0 62%; min-height: 44px; background: none; text-align: right; padding: 0; }
 .text { font-size: 19px; line-height: 1.42; -webkit-user-select: text; user-select: text; }
@@ -807,7 +810,7 @@ function page(title, back, ...kids) { openPanel(title, back); $('#play-b').class
 function things() {
   if (!st?.paired) return openPin();
   perform('welcome', 'What do you need?', 2500);
-  panel('Menu', [['To-dos', todos], ['Focus timer', focusPage], ['Ask Claude', askPage], ['Calendar', calendar], ['Laptop', laptop], ['Outfits', shop], ['About me', about]]);
+  panel('Menu', [['To-dos', todos], ['Focus timer', focusPage], ['Ask me', askPage], ['Calendar', calendar], ['Laptop', laptop], ['Outfits', shop], ['About me', about]]);
 }
 $('#menu').onclick = things;
 function todos() {
@@ -830,14 +833,33 @@ function focusPage() {
   if (st.life?.focus) return page('Focus timer', things, el('p', { className: 'text', textContent: `${Math.ceil(st.life.focus.left / 60)} minutes left. I will keep quiet except when Claude needs you.` }), btn('Stop the timer', async () => { await life({ did: 'unfocus' }); stopPlay(); }));
   panel('Focus for how long?', [15, 25, 45, 60].map(m => [`${m} min`, async () => { await life({ did: 'focus', minutes: m }); stopPlay(); }, 'big']), things);
 }
+// The brain on the laptop does the work (brain.js). This page only shows it: each step as it happens, a Yes or No when it asks, then the answer.
+let asking = 0;
+const BY = { laptop: 'Done on your laptop, no AI needed', claude: 'Answered by Claude' };
+const steps = t => t.steps.length ? [el('div', { className: 'list did' }, ...t.steps.map(s => el('div', { className: s.ok ? '' : 'no' }, el('i', { className: 'round', innerHTML: icon(s.ok ? 'check' : 'close') }), el('span', { textContent: s.say }))))] : [];
 function askPage() {
-  const box = el('input', { placeholder: 'Ask me anything', maxLength: 600, enterKeyHint: 'send' });
-  const go = async () => {
-    const q = box.value.trim(); if (!q) return; stopPlay(); const me = perform('think', 'Let me ask Claude…');
-    try { if (!(await send('/api/ask', { q })).ok) throw 0; } catch { return perform('worried', 'I could not send that. Try again', 4000); }
-    for (let i = 0; i < 130 && me === turn; i++) { await pause(500); const t = st?.talk; if (t && t.q === q && t.state !== 'thinking') { const good = t.state === 'done'; perform(good ? 'answer' : 'worried', good ? 'Here is your answer' : 'Hmm'); say(t.a); page(good ? 'Claude says' : 'Sorry', things, el('p', { className: 'text', textContent: t.a }), btn('Ask again', askPage)); send('/api/ask', { clear: 1 }).catch(() => {}); return; } }
+  const me = ++asking, box = el('input', { placeholder: 'Ask me, or tell me what to do', maxLength: 600, enterKeyHint: 'send' }), error = wrong('');
+  // The page stays open and only its words change, so the steps don't jump.
+  const show = (title, back, ...kids) => { if ($('#play').hidden) return page(title, back, ...kids); $('#play-t').textContent = title; $('#play-back').hidden = !back; $('#play-back').onclick = back; $('#play-b').className = 'one'; $('#play-b').replaceChildren(...kids); };
+  const go = async words => {
+    const q = (words || box.value).trim(); if (!q) return; error.hidden = true; box.blur();
+    let id = 0; try { const r = await send('/api/ask', { q }); if (r.ok) id = (await r.json()).id; } catch {}
+    if (me !== asking || $('#play').hidden) return; if (!id) { error.textContent = 'I could not send that. Try again'; error.hidden = false; return; }
+    const you = () => el('p', { className: 'who', textContent: `“${q}”` }), tap = (yes, ask) => async e => { for (const b of e.target.parentNode.children) b.disabled = true; try { await send('/api/ask', { yes, id: ask }); } catch {} };
+    perform('think', 'Let me think…'); show('Working on it', null, you());
+    for (let shown = '', from = Date.now(); me === asking && !$('#play').hidden; await pause(150)) {
+      const t = st?.talk, mine = t?.id === id; if (!mine && Date.now() - from > 8000) { perform('worried', 'I lost that one. Ask me again', 4000); show('Sorry', things, el('p', { className: 'text', textContent: 'I lost that one, maybe because the laptop restarted.' }), btn('Ask again', askPage)); return; }
+      const key = mine && [t.state, t.steps.length, t.ask?.id].join(); if (!mine || key === shown) continue; shown = key; from = Date.now() + 9e5;
+      if (t.state === 'thinking') { perform('think', t.steps.length ? 'One moment…' : 'Let me think…'); show('Working on it', null, you(), ...steps(t)); }
+      else if (t.state === 'confirm') { perform('question', 'Is that OK?'); show(t.ask.text, null, you(), ...steps(t), el('div', { className: 'btns' }, btn('No', tap(false, t.ask.id)), btn('Yes', tap(true, t.ask.id), 'go'))); }
+      else { const good = t.state === 'done'; perform(good ? 'answer' : 'worried', good ? t.steps.length ? 'All done' : 'Here is your answer' : 'Hmm'); say(t.a);
+        show(good ? t.by === 'laptop' || !t.steps.length ? 'Here you go' : 'Done' : 'Sorry', things, el('p', { className: 'text', textContent: t.a }), ...(t.by === 'laptop' ? [] : steps(t)), el('div', { className: 'foot' }, el('p', { className: 'who', textContent: BY[t.by] || 'Answered by Groq' }), btn('Ask again', askPage))); send('/api/ask', { clear: 1 }).catch(() => {}); return; }
+    }
+    // Closing the page stops the work.
+    if (me === asking) send('/api/ask', { clear: 1 }).catch(() => {});
   };
-  box.onkeydown = e => { if (e.key === 'Enter') go(); }; page('Ask Claude', things, el('div', { className: 'line' }, box, btn('Ask', go, 'go'))); box.focus();
+  box.onkeydown = e => { if (e.key === 'Enter') go(); };
+  page('Ask me', things, el('div', { className: 'line' }, box, btn('Ask', () => go(), 'go')), error, el('div', { className: 'chips' }, ...['What is next?', 'I drank water', 'Focus 25 minutes', 'Pause the music'].map(t => btn(t, () => go(t), 'pill')))); box.focus();
 }
 const PRESS = { play: 'Play / pause', back: 'Previous', next: 'Next song', quieter: 'Quieter', louder: 'Louder', mute: 'Mute' };
 const press = (k, t = PRESS[k]) => { send('/api/press', { key: k }).then(r => { if (!r.ok) throw 0; }).catch(() => perform('worried', 'That did not work', 3000)); perform('press', t + '!', 1800); };

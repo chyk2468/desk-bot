@@ -103,6 +103,7 @@ is('a meeting beats focus time', play([R([], { ...focus, ...V(8) })]), 'meeting'
 is('rest after focus', play([R([], L({ focus: { kind: 'rest', left: 100 } }))]), 'stretch');
 is('focus just ended', play([R([], L({ focusEnded: 'work', focus: { kind: 'rest', left: 300 } }))]), 'proud');
 is('thinking about your question', play([R([], { talk: { state: 'thinking' } })]), 'think');
+is('waiting for your Yes or No', play([R([], { talk: { state: 'confirm' } })]), 'question');
 
 { const log = run(() => R([], { ...low, battery: 15 }), 600); assert(log[0].mood === 'lowbatt' && log.filter(d => d.mood === 'lowbatt').length < 90); console.log('ok lowbatt    warns, then only reminds'); }
 is('battery almost empty stays', run(() => R([], { ...low, battery: 4 }), 100).pop(), 'lowbatt');

@@ -7,7 +7,7 @@ A 3D robot that lives on the spare phone beside your laptop. It shows the time, 
 | ![Water reminder](guide/layout-1-water.jpg) | ![Meal reminder](guide/mess-1-lunch.jpg) |
 | ![Things to play](guide/layout-3-play.jpg) | ![Allow or deny a request from Claude Code](guide/new-allow.jpg) |
 
-No account, no API keys, no npm packages. Your data stays on your laptop.
+No account, no npm packages, and no API key needed. Your data stays on your laptop, unless you switch on the optional Groq brain.
 
 ## Install
 
@@ -45,7 +45,7 @@ It starts by itself when you sign in. To update, run the same command again (Doc
 | Gmail and Calendar (your own Google key, see below) | Yes | Yes | Yes |
 | Laptop app, AI apps through [MCP](MCP.md) | Yes | Yes | Yes |
 | Claude sessions | Yes | Yes | Turn on in `compose.yaml` |
-| Claude limits, asking Claude, Allow / Deny, GitHub, downloads | Yes | Yes | No |
+| Claude limits, Claude as the backup answer, Allow / Deny, GitHub, downloads | Yes | Yes | No |
 | Battery | Yes | Yes | No |
 | Notices when you leave the laptop | Yes | Mac only | No |
 | Music, WhatsApp popups, media buttons, lock, walking onto the laptop screen | Yes | No | No |
@@ -134,8 +134,20 @@ After adding a new file to `public`, restart the bot straight away: it only serv
 ## Personal features
 
 - `life.js`: to-dos, focus timer, eye / stretch / bedtime nudges, coins, outfits, festivals. Saved in `data/life.json`. Tests: `node life.test.js`
-- `ask.js`: questions from the phone go to Claude with every tool off, so it can only answer in text. Uses the Claude plan.
 - `buttons.ps1`: the only laptop buttons the phone can press (music, volume, lock). All of these need the PIN.
+
+## The brain
+
+Menu > Ask me on the phone takes a question or a job, such as "add revision to my list and start 45 minutes of focus". `brain.js` decides who does the work:
+
+1. **Plain commands** (water, focus, to-dos, music, apps, what is next) run at once on the laptop, with no AI. They are the `RULES` at the top of the file.
+2. **Groq**, if you add a free key in the laptop app under Brain. The model picks from the tools in `tools.js`, and the laptop checks and runs them, then sends the results back until it can answer. If a model is busy, fails or is retired, the next in `MODELS` takes over in the middle of the job.
+3. **Claude Code** (`ask.js`) when Groq has no key or cannot answer. Every tool is off, so it only talks. Uses the Claude plan.
+
+- Removing a to-do or locking the laptop waits for a Yes on the phone. After the model has read mail or calendar, every change does, because a stranger may have written what it read. The same step never runs twice in one job.
+- Groq gets your question, open to-dos, water, focus, meal times, bedtime and weather. Not your name, city or birthday. Mail senders, subjects and calendar titles only if you switch that on under Brain; no AI can change that switch.
+- The key is kept in `data/brain.json`. The log says how long a job took and how many calls it needed, never the words.
+- Tests: `node brain.test.js` (a stand-in for Groq, nothing real is called)
 
 ## Sources and the switch
 `switch.js` runs every source as a list of ways: the first that answers wins, the next takes over if it fails, and it goes back when the first recovers. The lists are in `feeds/`. No API keys. The Connections page shows which way is in use.

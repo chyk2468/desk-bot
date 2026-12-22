@@ -152,7 +152,8 @@
 
       // 2. Things with a time
       const c = st.care || {}, L = st.life, me = L?.me?.name ? ', ' + txt(L.me.name, '', 20) : '';
-      if (st.talk?.state === 'thinking') return M('think', 'Let me ask Claude…');
+      if (st.talk?.state === 'confirm') return M('question', 'Is that OK? Tap Yes or No');
+      if (st.talk?.state === 'thinking') return M('think', 'Let me think…');
       if (L?.focusEnded) return M(L.focusEnded === 'work' ? 'proud' : 'welcome', L.focusEnded === 'work' ? 'Focus done! Plus 5 coins. Rest 5 minutes' : 'Break over. Ready when you are');
       // A meeting warns from 10 minutes before until 2 minutes after it starts, unless you said "Got it".
       meeting = timed(st).find(e => e.start - now <= 10 * MIN && now - e.start < 2 * MIN && !gotIt.has(e.id + e.start)) || null;
